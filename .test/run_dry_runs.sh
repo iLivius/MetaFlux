@@ -6,11 +6,15 @@
 # seconds per config and without conda environments or reference databases, that
 # every marker, taxonomy method, SILVA release and shotgun profiler still builds its
 # plan after a change, and that the start-up checks still stop what they must stop.
-# Two groups of configs:
-#   .test/config/*.yaml                must pass: exit code 0 and a job table;
-#   .test/config/expected_stop/*.yaml  must stop at start-up with the message written
-#                                      in the config's "# EXPECT:" line; passing, or
-#                                      stopping for another reason, is a failure.
+# Three groups of configs:
+#   .test/config/*.yaml                   must pass: exit code 0 and a job table;
+#   .test/config/expected_stop/*.yaml     must stop at start-up with the message written
+#                                         in the config's "# EXPECT:" line; passing, or
+#                                         stopping for another reason, is a failure;
+#   .test/config/expected_warning/*.yaml  must pass, with a job table, and print the
+#                                         warning written in the config's "# EXPECT:"
+#                                         line; stopping, or passing without that
+#                                         warning, is a failure.
 # Then one setting typed inline with --config, switched off and on, must change the
 # plan as it would written in a config file, and two settings of DADA2's error
 # learning typed inline must pass or stop at start-up as they would written in a
@@ -78,6 +82,34 @@ for config in .test/config/expected_stop/*.yaml; do
     else
         echo "FAIL  $name: stopped, but not with the expected message ($expected); last lines:"
         tail -n 5 "$log" | sed 's/^/        /'
+        failures=$((failures + 1))
+    fi
+done
+echo
+
+# ── Configs that must pass and print a warning, with the expected message ──
+# A warning is a message that lets the run go on, so the dry run must plan the jobs
+# (the "total N" line of the job table) and its log must also hold the warning.
+for config in .test/config/expected_warning/*.yaml; do
+    name=$(basename "$config" .yaml)
+    log="$LOG_DIR/expected_warning_$name.log"
+    expected=$(grep -m1 '^# EXPECT:' "$config" | sed 's/^# EXPECT:[[:space:]]*//')
+    if [ -z "$expected" ]; then
+        echo "FAIL  $name: no '# EXPECT:' line in the config"
+        failures=$((failures + 1))
+        continue
+    fi
+    if ! "$SNAKEMAKE" -n --cores 1 --configfile "$config" > "$log" 2>&1; then
+        echo "FAIL  $name: the dry run stopped, but it should have passed with a warning; last lines:"
+        tail -n 5 "$log" | sed 's/^/        /'
+        failures=$((failures + 1))
+    elif ! grep -qE '^total[[:space:]]+[0-9]+' "$log"; then
+        echo "FAIL  $name: the dry run passed but printed no job table (see $log)"
+        failures=$((failures + 1))
+    elif grep -qF -- "$expected" "$log"; then
+        echo "PASS  $name: planned, with the expected warning ($expected)"
+    else
+        echo "FAIL  $name: planned, but without the expected warning ($expected) (see $log)"
         failures=$((failures + 1))
     fi
 done

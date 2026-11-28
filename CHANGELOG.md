@@ -593,6 +593,13 @@ branch of the next version (`dev/vX.Y.Z`) when there is one, otherwise from `mai
   `data.table::fread`, which reads such names back as numbers: `002` came out as sample 2,
   and `01` and `1` became one name. R and pandas do the same when they read the tables
   afterwards. Any name with a letter, such as an SRA run accession, passes.
+- In shotgun mode with `profiler: kraken2`, the same sample names get a warning, and the
+  run goes on. Nothing on the Kraken2 path reads them back: with samples named `01`, `1`,
+  `002`, `1e5` and `NA`, `samples.tsv`, `otu_table.tsv`, `stats/read_tracking.txt` and the
+  MultiQC tables kept every name as given, and `01` and `1` stayed two samples. Read
+  afterwards, the tables meet the problem above: pandas reads `01` and `1` in
+  `read_tracking.txt` both as 1, and R's `read.delim` renames the column `01` of
+  `otu_table.tsv` to `X01`.
 
 ### What runs again in a folder made with v2.6.1
 

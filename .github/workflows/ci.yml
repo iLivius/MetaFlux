@@ -98,6 +98,8 @@ jobs:
           snakemake --lint --configfile .test/config/shotgun_both.yaml || status=1
           exit $status
       # Every config under .test/config/ must plan its jobs; every config under
-      # .test/config/expected_stop/ must stop at start-up with its expected message.
+      # .test/config/expected_stop/ must stop at start-up with its expected message;
+      # every config under .test/config/expected_warning/ must plan its jobs and print
+      # its expected warning.
       - name: Dry-run matrix
         run: bash .test/run_dry_runs.sh

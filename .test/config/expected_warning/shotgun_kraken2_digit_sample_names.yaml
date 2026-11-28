@@ -1,0 +1,18 @@
+# Dry-run config of the CI matrix that MUST PASS AND PRINT A WARNING at start-up: a
+# shotgun run with Kraken2 only whose sample names look like numbers. The same names stop
+# an amplicon run (expected_stop/16S_digit_sample_names.yaml) and a sylph run, but
+# nothing on the Kraken2 path reads them back, so here the run goes on with a warning
+# that whoever reads the tables later may get numbers back. The reads are the two 16S
+# test samples linked under the names 01 and 002 (.test/data/16S_digit_names/); a dry run
+# only needs their file names. The runner (.test/run_dry_runs.sh) expects the job table
+# and the warning fragment on the next line.
+# EXPECT: these sample names look like numbers or missing values: ['002', '01']
+mode: shotgun
+input:
+  fastq_dir: .test/data/16S_digit_names
+output:
+  out_dir: .test/out/expected_warning_shotgun_kraken2_digit_sample_names
+references:
+  kraken_db: .test/stubs/kraken2_db
+shotgun:
+  profiler: kraken2

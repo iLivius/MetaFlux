@@ -3978,10 +3978,10 @@ for _s in SAMPLES:
     if any(c in _s for c in BAD_CHARS):
         sys.exit(f"[MetaFlux] sample '{_s}' has disallowed characters")
 
-# ── Sample names read back as numbers (amplicon mode; shotgun with sylph) ──
+# ── Sample names read back as numbers (amplicon and sylph: stop; Kraken2: warning) ──
 # Some readers guess the type of every value, and they rewrite a sample name that
 # looks like a number, a missing value or a true/false word. Two cases are refused
-# here, each with its own message below:
+# here, and one gets a warning, each with its own message below:
 #   - shotgun.profiler sylph | both: sylph-tax reads sylph's profile with pandas, and
 #     the name is rewritten on the way, with exit code 0. Tested with sylph-tax 1.9.2 /
 #     pandas 3.0.6: samples '01' and '1' were summed into ONE file (relative abundance
@@ -3994,7 +3994,13 @@ for _s in SAMPLES:
 #     sample column of stats/read_tracking.txt into numbers, R's read.table names a
 #     count column "01" X01, and a metadata table keyed by such names no longer
 #     matches its samples.
-# Shotgun runs with profiler: kraken2 are not checked here.
+#   - shotgun.profiler kraken2 (a warning; the run goes on): nothing on the Kraken2
+#     path reads the names back. Tested with samples '01', '1', '002', '1e5' and 'NA':
+#     samples.tsv, otu_table.tsv, stats/read_tracking.txt and the MultiQC tables keep
+#     every name as given, and '01' and '1' stay two samples. Whoever reads those
+#     tables afterwards meets the problem above, though: pandas (2.3.1 tested) reads
+#     '01' and '1' in read_tracking.txt both as 1.0, and R's read.delim renames the
+#     otu_table.tsv column '01' X01.
 # The number test mirrors pandas, not Python's float(): float() also accepts
 # underscores ('12_3' -> 123.0), but pandas keeps '12_3', '2019_05' or '1_000' as text,
 # so those names are fine. pandas is not pinned by sylph-tax, so the test errs on the
@@ -4031,7 +4037,7 @@ def _pandas_rewrites(name):
 
 def _names_read_as_numbers(samples):
     """The sample names, in the order given, that a reader guessing types would rewrite
-    (_pandas_rewrites). Empty when every name is safe. Used by the two checks below."""
+    (_pandas_rewrites). Empty when every name is safe. Used by the three checks below."""
     bad_names = []
     for name in samples:
         if _pandas_rewrites(name):
@@ -4057,6 +4063,16 @@ if MODE == "amplicon":
                  f"2, and samples '01' and '1' become one name), so the samples would no longer match "
                  f"their reads or their metadata. Rename the FASTQ files so each name contains a "
                  f"letter (e.g. 001_R1.fastq.gz -> S001_R1.fastq.gz).")
+
+if MODE == "shotgun" and PROFILER == "kraken2":
+    _bad_names = _names_read_as_numbers(SAMPLES)
+    if _bad_names:
+        sys.stderr.write(f"[MetaFlux] warning: these sample names look like numbers or missing values: "
+                         f"{_bad_names}. MetaFlux keeps them as given, but pandas and R read them back as "
+                         f"numbers or missing values when they load the tables ('01' and '1' both become 1, "
+                         f"'NA' a missing value), so the samples may no longer match their metadata. "
+                         f"Renaming the FASTQ files so each name contains a letter avoids this (e.g. "
+                         f"001_R1.fastq.gz -> S001_R1.fastq.gz).\n")
 
 # ── Output folders that already hold results of another profiler ──
 # Snakemake decides what to run from the files in out_dir. The trimmed reads both

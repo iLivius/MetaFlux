@@ -40,8 +40,9 @@ snakemake -n --cores 1 --configfile .test/config/16S_rdp_silva144.yaml
 |---|---|
 | `config/*.yaml` | One config per case that must pass. Each sets only the keys that differ from the template `config/config.yaml`, which Snakemake loads underneath it as in a real run; the header comment of each file says what the case covers. |
 | `config/expected_stop/*.yaml` | Configs that must stop at start-up. Each carries a `# EXPECT:` line with the fragment of the stop message the runner looks for. |
+| `config/expected_warning/*.yaml` | Configs that must pass and print a warning at start-up. Each carries a `# EXPECT:` line with the fragment of the warning the runner looks for. |
 | `data/<marker>/` | The first 300 read pairs of two samples of each public test dataset (16S, ITS, 18S, gyrB, rpoB; for COI, two slices of 300 pairs of the one mock run) and of two wastewater samples for shotgun mode, as `{sample}_R1/_R2.fastq.gz`. Enough for Snakemake to find the samples; far too few for any result to mean anything. |
-| `data/16S_digit_names/` | Links to the two 16S samples of `data/16S/`, named `01` and `002`, for the expected stop `16S_digit_sample_names`. |
+| `data/16S_digit_names/` | Links to the two 16S samples of `data/16S/`, named `01` and `002`, for the expected stop `16S_digit_sample_names` and the expected warning `shotgun_kraken2_digit_sample_names`. |
 | `primers/<marker>/` | The forward and reverse primer FASTA of each marker, as used on the full test datasets. |
 | `stubs/kraken2_db/` | A stand-in Kraken2 database folder (see below). |
 | `stubs/sylph/`, `stubs/sylph_taxonomy/` | Stand-in sylph database files and sylph-tax lineage tables (see below). |
@@ -105,7 +106,13 @@ Expected stops (`config/expected_stop/`):
 | `ITS_trim_final_cycle_word` | a word other than `auto`, `true` or `false` (`always`) for the removal of the extra last sequencing cycle in primer trimming | `trim_final_cycle must be auto, true or false` |
 | `16S_digit_sample_names` | amplicon samples named `01` and `002`, which R and pandas read back as numbers | `mode: amplicon cannot use these sample names: ['002', '01']` |
 
-Settings typed inline with `--config` (after the two groups above, in `run_dry_runs.sh`):
+Expected warnings (`config/expected_warning/`): the run must be planned, and the warning printed.
+
+| Config | What must print the warning | Expected message fragment |
+|---|---|---|
+| `shotgun_kraken2_digit_sample_names` | shotgun samples named `01` and `002` with `profiler: kraken2`: nothing on the Kraken2 path reads the names back, so the run goes on, but R and pandas read them back as numbers when they load the tables | `these sample names look like numbers or missing values: ['002', '01']` |
+
+Settings typed inline with `--config` (after the three groups above, in `run_dry_runs.sh`):
 
 | Check | What is typed inline | What must happen |
 |---|---|---|
@@ -153,6 +160,7 @@ files, and the stubs give them exactly what they ask for:
 Copy the closest config, change its header comment, `out_dir` and the keys the case
 needs, and run `bash .test/run_dry_runs.sh`. For a case that must stop at start-up,
 put it under `config/expected_stop/` with a `# EXPECT:` line quoting a fragment of
-the stop message, as the ones there do. Keep the data as it is: a few hundred read
+the stop message, as the ones there do; for a case that must pass with a warning, the
+same under `config/expected_warning/`, quoting a fragment of the warning. Keep the data as it is: a few hundred read
 pairs per sample are enough for Snakemake to find the samples, and the repository
 should stay small.

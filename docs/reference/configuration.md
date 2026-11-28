@@ -300,6 +300,12 @@ step and sylph-tax read the names that way, and so do most analyses of the table
 afterwards. Give every sample a name with a letter in it (`S001_R1.fastq.gz`); SRA run
 accessions such as `SRR10043840` are fine.
 
+Shotgun runs with `profiler: kraken2` accept such names, with a warning at start-up.
+Nothing on the Kraken2 path reads them back, so `otu_table.tsv`,
+`stats/read_tracking.txt` and the MultiQC report keep every name as given, and `01` and
+`1` stay two samples; R and pandas still rewrite them when they read those tables
+afterwards.
+
 **BioProject mode.** When `bioproject` is set, MetaFlux queries NCBI e-utils,
 keeps only runs whose library layout is `PAIRED`, and caches the run table as
 `{bioproject}_runinfo.csv` inside `fastq_dir` so later invocations work offline.
