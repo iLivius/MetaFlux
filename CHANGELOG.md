@@ -555,6 +555,11 @@ advice for sample names that look like numbers says to start each name with a le
 to avoid words such as `NA`; and `dada_length_filter` calls the floor of the ITS window
 the shortest record of the reference, since a UNITE record keeps some rRNA at each end.
 
+The README and the documentation home page show a new workflow figure, the same in both
+places, in a light and a dark version: each reader sees the one that matches the colour
+scheme of their browser or of the documentation. It replaces the two metro maps of
+earlier versions.
+
 The license section of the README now names the DADA2 function that ships with MetaFlux
 (`makeBinnedQualErrfun`, in `workflow/scripts/amplicon/vendor/`) and its license, the
 GNU LGPL, as the citation page already did.

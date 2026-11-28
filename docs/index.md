@@ -11,15 +11,16 @@ family of pipelines.
 
 ## The workflow at a glance
 
-![Detailed metro map of the MetaFlux workflow, with six amplicon marker lines and two shotgun profiler lines. Runs begin at the config and start-up checks, then follow the stages of their mode to read tracking and MultiQC. Dashed branches show the optional 16S phylogeny and per-taxon reads; hollow stops are steps that can be switched on or off in the config.](assets/metaflux_metro.png#only-light)
-![Detailed metro map of the MetaFlux workflow, with six amplicon marker lines and two shotgun profiler lines. Runs begin at the config and start-up checks, then follow the stages of their mode to read tracking and MultiQC. Dashed branches show the optional 16S phylogeny and per-taxon reads; hollow stops are steps that can be switched on or off in the config.](assets/metaflux_metro_dark.png#only-dark)
+![MetaFlux workflow as a metro map. Six coloured amplicon lines (16S rRNA, ITS, 18S rRNA, gyrB, rpoB, COI) run from the configuration and start-up checks through reads and primers, truncation planning, ASV inference with DADA2 and the marker region and length step to taxonomy, the taxon filter and the ASV tables; COI passes a reading-frame check and an off-target guard before the taxon filter. Two shotgun lines (Kraken2 + Bracken, sylph) run through read preparation and classification. Both modes end at read tracking and the MultiQC report. Dashed routes are optional (the 16S phylogeny, per-taxon reads, the download of a BioProject); hollow stops are steps that can be switched on or off in the config.](assets/metaflux_workflow.png#only-light)
+![MetaFlux workflow as a metro map. Six coloured amplicon lines (16S rRNA, ITS, 18S rRNA, gyrB, rpoB, COI) run from the configuration and start-up checks through reads and primers, truncation planning, ASV inference with DADA2 and the marker region and length step to taxonomy, the taxon filter and the ASV tables; COI passes a reading-frame check and an off-target guard before the taxon filter. Two shotgun lines (Kraken2 + Bracken, sylph) run through read preparation and classification. Both modes end at read tracking and the MultiQC report. Dashed routes are optional (the 16S phylogeny, per-taxon reads, the download of a BioProject); hollow stops are steps that can be switched on or off in the config.](assets/metaflux_workflow_dark.png#only-dark)
 
 Each solid line represents one amplicon marker or shotgun profiler. Both modes end with
 read tracking and a MultiQC report. COI is classified with SINTAX against MIDORI2 and is
-then checked by two screens, enabled by default, before the taxon filter. Dashed branches
-mark the optional 16S phylogeny and per-taxon read extraction. Hollow stops indicate
-steps that can be switched on or off in the config. Select the map to open it larger;
-select it again to see it at full size, and close it with x or Esc.
+then checked by two screens, enabled by default, before the taxon filter. Dashed routes
+mark the optional 16S phylogeny, the per-taxon read extraction and the download of a
+BioProject. Hollow stops indicate steps that can be switched on or off in the config.
+Select the map to open it larger; select it again to see it at full size, and close it
+with x or Esc.
 
 ## The two modes
 

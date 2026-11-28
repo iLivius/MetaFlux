@@ -17,10 +17,10 @@ v2.7.0
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22876451.svg)](https://doi.org/10.5281/zenodo.22876451)
 [![CI](https://github.com/iLivius/MetaFlux/actions/workflows/ci.yml/badge.svg)](https://github.com/iLivius/MetaFlux/actions/workflows/ci.yml)
 
-<!-- Workflow overview as a metro map, one coloured line per marker and per shotgun profiler. GitHub shows the dark version to readers in dark mode and the light one otherwise. The detailed map is on the documentation home page (docs/index.md). -->
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/metaflux_overview_dark.png"><img src="docs/assets/metaflux_overview.png" alt="Metro overview of the MetaFlux workflow: six coloured amplicon marker lines and two shotgun profiler lines start at the config and meet at read tracking and MultiQC. COI is classified with SINTAX against MIDORI2 and then goes through two screens that can be switched off. Dashed branches show the optional 16S phylogeny and per-taxon reads; hollow stops are steps that can be switched on or off in the config."></picture></p>
+<!-- The workflow figure, the same as on the documentation home page (docs/index.md): one coloured line per marker and per shotgun profiler. GitHub shows the dark version to readers in dark mode and the light one otherwise. -->
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/metaflux_workflow_dark.png"><img src="docs/assets/metaflux_workflow.png" alt="MetaFlux workflow as a metro map. Six coloured amplicon lines (16S rRNA, ITS, 18S rRNA, gyrB, rpoB, COI) run from the configuration and start-up checks through reads and primers, truncation planning, ASV inference with DADA2 and the marker region and length step to taxonomy, the taxon filter and the ASV tables; COI passes a reading-frame check and an off-target guard before the taxon filter. Two shotgun lines (Kraken2 + Bracken, sylph) run through read preparation and classification. Both modes end at read tracking and the MultiQC report. Dashed routes are optional (the 16S phylogeny, per-taxon reads, the download of a BioProject); hollow stops are steps that can be switched on or off in the config."></picture></p>
 
-The detailed map, step by step, is on the [documentation home page](https://iLivius.github.io/MetaFlux/).
+The same figure opens at full size on the [documentation home page](https://iLivius.github.io/MetaFlux/).
 
 ## 📖 Documentation
 
