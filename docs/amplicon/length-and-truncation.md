@@ -5,7 +5,7 @@ asking for them to be typed in:
 
 - **`truncLen`** — where each read is cut before DADA2 sees it. Chosen from the
   per-base quality profile of the run itself.
-- **the ASV length window** — which assembled ASVs are kept at the end. Chosen from
+- **the ASV length window** — which ASVs are kept at the end. Chosen from
   the length distribution of the amplicon that the supplied primers actually produce
   against the marker's reference database.
 
@@ -27,9 +27,10 @@ things at once:
 That single number is pulled in two opposite directions:
 
 - **Trim shorter** and the low-quality 3′ tail goes away. This is what DADA2's error
-  model wants, because it learns a substitution rate for each of the twelve nucleotide
-  transitions as a function of quality score, and a noisy tail both raises those rates
-  and generates spurious uniques.
+  model wants, because it learns an error rate for each of the twelve possible misreads
+  (a true A read as C, G or T, and so on; DADA2 calls them transitions) as a function of
+  quality score, and a noisy tail both raises those rates and generates spurious unique
+  sequences.
 - **Trim too short** and R1 and R2 stop overlapping in the middle of the amplicon.
   `mergePairs` then cannot join them, and a pair that does not merge is discarded as a
   whole.
@@ -143,13 +144,13 @@ file. Fact three then deletes everything shorter.
 
 **What the gate does instead.** Before quality is consulted at all, each sample is asked
 one question: *what is the longest position that at least `min_read_coverage_pct` of my
-reads still reach?* Ninety-five percent of 211,974 is about 201,375. Walking up the
+reads still reach?* Ninety-five percent of 211,974 is about 201,375. Walking down the
 right-hand column above: at 272 bp only 162,376 reads (76.6%) qualify, which is not
 enough; at 271 bp 211,888 do. So 271 becomes this sample's ceiling and the quality table
 is truncated there. The picker now cannot choose anything beyond it, whatever the quality profile
 says.
 
-Two properties are worth noticing:
+The gate has two properties:
 
 - **The share of reads kept is usually much higher than the setting.** Because read
   lengths cluster rather than spread evenly, the 95% request here retains 99.96% of the
@@ -183,12 +184,16 @@ Measured on `Surface_dolomite` R1, so the shape is visible:
 
 | `min_read_coverage_pct` | 50 | 80 | 90 | **95** | 98 | 99 | 100 |
 |---|--:|--:|--:|--:|--:|--:|--:|
-| resulting cap | 276 | 271 | 271 | **271** | 271 | 271 | **79** |
+| resulting cap | 276 | 271 | 271 | **271** | 271 | 271 | **251** |
 
 Between roughly 80 and 99 the value makes little difference, because read lengths
 cluster rather than spread evenly. `100` does not switch the gate off: it requires every
-read to reach the cut, so the ceiling drops to the shortest read in the file. On this
-sample that is 79 bp, which then fails the overlap constraint and stops the run.
+read the gate counts to reach the cut, so the ceiling drops to the shortest of those
+reads. On this sample that is 251 bp: the floor described below leaves out the 0.01% of
+its reads that are shorter than half the expected amplicon length (247 of 494 bp). Over
+the four samples `100` caps both reads at 247 bp, which fails the overlap constraint and
+stops the run. Where the gate counts every read, the ceiling is the shortest read in the
+file (79 bp on this sample).
 
 **Short off-target products are left out of the count.** If more than 5% of a sample's
 reads belonged to a product much shorter than the amplicon, the 95% length would fall
@@ -243,11 +248,13 @@ against 270/239 worked out by hand from a retention curve: 828,018 read pairs pa
 length filter, against 828,170 with the hand-picked lengths (measured in v2.2.0), a
 difference of 0.02%.
 
-**The cut itself.** Walking the aggregated profile from position 1, the cut is placed at
+### Where the cut lands
+
+Walking the aggregated profile from position 1, the cut is placed at
 the last cycle still at or above `q_threshold` — that is, one position before the first
 one that drops below it. If quality never drops below the threshold, the cut lands at
 the last position that survived the coverage gate. A warning is logged if either cut
-comes out below 50 bp, which usually means the falco reports are worth a look.
+comes out below 50 bp, which usually means the Falco reports are worth a look.
 
 !!! warning "Binned quality scores"
 
@@ -313,8 +320,9 @@ comes out below 50 bp, which usually means the falco reports are worth a look.
     the R2 cut by 1 bp. Falco's group means and the median across samples also produce
     intermediate values. On the soil study, thresholds from 21 to 34 moved the R2 cut from
     279 to 234 bp. A threshold above
-    the top value fails at the first position: the quality cut is 0, and the final cuts
-    come from `resolve_policy` alone.
+    the top value fails at the first position: the quality cut is 0, and the cuts come
+    from `resolve_policy` under `method: quality`, or from the simulation under
+    `method: simulate` (on ITS, truncLen is set to 0 in any case).
 
     **What the log says.** `pick_trunclen` reads the first 10,000 reads of every
     primer-trimmed file and logs, per read direction, the quality values found, their
@@ -327,7 +335,7 @@ comes out below 50 bp, which usually means the falco reports are worth a look.
     ```text
     [pick_trunclen] R1 quality values (first 10,000 reads of each of the 1 primer-trimmed files): 3 values (9, 20, 34), binned
     [pick_trunclen] R1 q_threshold 20 on these values: the cut falls where at least a quarter of the bases carry 9 or lower (the values below 20: 9)
-    [pick_trunclen] WARNING: R1 q_threshold 20 equals one of the quality values. A threshold one unit higher (21) would count 20 as low too and ask whether a quarter of the bases carry 20 or lower, a different question that can move the cut by tens of bases (the values above it: 34).
+    [pick_trunclen] WARNING: R1 q_threshold 20 equals one of the quality values. A threshold one unit higher (21) would count 20 as low too and ask whether a quarter of the bases carry 20 or lower, a different question that can move the cut by tens of bases (the values above it: 34). Which question to ask is a choice: see "Binned quality scores" in docs/amplicon/length-and-truncation.md, or check the cut on the reads with amplicon.trunc_len.method: simulate.
     [pick_trunclen] R1 quality cut 303 bp is the read-length limit: the median Q1 never fell below 20 within it, so quality did not set this cut
     ```
 
@@ -354,7 +362,7 @@ comes out below 50 bp, which usually means the falco reports are worth a look.
 | `amplicon.trunc_len.manual_r2` | unset | R2 cut in bp, used only when `mode: manual`. |
 | `amplicon.trunc_len.method` | `quality` | `auto` only. `quality` = the rule described on this page; `simulate` = replay `filterAndTrim` on sampled read pairs, see [the simulate method](#the-simulate-method). |
 | `amplicon.trunc_len.simulate_extra_overlap` | `20` | `simulate` only: bp of overlap required on top of `expected_length + min_overlap`. |
-| `amplicon.dada2.trunc_q`, `max_ee`, `filter.min_len`, `filter.max_len` | see [DADA2](../reference/configuration.md) | Read by `simulate` only, which replays the filter with the run's own settings. |
+| `amplicon.dada2.trunc_q`, `max_ee`, `filter.min_len`, `filter.max_len` | see [DADA2](../reference/configuration.md#dada2-tier-1-operational-parameters) | Used by `pick_trunclen` only under `method: simulate`, which replays the filter with the run's own settings. |
 | `amplicon.expected_length` | `auto` | Amplicon length used by the overlap constraint. See [where the expected length comes from](#where-the-expected-amplicon-length-comes-from). |
 | `amplicon.min_overlap` | `12` | Overlap the two cuts must leave, in bp. Design constraint only. |
 
@@ -363,9 +371,9 @@ comes out below 50 bp, which usually means the falco reports are worth a look.
     `amplicon.min_overlap` (default `12`) is used **only** in the truncation arithmetic
     below — it decides where the reads are cut. `amplicon.dada2.merge.min_overlap`
     (also `12`, DADA2's own default) is the threshold `mergePairs` applies at runtime to
-    each individual pair. They now hold the same value, so the truncation is sized for
-    exactly the overlap the merge step will demand; raising the design constraint above
-    the runtime threshold is what buys a margin.
+    each individual pair. With both at 12, the truncation is sized for exactly the
+    overlap the merge step demands; raising the design constraint above the runtime
+    threshold buys a margin.
 
 In `manual` mode the quality analysis is skipped completely: the two configured values
 are written straight to `stats/trunclen.json` and used as they are. No overlap check is
@@ -392,7 +400,7 @@ When the slack is negative, `amplicon.trunc_len.resolve_policy` decides what hap
 | `relax_q` | Lowers `q_threshold` by 1, re-cuts both directions at the new threshold, and repeats until the constraint holds. | If the threshold reaches `q_floor` without the constraint holding, the run stops. |
 | `error` | Changes nothing and aborts immediately, reporting the deficit in bp. | Always — that is the point of it. |
 
-The trade-off between the first two is worth stating plainly. `raise_trunc` keeps the
+`raise_trunc` keeps the
 quality bar where it was and buys the missing bases by accepting a longer, slightly
 worse tail. `relax_q` keeps the cut at a genuine quality transition but accepts a lower
 bar for what counts as good. Neither is universally right; `raise_trunc` is the default
@@ -408,8 +416,8 @@ favour of the more abundant parent, and rejects outright any pair exceeding
     has the better aggregated Q1 at the position it would gain. Ties go to R1, and a
     read stops being a candidate once it reaches its own ceiling.
 
-    Splitting by headroom instead — the distance from each cut to its ceiling — reads as
-    the obvious approach and is the wrong one. Headroom is largest exactly where the cut
+    MetaFlux does not split by headroom (the distance from each cut to its ceiling).
+    Headroom is largest exactly where the cut
     landed earliest, which is where quality collapsed soonest. On typical Illumina that
     is R2, so a headroom split sends most of the extension into the worst tail on the
     run: the bases least worth keeping, which then cost reads at `maxEE` anyway. Taking
@@ -483,13 +491,15 @@ N at a cycle that varies from tile to tile. ITS stays with the quality rule, bec
 
 **Why the two extra rules.** The share of pairs kept is often almost flat over a wide
 range of cuts, and the strict maximum then follows differences below the sampling noise
-(about 0.1 to 0.3 points). On a MiSeq COI library with a 205 bp amplicon, R1 34 / R2 183
-kept 99.59% of the pairs and 57 / 200 kept 99.28%; the strict maximum with the 20 bp
-margin was a 42 bp R1. The rule is also pulled towards R2 because R2 has the larger
+(about 0.1 to 0.3 points). On a MiSeq COI library with a 205 bp amplicon, the strict
+maximum without extra overlap was R1 34 / R2 183 (34 + 183 = 205 + 12), which kept
+99.59% of the pairs, while 57 / 200, with 40 bp more overlap, kept 99.28%; with the
+20 bp margin, the strict maximum was a 42 bp R1. The rule is also pulled towards R2
+because R2 has the larger
 `max_ee` (5 against 2). Short, lopsided cuts leave most of the amplicon read by one read
 only, while the overlap is where `mergePairs` checks R1 against R2 and rejects pairs that
 disagree. `simulate_extra_overlap` (20 bp) and the 0.5-point tolerance both buy back
-overlap at a small cost in reads. `0` keeps the most pairs.
+overlap at a small cost in reads. `simulate_extra_overlap: 0` keeps the most pairs.
 
 **What it logs.** The share of sampled pairs kept by the best cut pair at extra overlaps
 of 0, 10, 20, 30 and 40 bp, the quality rule's cut with the share it keeps, the
@@ -553,7 +563,7 @@ extra bulk-sample barcodes, an ASV counting as true when it occurs exactly withi
 
 On all four mocks `simulate` kept more reads, found the same or more true sequences, put
 the same or a larger share of the reads into them, and gave fewer spurious ASVs on three
-(Zymo: two more, together 0.004% more of the reads). That includes the COI library with
+(on Zymo two more, which together hold 0.004% of the reads). That includes the COI library with
 the lopsided 63/198 cut. Not yet tested: a 16S MiSeq mock, an ITS run (not affected), and
 data from a NovaSeq 6000 or an XLEAP-SBS instrument.
 
@@ -572,8 +582,8 @@ The integer form is validated: it must be positive and fall between 50 and 10000
 sanity range that catches a length typed in the wrong unit. The range form must have
 exactly two positive numbers with `min <= max`.
 
-`auto` is the interesting case. It makes MetaFlux measure the amplicon instead of being
-told about it, and that measurement comes from the length probe.
+With `auto`, MetaFlux measures the amplicon with the length probe instead of being told
+its length.
 
 ## The amplicon length probe
 
@@ -629,7 +639,7 @@ counts: the primers then amplify mostly organelle or eukaryote sequences of the 
 #### A primer that matches twice
 
 A primer can match a reference twice: at its real site and at a weaker look-alike
-stretch elsewhere in the gene. With a degenerate primer, cutadapt keeps the leftmost of
+stretch elsewhere in the gene. With a degenerate primer, Cutadapt keeps the leftmost of
 the two matches, even when the later one fits better. For the reverse primer that is the
 site nearest the forward primer, the right one. For the forward primer it is the site
 farther from the reverse primer, so the product starts too early and comes out too long.
@@ -666,7 +676,7 @@ products with the TAReuk V4 primers. Left out, they would move p95 by 7 bp.
 ### `probe_mode: direct` — lengths read straight off the reference
 
 Used when the reference database already ships amplicon-length sequences (ITS, gyrB).
-No cutadapt, no primers: the lengths are read directly from the reference FASTA, and the
+No Cutadapt, no primers: the lengths are read directly from the reference FASTA, and the
 reference is gzip-copied to the rule's amplicon output so the declared output file exists
 in both modes.
 
@@ -693,7 +703,7 @@ cache filename). Organelle SSU is often much longer than bacterial 16S between t
 primers, and SILVA 144 holds eight times more of it than 138.2: for 799F/1175R the
 p95 would be 390 bp with it and is 385 bp without (384 bp with 138.2 either way).
 Since `expected_length` feeds the overlap constraint, those extra 5 bp can push
-truncLen further into the quality-poor 3' end, where it costs reads, for amplicons the
+truncLen further into the quality-poor 3′ end, where it costs reads, for amplicons the
 taxon filter removes later anyway.
 
 For 18S the probe substrate and the taxonomy reference are deliberately different
@@ -813,9 +823,9 @@ from the count table, and both keyed forms of the table are rewritten:
 | `stats/dada2/asv_length_stats.json` | length distributions at three stages — pre-extraction, filter source, kept — plus the window and its source |
 | `stats/dada2/asv_length_hist.png` | the filter-source and kept distributions as a histogram, with the window boundaries drawn in; the pre-extraction distribution is overlaid as well when extraction ran |
 
-The stats JSON reports the pre-extraction distribution alongside the post-extraction one
-even when extraction is enabled, which makes it easy to see how much Metaxa2 or ITSx
-actually trimmed off each ASV. For 16S the two usually match closely, because a 16S
+The stats JSON always holds the pre-extraction distribution next to the filter-source
+one; when extraction ran, the difference between the two shows how much Metaxa2 or ITSx
+trimmed off the ASVs. For 16S the two usually match closely, because a 16S
 amplicon sits entirely inside the gene and Metaxa2 has almost nothing to trim; for ITS
 they typically diverge, because ITSx strips off the flanking 5.8S/SSU/LSU rRNA fragments
 that surround the true ITS region — a large gap here reflects real trimming, not a
@@ -842,16 +852,15 @@ What this means in practice:
   adaptively at its first base at or below that quality, and `maxEE` (default `[2, 5]`
   for R1/R2) discards reads with too many expected errors. The lever for a poor ITS R2 is
   therefore a stricter `truncQ` or `maxEE`, never a fixed `truncLen`.
-- `minLen` for ITS is auto-derived from the probe distribution, using the statistic named
-  in `amplicon.dada2.filter.min_len_stat`, when that is set (it is `null` by default).
-  The ITS probe measures extracted ITS1/ITS2 lengths, which are below per-read length,
-  so a probe statistic can serve as a per-read floor; it is off by default because `q1`
-  (about 175 bp) lies above roughly a quarter of the UNITE reference and discards reads
-  of genuinely short ITS amplicons (see [ITS](markers/its.md#min_len-and-the-short-tail)).
-  When no probe JSON exists, ITS falls back to
-  the fixed `amplicon.dada2.filter.min_len` (default `20`). Every other marker always
-  uses that config value, because their probe measures the full amplicon — longer than a
-  single read, so using it as a per-read floor would drop everything.
+- `minLen` for ITS is the fixed `amplicon.dada2.filter.min_len` (default `20`), as for
+  every marker, unless `amplicon.dada2.filter.min_len_stat` names a probe statistic (it
+  is `null` by default) and a probe has run: then that statistic is used. The ITS probe
+  measures extracted ITS1/ITS2 regions, shorter than a read, so a probe statistic can
+  serve as a per-read floor; it is off by default because `q1` (about 175 bp) lies above
+  roughly a quarter of the UNITE reference and discards reads of genuinely short ITS
+  amplicons (see [ITS](markers/its.md#min_len-and-the-short-tail)). The other markers
+  always use the config value: their probe measures the full amplicon, longer than a
+  single read, so as a per-read floor it would drop everything.
 
 !!! warning "ITS with `length_filter.mode: auto` requires `expected_length: auto`"
 
@@ -918,7 +927,7 @@ It can still bite in two situations:
 
 - **`min_read_coverage_pct` lowered.** A lower percentage permits a longer cut, which
   is the direction that brings this failure back. (Raising it shortens the cut instead,
-  and `100` collapses the ceiling onto the shortest read in the file rather than
+  and `100` collapses the ceiling onto the shortest read the gate counts rather than
   disabling anything.)
 - **Read lengths so ragged that even the 95% length is unrepresentative** — possible on
   heavily quality-trimmed input, or where a marker's amplicons vary enormously in length.
@@ -934,7 +943,7 @@ and overriding the other throws away good sequence for nothing.
 Re-running is cheap: trimming and QC are already done, so only DADA2 and the steps after
 it repeat.
 
-Full symptom and fix in [Troubleshooting](../troubleshooting.md).
+Full symptom and fix in [Troubleshooting](../troubleshooting.md#amplicon-automatic-trunclen-can-drop-all-reads-on-very-clean-runs).
 
 ## Related pages
 

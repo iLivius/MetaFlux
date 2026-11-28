@@ -280,8 +280,8 @@ pairs of that sequence.
 
 ### The ASV length window for ITS
 
-- **With ITSx extraction, the floor of the `auto` window is the shortest ITS region in
-  the probe reference** (38 bp for ITS2, 17 bp for ITS1), without `window_margin`. ITSx
+- **With ITSx extraction, the floor of the `auto` window is the shortest record in the
+  probe reference** (38 bp for ITS2, 17 bp for ITS1), without `window_margin`. ITSx
   reports a region only where it finds the 5.8S boundary, and a boundary it misses on
   the other side leaves rRNA on the region, so a short region is a short ITS, not a
   fragment. Up to v2.6.1 the floor was q1 minus the margin, as for the other markers
@@ -340,7 +340,7 @@ the Zenodo record of the set do. Four messages read differently:
   bacterial COI homologues)`.
 - **The stop of `fetch_bacterial_cox1`** when COI.yaml names no URL or SHA-256 for the
   set, written to its log: `for the bacterial COX1 set yet` is now `for the set of
-  bacterial COI homologues yet`.
+  bacterial COI homologues`.
 
 File names, rule names, settings, output columns and the values of `filter_status` keep
 the short form `cox1` (for example `bacterial_cox1_asvs.tsv`, `post_bacterial_cox1` and
@@ -368,7 +368,9 @@ report by its name needs the new wording above. No count, threshold or decision 
   R2 files (or the reverse), which earlier versions happened to read, now stops at
   start-up too.
 - **Tested with Snakemake**: the 16S test set read as `.fq.gz` and as uncompressed `.fq`,
-  and the shotgun Zymo D6331 library read as `SRR38976715_1.fq.gz` / `_2.fq.gz`, gave the
+  and a shotgun library of the Zymo D6331 standard from BioProject PRJNA1474435 (the run
+  the documentation quoted before v2.6.0, not the one it quotes now), read as
+  `SRR38976715_1.fq.gz` / `_2.fq.gz`, gave the
   result tables of the same runs on `.fastq.gz` files, byte for byte.
 
 ### Metaxa2 and ITSx with a long output path
@@ -539,6 +541,16 @@ and 138.2, `silva_other: strip`, swapped files under `orientation: mixed`,
 `method: simulate`, one sample learned alone, `nbases` 1e7, eleven identical `rdp` runs
 of the ITS test set, and the two ITS changes switched on one at a time. The fit figure of
 the 16S error model was redrawn from the final code.
+
+The whole manual and the code new in this version were read once more for accuracy and
+clarity. Pages that had not caught up with 2.7.0 (the quick start, the rationale, the
+introduction of the ITS page) and many smaller passages were corrected; the gyrB page no
+longer says that any gyrB primer pair works; the DOIs of the citation page are now links.
+In the code, comments and docstrings that no longer matched it were corrected, and some
+stop and log texts are clearer: five start-up stops now begin with `[MetaFlux]`; the
+advice for sample names that look like numbers says to start each name with a letter and
+to avoid words such as `NA`; and `dada_length_filter` calls the floor of the ITS window
+the shortest record of the reference, since a UNITE record keeps some rRNA at each end.
 
 The license section of the README now names the DADA2 function that ships with MetaFlux
 (`makeBinnedQualErrfun`, in `workflow/scripts/amplicon/vendor/`) and its license, the

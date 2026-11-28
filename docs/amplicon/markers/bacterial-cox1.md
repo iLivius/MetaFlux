@@ -10,8 +10,9 @@ MetaFlux therefore uses a second reference: a set of bacterial and archaeal subu
 taken from the species representatives of the Genome Taxonomy Database, GTDB (Parks et al.
 2026). For every ASV, MetaFlux compares its best identity to this set (B) with its best
 identity to MIDORI2 (E). An ASV with B > E is reported in a separate table of bacterial COI
-homologues. The same set is used once, when MIDORI2 is prepared, to remove MIDORI2 records
-that are themselves bacterial COI homologues filed under eukaryotic names.
+homologues. The set comes with a list of the MIDORI2 records its build examined, which marks
+those that are themselves bacterial COI homologues filed under eukaryotic names; MetaFlux
+removes the marked records once, when it prepares MIDORI2.
 
 !!! note "Names"
     COI, or COX1, names the mitochondrial gene. The genes of this set are its bacterial and
@@ -26,13 +27,13 @@ that are themselves bacterial COI homologues filed under eukaryotic names.
     the set was built, why each step is done as it is, how other tools deal with the same
     problem, and what the set cannot do.
 
-All rules on this page were set on a **development sample** of 3,785 species representatives
+The rules on this page were set on a **development sample** of 3,785 species representatives
 of GTDB R226, the release before R232: all 485 species of the order Rickettsiales (56 of them
 *Wolbachia*), which holds *Wolbachia*, *Rickettsia* and other symbionts of arthropods, plus
 3,000 other bacteria and 300 archaea drawn per phylum (at least three per phylum, the rest in
 proportion to the number of species in the phylum). Shares given for "all bacteria" are
 weighted back to the number of GTDB species in each group. Some rules of step 6 and check 5.4
-were set after looking at the R232 genes and the MIDORI2 GB273 records. The set
+were set later, after looking at the R232 genes and the MIDORI2 GB273 records. The set
 was then tested on data not used to set the rules (step 7).
 
 ## At a glance
@@ -46,7 +47,7 @@ was then tested on data not used to set the rules (step 7).
 | Size | 242,696 whole genes (121 MB compressed) and 31,709 fragments (11 MB) from 123,358 genomes; counts per step in the release README |
 | MIDORI2 list | 500 MIDORI2 GB273 records, one row per record, keyed by the SHA-1 of the sequence: 236 records (187 sequences) `removed`, 264 `listed` |
 | Taxonomy in the headers | GTDB R232, in SINTAX format (`d:`, `p:`, `c:`, `o:`, `f:`, `g:`, `s:`) |
-| Used by MetaFlux | the B-versus-E comparison for every ASV, and the cleaning of MIDORI2 (MetaFlux 2.7.0 and later) |
+| Used by MetaFlux | from MetaFlux 2.7.0 on (2.6.x used version 1 of the set): the B-versus-E comparison for every ASV, and the cleaning of MIDORI2 |
 | Licence | CC BY-SA 4.0, as GTDB |
 | Tools for the build | HMMER 3.4 (Eddy 2011) and VSEARCH 2.32.0 (Rognes et al. 2016) from bioconda; Python 3.12.15, numpy 1.26.4 and pigz 2.8 from conda-forge; cutadapt 4.9 for the final test |
 
@@ -65,8 +66,8 @@ In the read-tracking table, `post_bacterial_cox1` holds the reads left after the
 moved reads are `post_frame_check` minus `post_bacterial_cox1`. The 80 % flag marks ASVs far
 from everything in MIDORI2: in the development tests it marked 64–90 % of bacterial amplicons,
 depending on the primer pair, and at most 5 % of genuine animal sequences whose genus was
-missing from MIDORI2. Removing flagged ASVs would cost too many genuine eukaryotes (see "What
-MetaFlux does, and why"), so they are only flagged.
+missing from MIDORI2. Removing flagged ASVs would cost too many genuine eukaryotes (see
+[What MetaFlux does, and why](#what-metaflux-does-and-why)), so they are only flagged.
 
 The list of MIDORI2 records belongs to MIDORI2 GB273. Each row carries the SHA-1 of the
 record's sequence (column `sequence_sha1`: upper case, line breaks removed) and the SHA-256 of
@@ -247,7 +248,7 @@ nothing:
 |---|---|---|
 | bacterial records labelled COI in GenBank or BOLD (COInr, CO1 Classifier) | ready to use | labels from submitters, some wrong (two BOLD "Alphaproteobacteria" are fly COI: 94–97 % to fly records, GC 31–37 %); few lineages (*Wolbachia* 229 of 262 in the CO1 Classifier; Actinomycetes and Alphaproteobacteria three quarters of COInr's) |
 | in-silico PCR products cut from genomes | close to what the primers amplify | tied to the primer pairs of the build |
-| whole genes predicted in genomes (used in part by DARN) | every subunit-I gene, independent of primers, with the genome's taxonomy | MAGs cut genes at contig ends and can contain foreign contigs |
+| whole genes predicted in genomes (used in part by DARN) | every subunit-I gene, independent of primers, with the genome's taxonomy | MAGs (metagenome-assembled genomes) cut genes at contig ends and can contain foreign contigs |
 
 Each row is a source considered, with its advantage and its drawback. MetaFlux uses the
 third, from GTDB: one taxonomy, a representative per species, and GTDB's own gene predictions,
@@ -255,7 +256,7 @@ used as they are. Only species representatives are used:
 with the species left out of the bacterial reference, the development tests still recognised
 94 % of the bacterial amplicons (78 % with the genus left out), so the other 700,000 genomes of
 the release would multiply the size of the set with little gain. Step 4 deals with cut genes
-in MAGs (metagenome-assembled genomes), step 5 with contamination.
+in MAGs, step 5 with contamination.
 
 ### Step 1. Integrity and translation
 
@@ -351,7 +352,7 @@ contig sequence for all 5,060 development candidates). The table gives the four 
 
 | Check | The gene is removed when | Why |
 |---|---|---|
-| 5.1 reading frame | its length is not a multiple of 3, or it has an internal stop under the table of step 1 | |
+| 5.1 reading frame | its length is not a multiple of 3, or it has an internal stop under the table of step 1 | a gene that cannot be translated as one protein under the genetic code of step 1 is broken, or that code does not fit it; no R232 candidate failed the check |
 | 5.2 GC content | the GC of the gene or of its contig differs from the genome's by more than 0.15 | largest difference of a genuine development gene: 0.132; a thraustochytrid-like COX1 in a planctomycete MAG (gene 0.39, genome 0.66) fails |
 | 5.3 match to mitochondrial COI | it is at least 90 % identical, over 80 % of the shorter sequence, to a certainly mitochondrial MIDORI2 record | genuine bacterial genes reached at most 85.4 %; a copepod COI in a bacterial MAG is 99.5 % identical to a mitochondrial record |
 | 5.4 closer to eukaryotes | E ≥ 80 % and E > B_other (see below) | a eukaryotic sequence binned into a MAG is closer to MIDORI2 than to any bacterial gene |
@@ -366,8 +367,9 @@ contig sequence for all 5,060 development candidates). The table gives the four 
   removed no gene.
 - **Check 5.4** runs after step 6, on MIDORI2 without the records removed there, so that a
   bacterial record filed under an animal's name cannot make a genuine gene look eukaryotic.
-  E counts every record that is not removed, as in MetaFlux, over hits of at least 300
-  columns; B_other is the best identity to a partner gene (below). A failing gene is removed if
+  E counts every record that is not removed, as MetaFlux's E does, but only over hits of at
+  least 300 columns (MetaFlux instead requires a hit to cover 80 % of the ASV); B_other is
+  the best identity to a partner gene (below). A failing gene is removed if
   it is a fragment or its GC differs from the genome's by more than 0.08; otherwise it is
   marked "review" and also left out, so that no manual decision enters the build. In R232, 100
   genes had an E of at least 80 %: check 5.4 removed 12 and left out 9 for review and 6 under
@@ -437,9 +439,11 @@ cleaned MIDORI2.
 #### Partner rule
 
 B_other counts only a gene of another genome of the same GTDB family (the name exactly,
-suffixes included) that passes check 5.4 itself, so that genes cannot vouch for each other
-(three genes close to the mitochondrial COX1 of the green alga *Ostreococcus tauri* would
-otherwise pass as each other's partners). Because a failing gene can take away
+suffixes included) that passes check 5.4 itself, so that copies of one contaminant in MAGs
+of different families cannot vouch for each other (three genes close to the mitochondrial
+COX1 of the green alga *Ostreococcus tauri* would otherwise pass as each other's partners);
+copies in MAGs of the same family still can (see
+[Limitations](#limitations-open-issues-and-possible-improvements)). Because a failing gene can take away
 another gene's partner, step 6 and check 5.4 are repeated until nothing changes (2 passes in
 R232). A gene that fails only because of this rule is left out as `left_out:5.4_partner_rule`:
 in R232 those three (`GB_GCA_002726005.1|PBRS01000001.1_23`,
@@ -461,7 +465,7 @@ independent lines of evidence say which side is misfiled:
 | the gene's relatives | closest partner gene (step 5) ≥ 80 % and at least as close as the closest certainly mitochondrial record | a certainly mitochondrial record ≥ 80 % (over ≥ 300 columns) and closer than any partner gene | neither |
 | the record's tryptophan codons | likelihood ratio ≥ 20 for a bacterial gene | likelihood ratio ≥ 20 for genuine COI of its lineage | fewer than 5 tryptophan codons, no lineage share, or a lineage whose mitochondria read TGA as a stop |
 
-Each row gives when a line of evidence says bacterial, mitochondrial or nothing. In a
+Each row gives the conditions under which a line of evidence says bacterial, mitochondrial or nothing. In a
 bacterial gene every tryptophan is TGG, while mitochondria that read TGA as tryptophan use it
 at very different rates (94 % of tryptophan codons in insect records, 21 % in mushrooms, 15 % in
 the liver-fluke family Fasciolidae), so the codons are compared with the TGA share of the
@@ -474,19 +478,20 @@ oomycetes, diatoms, chrysophytes, and green algae such as *Micromonas*.
 check 5.4, and neither the gene nor the codons say mitochondrial; otherwise it is listed, and
 check 5.4 judges the gene with the record still in MIDORI2. Codons never remove a record on
 their own, because a missing TGA is no evidence in lineages that rarely use TGA; they can only
-prevent a removal. Two lines are needed because a single bacterial record left in MIDORI2 can
+prevent a removal. The gene's evidence is needed besides the codons, because codons alone
+would leave bacterial records in MIDORI2, and a single bacterial record left there can
 make check 5.4 reject many genes of its bacterium: MF319222.1 (one TGA among six tryptophan
 codons, 97.9 % identical to a *Paenacidovorax* gene) made 22 genes of Burkholderiales fail.
 
 | Records | Matched gene | Evidence | Decision |
 |---|---|---|---|
-| six of *Rhizoctonia*, *Ganoderma* and *Fomes* (mushrooms), 91–98 % | MAG of a soil archaeon (Nitrososphaeraceae); in fact the first exon of a fungal COX1 read into the open reading frame of its group I intron (two LAGLIDADG motifs, Pfam PF00961); the closest record, KC352446.1, is that intron frame alone, filed as COI | codons: none (lineages use TGA for 1–5 % of tryptophan codons); gene: no relative in another genome | listed; check 5.4 removes the gene |
+| six of *Rhizoctonia*, *Ganoderma* and *Fomes* (basidiomycete fungi), 91–98 % | MAG of a soil archaeon (Nitrososphaeraceae); in fact the first exon of a fungal COX1 read into the open reading frame of its group I intron (two LAGLIDADG motifs, Pfam PF00961); the closest record, KC352446.1, is that intron frame alone, filed as COI | codons: none (lineages use TGA for 1–5 % of tryptophan codons); gene: no relative in another genome | listed; check 5.4 removes the gene |
 | carrion beetle *Calosilpha brunnicollis*, one TGA among seven tryptophan codons, 96.8 % | *Aquirickettsiella*, a bacterial pathogen of arthropods | gene: same-family relative, bacterial; codons: the genus uses TGA for almost every tryptophan codon, they agree | removed |
 | three *Dinobryon pediforme* (chrysophyte), 99.3–99.6 % | MAG of the Paracaedibacterales, alphaproteobacteria that include endosymbionts of protists | codons: none (TGA is a stop); gene: same-family relative, bacterial | removed |
 | *Fasciola hepatica* (liver fluke), 96.0 % | *Neorickettsia findlayensis*, an endosymbiont of trematodes, with relatives in two other *Neorickettsia* genomes (89–90 %) | codons: none (rare TGA); gene: bacterial | removed |
 
 Each row is an example from the R232 build: the records, the gene they match, the two lines of
-evidence and the decision. The mushroom row shows a gene removed instead of the records.
+evidence and the decision. The fungal row shows a gene removed instead of the records.
 
 In R232, 446 sequences (498 records) were examined: 141 at ≥ 90 % identity to a gene that
 passed check 5.3 and 305 at 80–90 %. 187 sequences (236 records) were removed and 261
@@ -683,8 +688,10 @@ MetaFlux would wrongly move to the bacterial table.
 
 #### Known contaminants
 
-The three contaminants found during development must still be rejected; unlike the other
-tests, this one uses development data.
+The three contaminants found during development (step 5: the thraustochytrid-like COX1 in a
+planctomycete MAG, the copepod COI in a bacterial MAG and the 55-amino-acid fungal COX1 piece
+in a *Rickettsia* MAG) must still stay out of the set; unlike the other tests, this one uses
+development data.
 
 #### Release criteria and results
 
@@ -754,8 +761,8 @@ The release is named after the GTDB release and a build number (`gtdb-r232.v2`).
 release, or any change of a rule, produces a new version under the same Zenodo concept DOI
 (10.5281/zenodo.23820759). MetaFlux pins the version DOI and the SHA-256 of the files it
 downloads. The `.gz` files are written without a time stamp, so a rebuild with the same content
-gives the same SHA-256. The steps up to check 5.2 reuse the outputs of the earlier build of
-the set, made with the same scripts and inputs. If you use
+gives the same SHA-256. The steps up to check 5.2 reuse the outputs of version 1 of the set,
+whose scripts and inputs for those steps are unchanged. If you use
 the set, cite the release by its version DOI, together with GTDB (Parks et al. 2026) and
 MIDORI2 (Leray et al. 2022).
 
@@ -785,7 +792,7 @@ The table lists the inputs and every threshold of the set, step by step.
 | 5–6 | identity | identical A/C/G/T columns / (A/C/G/T columns + internal gap columns); end gaps and ambiguity codes left out; VSEARCH 2.32.0 `--usearch_global`, coding strand only, settings in the README |
 | 5–6 | searches | gene → MIDORI2 (20 accepted, 200 rejected); MIDORI2 → genes (16, 128), again with no accept limit (1,024 rejected) for records with 0–15 hits and with no limit for records with 16; records with > 20 % non-A/C/G/T searched on their own; genes within 3 points of a decision searched with no limit (at most 3 rounds); best alignment per gene–record pair |
 | 5–6 | search copies of MIDORI2 | every ambiguity code replaced by N |
-| 6 | MIDORI2 record examined | ≥ 90 % to a gene that passes 5.1–5.3; or 80–90 % over ≥ 300 columns when the record's lineage reads TGA as tryptophan and does not use TGA for < 0.05 of its tryptophan codons (family's share, otherwise genus's; examined when unknown) |
+| 6 | MIDORI2 record examined | ≥ 90 % to a gene that passes 5.1–5.3; or 80–90 % over ≥ 300 columns when the record's lineage reads TGA as tryptophan and uses TGA for at least 0.05 of its tryptophan codons (family's share, otherwise genus's; examined when unknown) |
 | 6 | unit of decision | the sequence (SHA-1 of the sequence in upper case); every record of a removed sequence is removed |
 | 6 | gene's evidence | bacterial: closest partner gene (5.4) ≥ 80 % and at least as close as the closest certainly mitochondrial record; mitochondrial: certainly mitochondrial record ≥ 80 % over ≥ 300 columns and closer; otherwise none |
 | 6 | record's evidence | likelihood ratio of its TGA/TGG counts, bacterial gene (TGA error rate 0.01 per tryptophan codon) vs genuine COI (TGA share of its genus, otherwise its family, each with ≥ 200 tryptophan codons); ≥ 20 bacterial, ≤ 1/20 mitochondrial; none with fewer than 5 tryptophan codons, or where TGA is a mitochondrial stop (code inherited from the nearest ancestor when the taxid has none) |
@@ -814,7 +821,7 @@ bacterial ASV more chances to find a close relative without biasing the result.
 
 | Limitation | What it means |
 |---|---|
-| coverage of bacterial diversity | the set contains what GTDB contains: with the genus left out, 95.7 % of the final-test amplicons were recognised (98.4 % with the species left out; BF3/BR2 98.8 %, Leray-XT 77.5 %, fwhF2/fwhR2n 77.4 %), and no *Wolbachia* amplicon, because MIDORI2 holds *Wolbachia* *coxA* under animal names; lineages without cultured or assembled members are not represented |
+| coverage of bacterial diversity | the set contains what GTDB contains: with the genus left out, 95.7 % of the final-test amplicons were recognised (BF3/BR2 98.8 %, Leray-XT 77.5 %, fwhF2/fwhR2n 77.4 %; 98.4 % with only the species left out), and no *Wolbachia* amplicon, because MIDORI2 holds *Wolbachia* *coxA* under animal names; lineages without cultured or assembled members are not represented |
 | one genome per species | an amplicon from a divergent strain should be recognised at least as often as one whose whole species is missing (94 % in development); not tested directly |
 | rules set on the data they apply to | the residue rule of step 3, the 200-amino-acid floor, check 5.4 with its GC limit of 0.08 and the definition of certainly mitochondrial records were set on the development sample; the evidence rule of step 6 and the rules set later were fixed after looking at the R232 genes and GB273 records, so no independent data have tested them; the README reports the changes when each of twenty settings moves |
 | contaminants that can pass | check 5.3 relies on TGA read as tryptophan, so contamination from plants, brown algae, oomycetes, diatoms or thraustochytrids meets only checks 5.2 and 5.4: a contaminant with a GC close to the genome's and no close MIDORI2 relative passes, and so does one in several MAGs of the same GTDB family, each copy being the other's partner |
@@ -825,7 +832,7 @@ bacterial ASV more chances to find a close relative without biasing the result.
 | genetic codes | the table GTDB used is inferred; lineages with code 25 (Gracilibacteria, Absconditabacteria; TGA read as glycine) are predicted under table 4 or 11: under 11 some genes are truncated or missing, under 4 TGA is translated as tryptophan |
 | the MIDORI2 list is a lower bound | short records with few tryptophan codons, records whose gene has no partner and whose codons say nothing (unless the isolation line applies), and chimeras with a small bacterial stretch can be missed; mitochondrial sequences that are not COI, such as the intron reading frame of step 6, stay |
 | three primer pairs, shares of taxa | recognition rates were measured for BF3/BR2, Leray-XT and fwhF2/fwhR2n only, as shares of genomes or sequences, not reads; a few abundant ASVs, often *Wolbachia*, can hold most bacterial reads |
-| what the set does not predict | whether an amplicon is bacterial, not how much bacterial DNA a sample yields; that depends on primer mismatches, annealing temperature and target DNA, and off-target amplification is usually much larger in eDNA than in bulk animal tissue (Elbrecht et al. 2019; Collins et al. 2019) |
+| what the set does not predict | how much bacterial DNA a sample yields: the set tells whether an amplicon is bacterial, not how much of a library will be; that depends on primer mismatches, annealing temperature and target DNA, and off-target amplification is usually much larger in eDNA than in bulk animal tissue (Elbrecht et al. 2019; Collins et al. 2019) |
 
 Each row names a limitation of the set or of its tests and what follows from it for a reader
 of MetaFlux results. Possible improvements: placement on a reference tree for ASVs far from

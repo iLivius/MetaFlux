@@ -55,6 +55,7 @@ markdown_extensions:
   - pymdownx.highlight:
       anchor_linenums: true
   - pymdownx.inlinehilite
+  - pymdownx.magiclink         # bare URLs (the DOIs of the citation page) become links
   - pymdownx.snippets
   - pymdownx.superfences       # nested code blocks, diagrams
   - pymdownx.tabbed:
@@ -92,7 +93,7 @@ nav:
       - Quick start: getting-started/quick-start.md
       - Choosing a mode: getting-started/choosing-a-mode.md
   - Amplicon mode:
-      - Overview: amplicon/overview.md
+      - Amplicon overview: amplicon/overview.md
       - Markers:
           - amplicon/markers/index.md
           - 16S rRNA: amplicon/markers/16S.md
@@ -107,7 +108,7 @@ nav:
       - Keeping and discarding taxa: amplicon/taxon-filter.md
       - Phylogeny (16S): amplicon/phylogeny.md
   - Shotgun mode:
-      - Overview: shotgun/overview.md
+      - Shotgun overview: shotgun/overview.md
       - Reference databases: shotgun/databases.md
       - sylph (alternative profiler): shotgun/sylph.md
       - Decontamination: shotgun/decontamination.md

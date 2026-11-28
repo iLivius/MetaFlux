@@ -8,7 +8,8 @@ from SRA, which land in `input.fastq_dir`.
 
 Inside `out_dir` the directories are numbered, with two digits, in the order the
 stages run, so a plain `ls` reads like the pipeline itself. Both modes also write
-`logs/` (one log per rule, one per sample where the rule runs per sample),
+`logs/` (mostly one log per rule, or one per sample where the rule runs per sample; see
+[below](#logs-benchmarks-and-_aux)),
 `stats/read_tracking.txt` and `multiqc/multiqc_report.html`.
 
 !!! warning "One output directory per mode"
@@ -140,7 +141,9 @@ most rows of a 16S map hold one ID.
 ### `06.taxonomy/`
 
 Three tables, all written by `assign_taxonomy`, all built from the same filtered
-set of ASVs. They differ only in what labels the rows. A fourth,
+set of ASVs: two count tables that differ only in what labels the rows (the `ASV_#` ID
+or the sequence), and `taxon_seq_table.txt`, with one column per rank and then the
+sequence. A fourth,
 `asv_table_unfiltered.txt`, is written by the same rule and holds every ASV that
 reached the filter, the removed ones included (see below).
 
@@ -239,8 +242,10 @@ are written, so the ASVs it removed are absent here, except from
 `asv_table_unfiltered.txt` — see [keeping and discarding taxa](../amplicon/taxon-filter.md).
 
 **COI only.** Three more files, from the COI screens (see
-[COI](../amplicon/markers/coi.md#the-coi-screens)). Nothing in the pipeline reads the last
-two.
+[COI](../amplicon/markers/coi.md#the-coi-screens)). In all three, the column `E` is an
+ASV's identity (%) to its closest MIDORI2 record, and in the first two `B` is its identity
+(%) to its closest bacterial COI homologue; the off-target guard moves an ASV when B > E.
+Nothing in the pipeline reads the last two.
 
 | File | Written by | Rows | Contents |
 |---|---|---|---|
@@ -273,10 +278,11 @@ Two things to know about what is and is not here:
   canonical files at the top level always come from the backend configured *now*.
 
 !!! note "Rebuilding a deleted tree"
-    `stats/phylogeny/phylogeny_qc.json` is the file `rule all` requests; the tree and
-    alignment are built as its dependencies. So deleting `asv_16s.unrooted.nwk` on its own
-    does not trigger a rebuild. Delete the QC report as well, or run
-    `snakemake -R phylo_export`.
+    `stats/phylogeny/phylogeny_qc.json` is the file the run asks for; the tree and the
+    alignment are built because the QC report needs them. So deleting
+    `asv_16s.unrooted.nwk` on its own does not trigger a rebuild. Delete the QC report as
+    well, or add `--forcerun phylo_export` to the command the run was started with (for
+    example `snakemake --sdm conda --cores 16 --configfile my_run.yaml --forcerun phylo_export`).
 
 ### `stats/`
 
@@ -289,7 +295,7 @@ Two things to know about what is and is not here:
 | `trunclen.json` | The truncation decision: what `truncLen` was chosen for R1 and R2 and how. See [amplicon length and truncation](../amplicon/length-and-truncation.md). |
 | `taxonomy_reference_check.json` | What the reference check saw in the file the classifier reads: the file, the number of records, the ranks per record, the SINTAX letters (under `sintax`) and the names found in each rank the marker pack has a rule for. Written by `check_taxonomy_reference` before any classification, and only when the file passes; `assign_taxonomy` waits for it, and nothing reads its content. See [the reference check](../amplicon/markers/index.md#the-reference-check-reference_values). |
 | `falco/{sample}_R{1,2}_{stage}/` | Falco QC per sample, per read direction, per stage (`raw`, `nophix` when PhiX removal runs, `stripped`, and `filtered`: the reads `filterAndTrim` kept, which the error models are learned from), each holding `fastqc_data.txt`, `fastqc_report.html` and `summary.txt`. `pick_trunclen` reads the tables of the `stripped` stage; the other stages are read only by MultiQC. `choose_error_model` waits for the `filtered` reports without reading them, because its stop messages point to them; deleting a sample's `filtered` folder therefore makes Falco run again for it, and then the error models are learned again with every DADA2 step after them, as deleting a `stripped` folder already does through `pick_trunclen`. Deleting one file inside such a folder changes nothing at first: the file is made again only when a step that reads it runs for another reason (MultiQC reads `fastqc_data.txt` of every stage), and then the error models are learned again and every DADA2 step after them runs too. On binned quality scores, the box plots of a `filtered` report sit on the common values the reads carry, while MultiQC shows only the mean quality; see [per-stage QC](../amplicon/overview.md#3-per-stage-qc). |
-| `cutadapt/{sample}.passA_5prime.cutadapt.json` and `.passA_3prime.` | Cutadapt's own report for the 5' and 3' calls of the first pass. These feed MultiQC. The second pass run under `orientation: mixed` keeps no JSON here: its reports go to `logs/trim_primers/{sample}.log`, and the counts of its 5′ call to `orientation/{sample}.tsv`, so in MultiQC the pairs that only it keeps count as discarded by the first pass. `03.stripped_reads.counts` counts the pairs of both passes, and the rare pair kept by both twice. |
+| `cutadapt/{sample}.passA_5prime.cutadapt.json` and `.passA_3prime.` | Cutadapt's own report for the 5' and 3' calls of the first pass. These feed MultiQC. The second pass run under `orientation: mixed` keeps no JSON here: its reports go to `logs/trim_primers/{sample}.log`, and the counts of its 5′ call to `orientation/{sample}.tsv`, so in MultiQC the pairs that only it keeps count as discarded by the first pass. `03.stripped_reads.counts` counts the pairs of both passes, and counts twice the rare pair that both passes keep. |
 | `orientation/{sample}.tsv` | Only with `primers.orientation: mixed`. One file per sample, written by `trim_primers`: a header line and one row, with the columns `sample`, `read_pairs_in` (the read pairs that went into primer trimming), `kept_as_sequenced` (the pairs the first pass kept, forward primer in R1), `pct_as_sequenced`, `kept_swapped` (the pairs the second pass kept and wrote with their mates swapped) and `pct_swapped`. The two percentages are of `read_pairs_in`, with two decimals (`NA` for a sample with no pairs). The counts are those of the two 5′ calls, where the orientation of a pair is decided, taken from Cutadapt's own reports; the 3′ calls can still drop a pair that ends up shorter than `min_length`, and the rare pair kept by both passes counts in both columns. Nothing in the pipeline reads it, and MultiQC does not show it. A folder trimmed with `mixed` by MetaFlux v2.5.0 or earlier lacks it, which is what makes primer trimming run again there (see [the mixed-orientation second pass](../amplicon/overview.md#the-mixed-orientation-second-pass)). A folder switched from `mixed` to `fixed` keeps the file of its last `mixed` run. |
 | `phylogeny/phylogeny_qc.json` | Only when `phylogeny.enabled: true`. Tip accounting, alignment shape, and the long-branch report — or a record of why no tree was built. Written on every enabled run, including a skipped one. Nothing reads it back; it is for you. See [Phylogeny](../amplicon/phylogeny.md#the-long-branch-report). |
 | `dada2/{sample}.filter_stats.json` | Per-sample `filterAndTrim` result, written by `dada_filter`: `reads_in` and `reads_out`, which `dada_seqtab` reads for the read tracking. |
@@ -306,7 +312,7 @@ Two things to know about what is and is not here:
 | `dada2/error_model_rounds.tsv` | One row per read direction and round of learning, written by `error_model_report`: the change in the round, the lowest change so far, the distance to the final model, `depth_limit` (1/1000 of the change in round 1), `in_flat_window` and `event` (`matched_round`, `dada2_repeat`, `flat_stop` or `cap` on the round where it happened). The numbers behind the convergence figure. Nothing reads it. |
 | `dada2/error_model_report.json` | The report in one file, written by `error_model_report`: the statement of what the comparison of the error functions can and cannot show; per read direction how the learning ended, the model code, the error function, the share of bases at the reads' quality values, the share of counted misreads at the averaged columns, and the rows of `error_model_fit.tsv`; and the report's own `warnings` (a figure it could not draw is replaced by a picture that states the error, and listed here). `check_error_model` waits for this file and repeats its warnings in a note. |
 | `dada2/multiqc/` | The "DADA2 error model" section of the MultiQC report, written by `error_model_report` for rule `multiqc`, which scans this folder: `error_model_summary_mqc.tsv` and `error_model_goodness_of_fit_mqc.tsv` (two tables; when an error function of your own is named, the summary has a column "Custom error function" with its name, the first 8 characters of the md5 sum of its file, and whether the model was learned with it) and copies of the four figures above (`*_mqc.png`). Open the report's own files instead; these exist for MultiQC. They are not spare copies, though: like every file of the report, the PDFs included, they are files the run asks for, so deleting any of them draws the report again, which makes `check_error_model`, `dada_seqtab` and every step after it run again. |
-| `dada2/error_model.json` | How the learning of each error model ended, written by `learn_errors`. Top level: the dada2 version, `requested` (the setting `error_model`), `custom_error_function` (under the experimental `error_model: custom`, your own function: `name`, `file_as_configured`, `file` as resolved, the `md5` sum of the file, and `packages_loaded`, the R packages loaded while the file was read or the function ran, with their versions; `null` otherwise), `nbases`, `max_consist`, `seed`, `max_flat_rounds` and the two constants of the flat-rounds rule, and `warnings` (those of the choice of error function). Per read direction (`R1`, `R2`): `error_function` and `error_function_label` (`custom` and `custom error function <name> (experimental)` for your own function); `quality_class`, `decided_by` and `quality_values` (from `error_model_choice.json`); `anchors_used` and `anchors_dropped` (the binned fit only: the quality values the final table was anchored on, and those left out because the reads `learnErrors` drew had no bases there, or, between the lowest and the highest anchor, no bases of one of the four nucleotides; `null` and `[]` for loess); `bases_learned`, `reads_learned` and `samples_learned` (from DADA2's own line in the log, or `null`); `rounds`; `converged` (`true` only when a round gave back a table that already went into a round); `stopped_by` (`dada2_repeat`, `flat_rounds` or `cap`); `matched_round` and `cycle_length` (which round's table was repeated, and how many rounds the repeat spans; `1` is a plain repeat of the round's own starting table); `flat_stop_round`; `change_per_round` (how much the model moved in each round, summed over all its rates; after a flat-rounds stop it includes the change of the stop round); `distance_to_final` (how far each round's starting table is from the final one: DADA2's `checkConvergence`); `depth_limit` (1/1000 of the change in round 1); `model_code` and `model_md5`; `counts_behind_model` (the transition counts the final table was fitted to: those of the last round, or after a flat-rounds stop those of the round before); `warnings` (warnings of the error function, each distinct text once with the round it first appeared in, your own function's included, as is MetaFlux's warning when your function returns a rate below 1e-7, and a note when the bases, reads and samples could not be read from DADA2's line in the log). Read by `error_model_report` (the report) and `check_error_model`. |
+| `dada2/error_model.json` | How the learning of each error model ended, written by `learn_errors` and read by `error_model_report` (the report) and `check_error_model`. Its fields are listed below the table. |
 | `dada2/error_model_check.txt` | The verdict of `check_error_model`, one line, for example `R1:0a55be94 converged; R2:7ebe3bed accepted (not converged: flat-rounds rule, round 42)`. Written only when the run went on: both models converged, or the code of each model that did not is listed in `amplicon.dada2.learn_errors.accept_unconverged`. `dada_seqtab` copies it into its log. In a finished run, `converged: false` in `error_model.json` therefore means a model accepted by its code; in a run that stopped at the check, this file is missing. |
 | `dada2/asv_length_stats.json` and `asv_length_hist.png` | ASV length distributions, described below. |
 
@@ -330,6 +336,44 @@ filter. In COI runs the drop from `post_length_filter` to `post_taxonomy_filter`
 holds the reads of the two COI screens.
 `06.taxonomy/asv_table_unfiltered.txt` shows which of them removed each ASV. A sample
 that collapses at one particular column points straight at the step to inspect.
+
+**The fields of `dada2/error_model.json`.** At the top level:
+
+- `dada2_version`; `requested` (the setting `error_model`); `nbases`, `max_consist`,
+  `seed` and `max_flat_rounds`; `flat_rule`, the two constants of the flat-rounds rule
+  (`depth_factor`, `min_gain`);
+- `custom_error_function`: under the experimental `error_model: custom`, your own function
+  (`name`, `file_as_configured`, `file` as resolved, the `md5` sum of the file, and
+  `packages_loaded`, the R packages loaded while the file was read or the function ran,
+  with their versions); `null` otherwise;
+- `warnings`: those of the choice of error function.
+
+Per read direction (`R1`, `R2`):
+
+- `error_function` and `error_function_label` (`custom` and
+  `custom error function <name> (experimental)` for your own function); `quality_class`,
+  `decided_by` and `quality_values`, from `error_model_choice.json`;
+- `anchors_used` and `anchors_dropped` (binned fit only; `null` and `[]` for loess): the
+  quality values the final table was anchored on, and those left out because the reads
+  `learnErrors` drew had no bases there or, between the lowest and the highest anchor, no
+  bases of one of the four nucleotides;
+- `bases_learned`, `reads_learned` and `samples_learned`, from DADA2's own line in the log
+  (`null` when it cannot be read), and `rounds`;
+- `converged` (`true` only when a round gave back a table that already went into a
+  round), `stopped_by` (`dada2_repeat`, `flat_rounds` or `cap`), `matched_round` and
+  `cycle_length` (which round's table was repeated, and how many rounds the repeat spans;
+  `1` is a plain repeat of the round's own starting table), and `flat_stop_round`;
+- `change_per_round` (how much the model moved in each round, summed over all its rates;
+  after a flat-rounds stop it includes the change of the stop round), `distance_to_final`
+  (how far each round's starting table is from the final one: DADA2's `checkConvergence`)
+  and `depth_limit` (1/1000 of the change in round 1);
+- `model_code` and `model_md5`; `counts_behind_model`: the transition counts the final
+  table was fitted to (those of the last round, or after a flat-rounds stop those of the
+  round before);
+- `warnings`: those of the error function, each distinct text once with the round it
+  first appeared in (your own function's included, and MetaFlux's warning when your
+  function returns a rate below 1e-7), and a note when the bases, reads and samples could
+  not be read from DADA2's line in the log.
 
 **`asv_length_stats.json`** and the matching histogram record ASV lengths at
 three points: `pre_extraction_asvs` (straight out of DADA2), `filter_source_asvs`
@@ -411,8 +455,9 @@ refdb/cache/probe_{type}_{reference-tag}_{primer-hash}.amplicons.fa.gz
 
 The filename carries the marker, the reference it was probed against (for 16S also
 the lineages left out of the statistics; for 16S and rpoB `_excl-second-site`, because products
-that hold a second forward-primer site are left out), and a hash of both primer
-sequences, so the probe is skipped on every later run with the same marker and primers —
+that hold a second forward-primer site are left out), and a hash of the two primer files
+(their whole content, FASTA headers included), so the probe is skipped on every later run
+with the same marker and primer files —
 including runs writing to a different `out_dir`. Changing a primer changes the hash and
 the probe runs again.
 

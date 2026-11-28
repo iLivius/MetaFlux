@@ -41,13 +41,16 @@ MetaFlux does not try to replace it. On the ZymoBIOMICS Gut Microbiome Standard 
 SRA run SRR29240428 (BioProject PRJNA1118346; see
 [Benchmark data](../about/test-datasets.md#benchmark-data)), MetaPhlAn 4 with the
 database `mpa_vJan26_CHOCOPhlAnSGB_202605` reported 14 of the 17 species and no false
-ones (F1 0.90). MetaFlux at its default settings with PlusPF `k2_pluspf_20260626`
+ones (F1 0.90, a score from 0 to 1 that combines the share of true species found with
+the share of reported species that are true). MetaFlux at its default settings with
+PlusPF `k2_pluspf_20260626`
 reported the same 14 species and five false ones, all of them *Fusobacterium* species
 related to the mock's *F. animalis* (F1 0.78). It also reported *Homo sapiens*, from
 human DNA in the sample, which MetaPhlAn cannot report (its database holds microbial
 markers only); it is not scored.
 
-On environmental samples MetaPhlAn classifies far fewer reads. On the four metagenomes of
+On environmental samples MetaPhlAn classifies a much smaller share of the reads than on
+the gut mock. On the four metagenomes of
 BioProject PRJNA1477390 (runs SRR39106521–SRR39106524; see
 [Shotgun test dataset](../about/test-datasets.md#shotgun-test-dataset)), microbial
 consortia enriched on naproxen from wastewater treatment plants, the same MetaPhlAn
@@ -89,10 +92,10 @@ snakemake --sdm conda --cores 16 --config mode=shotgun
 
 `config/config.yaml` carries both halves at all times, and each section is labelled
 `[shared]`, `[amplicon]` or `[shotgun]`. The half that does not belong to the
-selected mode is simply never read: an `amplicon:` block full of primer paths and
+selected mode is ignored: an `amplicon:` block full of primer paths and
 DADA2 parameters has no effect on a shotgun run, and a `shotgun:` block full of
-Kraken2 and Bracken parameters — plus the `references.kraken_db` path, which sits
-in the shared `references:` block — has no effect on an amplicon run.
+Kraken2 and Bracken parameters — plus `references.kraken_db` and the sylph paths,
+which sit in the shared `references:` block — has no effect on an amplicon run.
 
 There is no need to comment anything out. One config file can hold a working setup
 for both and be switched with `mode` alone.
@@ -137,7 +140,9 @@ or silenced by setting both fields to `null` in the run config.
   organelle filter is on by default and still removes what Metaxa2 calls
   mitochondria or chloroplast.
 
-Reference databases come down automatically on first use; nothing else to install.
+Reference databases come down automatically on first use. Besides Snakemake, only the
+system's `unzip` has to be present, for the ITS and COI downloads (see
+[Installation](installation.md)).
 Per-marker detail is in the [markers section](../amplicon/markers/index.md).
 
 **Shotgun** needs:

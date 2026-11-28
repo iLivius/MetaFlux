@@ -6,10 +6,11 @@ targets one of its two halves at a time — ITS1 or ITS2 — classified against
 `workflow/markers/ITS.yaml`; the run config chooses which subregion was amplified and
 supplies the primers.
 
-ITS is handled differently from every other marker in MetaFlux. Its length varies a lot
+ITS is handled differently from the other markers in MetaFlux. Its length varies a lot
 between fungal taxa, so the fixed-length read truncation used for 16S would remove real,
-short amplicons. The differences are in the direct-mode probe, the `truncLen` override
-and ITSx extraction, described in the sections below.
+short amplicons. The differences are in the direct-mode probe, the `truncLen` override,
+the removal of the extra last sequencing cycle, ITSx extraction and the floor of the ASV
+length window, described in the sections below.
 
 ## Setting up a run
 
@@ -70,16 +71,19 @@ amplicon:
 | Length probe | `probe_mode: direct` | the UNITE UCHIME release is already trimmed back to (near) the subregion, so lengths are measured, not PCR'd |
 | `truncLen` | forced to `c(0, 0)` | a fixed cut would discard genuinely short fungal amplicons |
 | 3′ quality | handled by `truncQ` + `maxEE` | adaptive per read instead of one length for all reads |
+| Last sequencing cycle | removed at primer trimming (`cutadapt.trim_final_cycle: auto`) | the reads are not truncated, so the cycle's poor calls would reach the overlap, where `mergePairs` accepts no mismatch |
 | `minLen` | `filter.min_len` (20 bp), as for every marker | a probe-derived floor is available but off by default — see below |
 | Extraction | ITSx | isolates ITS1 or ITS2 from the flanking rRNA |
+| ASV length window | with ITSx, the floor is the probe's `min` (38 bp ITS2, 17 bp ITS1), without margin | a short extracted region is a short ITS, not a fragment |
 | Rank prefixes | `prefix_style: embedded` | UNITE values already carry `k__`, `p__`, … |
 | Species step | none | UNITE lineages already end in a species name |
 
 ## Reference databases
 
-Four files are declared by the pack, of which a given run uses three. As with every
-marker, they are fetched on first use into `references.refdb_root` (default `refdb`)
-and cached there.
+Four files are declared by the pack. A given run reads at most two of them: the database
+of its taxonomy method and, when the probe runs, the UCHIME file of its subregion. As
+with every marker, they are fetched on first use into `references.refdb_root` (default
+`refdb`) and cached there.
 
 | Pack symbol | Path under `refdb_root` | Used for | How it arrives |
 |---|---|---|---|
@@ -136,9 +140,9 @@ consumers only:
   own default — is used instead. Only ITS can use a probe-derived floor at all: the
   extracted subregion sits below read length, whereas for 16S the probe measures the
   full amplicon and would exceed the read length and drop everything. Why it is not
-  the default is set out under [the length floor](#min_len-and-the-short-tail).
+  the default is set out under [`min_len` and the short tail](#min_len-and-the-short-tail).
 - **`dada_length_filter`** builds the ASV window as `[min, p95 + window_margin]`,
-  `window_margin` defaulting to 50 bp: the floor is the shortest region in the
+  `window_margin` defaulting to 50 bp: the floor is the shortest record in the
   reference, without margin (see [the length floor of the window](#region-extraction-with-itsx)).
   With `extraction.enabled: false` it is `[q1 − window_margin, p95 + window_margin]`, as
   for the other markers.
@@ -197,12 +201,15 @@ See [the extra last cycle](../overview.md#the-extra-last-cycle) and
     | ITS1 | 160,204 | **17** | 174 | 200 | 230 | 293 | 2,427 |
     | ITS2 | 154,918 | **38** | 175 | 204 | 233 | 293 | 4,461 |
 
-    `min_len_stat: q1` puts the floor near **175 bp**, above roughly **24%** of the
+    `min_len_stat: q1` puts the floor near **175 bp**, above roughly **24 %** of the
     reference distribution in both subregions — so reads from genuinely short ITS
     amplicons are discarded, which is exactly the bias the `truncLen` exemption exists
     to avoid. `min_len_stat: min` avoids that but is not uniform across subregions
     either: 38 bp is a reasonable floor for ITS2, while ITS1 bottoms out at 17 bp, below
-    DADA2's own default and low enough to admit uninformative fragments.
+    DADA2's own default and low enough to admit uninformative read fragments. With ITSx,
+    the ASV length window can use that same `min`, because it acts on regions ITSx has
+    cut out at the 5.8S boundary, not on reads (see
+    [region extraction with ITSx](#region-extraction-with-itsx)).
 
     Leaving it `null` sidesteps the choice: a flat 20 bp floor removes nothing of
     biological interest from either subregion, and length filtering of the assembled
@@ -278,7 +285,7 @@ roughly 30 bp above the ASVs it is being compared with (*Candida haemulonii* in 
 set: a 93 bp reference record, a 63 bp region in the ASV). At the top of the window the
 50 bp `window_margin` absorbs most of that.
 
-The floor of the window is the shortest region in the reference, the probe's `min`,
+The floor of the window is the shortest record in the reference, the probe's `min`,
 without margin. A short region is a short ITS, not a fragment: ITSx reports a region only
 where it finds the 5.8S boundary, and a region whose SSU or LSU boundary it misses keeps
 some rRNA, so it comes out longer, not shorter.
@@ -310,9 +317,9 @@ LSU, so requiring a full detection would reject everything. `-t all` scans all
 eukaryote profiles.
 
 **Collapsing duplicates.** Two distinct DADA2 ASVs can differ only in the flanking
-5.8S or LSU bases — common with multi-primer or multiplexed designs. Once ITSx trims
-those flanks away the two sequences are identical, and treating them as separate
-markers would split one taxon's abundance in half. MetaFlux collapses such ASVs into
+rRNA bases (SSU and 5.8S for ITS1, 5.8S and LSU for ITS2) — common with multi-primer or
+multiplexed designs. Once ITSx trims those flanks away the two sequences are identical,
+and treating them as separate ASVs would split one taxon's abundance in half. MetaFlux collapses such ASVs into
 one representative (the lowest-numbered ASV of the group, i.e. the most abundant, since
 DADA2 numbers ASVs by decreasing abundance) and sums their per-sample counts.
 `itsx_collapse_map.tsv` records the outcome for every representative — one row each,
@@ -419,7 +426,8 @@ different UNITE files, so they do not give the same answers:
   species of 10 ASVs and the genus of 3 more, and stopped at class for the other 5.
   `rdp` at `min_boot: 80` named the species of 5 and the genus of 2 more, and stopped at
   phylum or kingdom for 9; the other 2 got no kingdom at all, so `keep: [k__Fungi]`
-  removed them (in 9 of 11 identical `rdp` runs; ASV_19, below, is the exception).
+  removed them. These are the counts of 9 of 11 identical `rdp` runs; in the other 2,
+  one of those two ASVs, ASV_19, was classified down to genus (see below).
 - **Placeholders.** Where UNITE has no name for a rank, the general release (`rdp`)
   carries an *Incertae sedis* placeholder such as `c__Ascomycota_cls_Incertae_sedis`,
   while the UTAX file (`sintax`) mostly leaves the rank out: the `sintax` string skips it
@@ -472,7 +480,7 @@ The final tables are in `06.taxonomy/`:
 | `taxon_seq_table.txt` | `ASV_#` IDs | one column per rank (Kingdom…Species) plus the sequence; the cells hold the bare names (`Fungi`, `Hanseniaspora_uvarum`) |
 | `asv_table_unfiltered.txt` | `ASV_#` IDs, every ASV that reached the filter | the same counts and `taxonomy`, plus `metaxa2_origin` (`NA` for ITS) and `filter_status`: `kept`, or the filter step that removed the ASV |
 
-Two diagnostics are worth opening on every ITS run.
+Check two diagnostics on every ITS run.
 `stats/dada2/asv_length_hist.png` plots ASV lengths before extraction, after
 extraction, and after the length filter — for ITS the first two differ substantially,
 since ITSx removes the conserved flanks, and the gap between them is a direct measure
@@ -510,7 +518,7 @@ final table. The short-ITS2 yeasts are *C. haemulonii*, *M. pulcherrima* and
 - **The two changes recover different species.** Removing the last cycle lets the pairs
   of *S. paradoxus* and of the *S. uvarum* group merge; the floor keeps the short-ITS2
   yeasts. Together they detect every expected type in every sample.
-- **`max_mismatch: 1` adds little.** With both changes it adds 2 ASVs, 2.8 points of
+- **`dada2.merge.max_mismatch: 1` (one mismatch allowed in the overlap) adds little.** With both changes it adds 2 ASVs, 2.8 points of
   retention and no expected type, so the default stays at 0.
 - **Class-only ASVs.** SINTAX stops at class (Saccharomycetes) for 5 of the 18 ASVs,
   32 % of the reads: four *Saccharomyces* ASVs, whose species share a near-identical ITS2

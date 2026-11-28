@@ -18,7 +18,7 @@ v2.7.0
 [![CI](https://github.com/iLivius/MetaFlux/actions/workflows/ci.yml/badge.svg)](https://github.com/iLivius/MetaFlux/actions/workflows/ci.yml)
 
 <!-- Workflow overview as a metro map, one coloured line per marker and per shotgun profiler. GitHub shows the dark version to readers in dark mode and the light one otherwise. The detailed map is on the documentation home page (docs/index.md). -->
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/metaflux_overview_dark.png"><img src="docs/assets/metaflux_overview.png" alt="Metro overview of the MetaFlux workflow: six coloured amplicon marker lines and two shotgun profiler lines start at the config and meet at read tracking and MultiQC. COI is classified with SINTAX against MIDORI2 and then goes through two screens that can be switched off. Dashed branches show the optional 16S phylogeny and per-taxon reads; hollow stops are steps you can switch on or off in the config."></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/metaflux_overview_dark.png"><img src="docs/assets/metaflux_overview.png" alt="Metro overview of the MetaFlux workflow: six coloured amplicon marker lines and two shotgun profiler lines start at the config and meet at read tracking and MultiQC. COI is classified with SINTAX against MIDORI2 and then goes through two screens that can be switched off. Dashed branches show the optional 16S phylogeny and per-taxon reads; hollow stops are steps that can be switched on or off in the config."></picture></p>
 
 The detailed map, step by step, is on the [documentation home page](https://iLivius.github.io/MetaFlux/).
 
@@ -32,6 +32,7 @@ The detailed map, step by step, is on the [documentation home page](https://iLiv
 | [Quick start](https://iLivius.github.io/MetaFlux/getting-started/quick-start/) | first run, start to finish |
 | [Amplicon mode](https://iLivius.github.io/MetaFlux/amplicon/overview/) | the DADA2 pipeline, step by step |
 | [Markers](https://iLivius.github.io/MetaFlux/amplicon/markers/) | 16S · ITS · 18S · gyrB · rpoB · COI, one page each |
+| [DADA2 error model](https://iLivius.github.io/MetaFlux/amplicon/error-model/) | how the error models are learned, which error function binned quality scores get, and the check before denoising |
 | [Phylogeny (16S)](https://iLivius.github.io/MetaFlux/amplicon/phylogeny/) | optional ASV tree, exported unrooted, for Faith's PD and UniFrac in R |
 | [Shotgun mode](https://iLivius.github.io/MetaFlux/shotgun/overview/) | Kraken2 + Bracken or sylph profiling |
 | [Configuration reference](https://iLivius.github.io/MetaFlux/reference/configuration/) | every key, default and trade-off |
@@ -82,13 +83,16 @@ Both modes run from the same command and the same config file, and produce a sin
                      read tracking + MultiQC
 
    * optional steps, toggled in config
-   † shotgun.profiler: sylph replaces Kraken2 onwards; both runs the two side by side
+   † shotgun.profiler: 'sylph' replaces Kraken2 and the steps after it;
+     'both' runs the two side by side
 ```
 
 What the workflow adds over running these tools by hand: `truncLen` chosen from the
 run's own quality profile under a merge-overlap constraint; expected amplicon length
 measured from the reference database with the supplied primers rather than hard-coded;
-orientation-aware primer trimming; per-rule CPU and memory in one place; and one
+orientation-aware primer trimming; DADA2's error function chosen from the reads' quality
+values, with every error model checked before denoising; per-rule CPU and memory in one
+place; and one
 reproducible entry point for both modes.
 See [Rationale](https://iLivius.github.io/MetaFlux/about/rationale/).
 
@@ -137,7 +141,7 @@ are cached under `refdb/`. Shotgun mode needs, supplied by hand, a Kraken2 index
 
 | Database | Mode | Provisioning |
 |---|---|---|
-| PhiX | both | auto-fetched (NCBI) for amplicon; BBDuk's bundled copy for shotgun |
+| PhiX | both modes | auto-fetched (NCBI) for amplicon; BBDuk's bundled copy for shotgun |
 | SILVA 144 (toGenus + species + SINTAX; 138.2 selectable) | amplicon (16S) | auto-fetched (md5-checked) and converted on first run |
 | UNITE (general + UCHIME + SINTAX) | amplicon (ITS) | auto-fetched on first run |
 | PR2 (DADA2 + UTAX) + SILVA-Euk | amplicon (18S) | auto-fetched on first run |

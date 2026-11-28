@@ -116,7 +116,8 @@ The same checks run on GitHub for every push and pull request
 pytest tests
 
 # 2. The dry-run matrix: every marker, method, SILVA release and shotgun profiler
-#    on the tiny data under .test/, plus the configs that must stop at start-up.
+#    on the tiny data under .test/, plus the configs that must stop, or print a
+#    warning, at start-up.
 #    Needs Snakemake on PATH, nothing else; no conda environment is built.
 bash .test/run_dry_runs.sh
 
@@ -180,8 +181,10 @@ possible:
   a test keeps the copies identical. One exception: the list of the error functions
   DADA2 can learn its error model with, `workflow/scripts/amplicon/60_error_functions.R`,
   is sourced by both `60d_learn_errors.R` and `60e_error_model_report.R` (both run in
-  `dada2.yaml`, or in `dada2_custom.yaml`, which holds the same builds plus mgcv and scam,
-  when a run names an error function of the user's own), so that the learning and the
+  `dada2.yaml`, except that `60d_learn_errors.R` runs in `dada2_custom.yaml`, which holds
+  the same builds plus mgcv and scam, under `error_model: custom`, and
+  `60e_error_model_report.R` whenever a run names an error function of the user's own),
+  so that the learning and the
   report always mean the same thing by a function's name, and both rules list it as an
   input. Its header says what a change to
   it costs (every amplicon folder learns its error models again) and how to add a

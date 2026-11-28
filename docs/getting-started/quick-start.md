@@ -16,8 +16,10 @@ conda activate snakemake
 # 3. Edit config/config.yaml — set `mode`, input/output paths, and references
 #    (amplicon: primer FASTAs; shotgun: a Kraken2 database, or sylph databases)
 
-# 4. Dry-run to check the plan, then execute
+# 4. Dry-run to check the plan
 snakemake --sdm conda --cores 16 --configfile config/config.yaml --dry-run
+
+# 5. Run it
 snakemake --sdm conda --cores 16 --configfile config/config.yaml
 ```
 
@@ -31,7 +33,7 @@ including where the reference databases come from and what `--sdm conda` builds.
 ## Step 3 in detail — the five settings that define a run
 
 `config/config.yaml` is long, but most of it is tuning that can stay as shipped.
-Five settings decide what the run actually is; the box at the top of the template
+Five settings decide what the run is; the box at the top of the template
 lists the same ones:
 
 | Setting | What it decides |
@@ -42,14 +44,14 @@ lists the same ones:
 | `input.fastq_dir` | The directory holding the paired FASTQ files |
 | `output.out_dir` | Where every result is written |
 
-Then whatever the chosen mode needs before it can start, and MetaFlux downloads none
-of it: the two primer FASTA files for amplicon (`amplicon.primers.fwd` / `.rev`). For
-shotgun, the Kraken2 database directory (`references.kraken_db`) with `kraken2` or
-`both`, and the sylph databases (`references.sylph_databases`, with their lineage
-tables in `references.sylph_taxonomy_dir`) with `sylph` or `both`; a sylph-only run
-needs no Kraken2 database.
+Each mode also needs files that MetaFlux does not download: for amplicon, the two
+primer FASTA files (`amplicon.primers.fwd` / `.rev`); for shotgun, the Kraken2
+database directory (`references.kraken_db`) with `kraken2` or `both`, and the sylph
+databases (`references.sylph_databases`, with their lineage tables in
+`references.sylph_taxonomy_dir`) with `sylph` or `both`. A sylph-only run needs no
+Kraken2 database.
 
-Input files are found by pattern, not listed by hand. MetaFlux globs `fastq_dir` for
+Input files are found by pattern, not listed by hand. MetaFlux looks in `fastq_dir` for
 `{sample}_R1` / `{sample}_R2` pairs — shotgun also accepts the SRA-style
 `{sample}_1` / `{sample}_2` — and the part before the mate suffix becomes the sample
 name used in every output table. All files must share one extension: `fastq.gz`,
@@ -67,8 +69,15 @@ extension.
     snakemake --sdm conda --cores 16 --configfile config/config.local.yaml
     ```
 
-    `.gitignore` tracks only `config/config.yaml`; any other `config/*.yaml` stays
-    out of git, so a run config with real paths in it is never committed by accident.
+    `.gitignore` keeps every `config/*.yaml` except `config/config.yaml` out of git,
+    so a run config with real paths in it is never committed by accident.
+
+    A run config needs only the keys that differ from the template, because the
+    template is loaded underneath it. A full copy also works, but after an update of
+    MetaFlux it keeps the defaults of the version it was copied from (`CHANGELOG.md`
+    says what to edit). A key written twice in the same block of the run config (a
+    second `amplicon:` block pasted below the first, for example) stops the run at
+    start-up; YAML would otherwise keep only the second.
 
 ## Step 4 in detail — why the dry-run matters
 
@@ -83,10 +92,12 @@ What is checked before the first job starts:
   mode), all with one consistent extension, each with its `_R2` (or `_2`) file of the
   same extension, and sample names without characters
   Snakemake cannot use as wildcards (a wildcard is the placeholder — here
-  `{sample}` — that a rule is instantiated over, once per sample). In amplicon mode,
+  `{sample}` — that Snakemake fills in with each sample name, so that a rule runs
+  once per sample). In amplicon mode,
   and in shotgun mode with sylph, sample names must not look like numbers or missing
-  values either (`01`, `NA`): give them a letter (`S01`). Shotgun runs with Kraken2
-  alone accept such names, with a warning.
+  values either (`01`, `NA`): start each name with a letter, and do not use a word such
+  as `NA`, `None`, `nan`, `inf` or `true` (`S01`). Shotgun runs with Kraken2 alone accept
+  such names, with a warning.
 - Amplicon: `amplicon.type` matches a marker; both primer FASTA files exist;
   `taxonomy.method` is available for that marker (`gyrB` and `rpoB` have no SINTAX
   reference, so only `rdp` works for them, and `COI` has no `rdp` trainset, so only
@@ -94,7 +105,7 @@ What is checked before the first job starts:
   present in `probe_length_stat`.
 - Shotgun: the `kraken_db` directory exists when Kraken2 runs, and the sylph databases
   and their lineage tables are in place when sylph runs.
-- Both modes (in shotgun mode when Kraken2 runs): every keep/discard token of the
+- Amplicon, and shotgun when Kraken2 runs: every keep/discard token of the
   taxon filter can match the run's taxonomy strings. A token written for MetaFlux
   v2.4.0 or earlier, such as
   `k__Bacteria`, stops the run with the token to write instead (`d__Bacteria`); see
@@ -128,14 +139,17 @@ A sample count that does not match the sequencing run usually means a naming
 mismatch — an unexpected mate suffix, or files sitting one directory deeper than
 `fastq_dir`. Below that summary, Snakemake lists the jobs it would run and how many
 times each. A job count of zero means everything is already up to date; large
-unexpected counts usually mean a config change invalidated an earlier stage.
+unexpected counts usually mean that a config change, or an update of MetaFlux,
+invalidated an earlier stage (`CHANGELOG.md` says, for each release since v2.5.0, what
+runs again in a folder made with the one before).
 
 !!! warning
 
     The dry-run cannot catch everything. It checks paths, names and parameter
     validity — not whether `mode` matches the biology of the data. Both modes accept
     `{sample}_R1/_R2` files, so amplicon reads pushed through shotgun mode (or the
-    reverse) will run without complaint and produce a meaningless table. See
+    reverse) do not necessarily fail: the run can finish with a table that looks
+    normal but is meaningless. See
     [choosing a mode](choosing-a-mode.md).
 
 ## Step 5 — the run
@@ -155,6 +169,15 @@ in an incomplete state. Changing a parameter re-runs only the steps downstream o
 it — trying a different truncation length, for example, does not repeat primer
 trimming.
 
+Some checks need the reads, so the dry run cannot make them. In amplicon mode the run
+can stop in quality filtering, when no read pair of a sample passes the filter; before
+DADA2 learns its error models, when the quality values look rewritten, come from
+different instruments, or leave the choice of the error function open; and before
+denoising, when an error model did not converge. Each message says what to check and
+how to go on; [Troubleshooting](../troubleshooting.md) has an entry for each stop, and
+[DADA2 error model](../amplicon/error-model.md#the-check-and-acceptance-by-code)
+explains the check before denoising.
+
 ## Where the results are
 
 Everything lands under `out_dir` in numbered, stage-ordered directories. The two
@@ -163,7 +186,7 @@ files most runs end at:
 | Mode | Final table | Read tracking |
 |------|-------------|---------------|
 | amplicon | `06.taxonomy/asv_table.txt` | `stats/read_tracking.txt` |
-| shotgun | `03.abundance/otu_table.tsv` (plus `otu_table.biom`) | `stats/read_tracking.txt` |
+| shotgun | `03.abundance/otu_table.tsv` (Kraken2) or `03.abundance/sylph_table.tsv` (sylph), each with a `.biom` copy | `stats/read_tracking.txt` |
 
 Both modes also write `multiqc/multiqc_report.html`, and `read_tracking.txt` shows
 how many reads survived each stage per sample — the first thing to look at when a
@@ -175,4 +198,4 @@ table comes out thinner than expected. The full layout is in
 - [Choosing a mode](choosing-a-mode.md) — amplicon or shotgun.
 - [Configuration](../reference/configuration.md) — every key, with its default.
 - [Running MetaFlux](../reference/running.md) — cluster profiles, job limits, useful flags.
-- [Troubleshooting](../troubleshooting.md) — the failures that actually happen.
+- [Troubleshooting](../troubleshooting.md) — the failure modes that come up in practice, and how to get past them.

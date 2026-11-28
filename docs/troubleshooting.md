@@ -1,33 +1,53 @@
 # Troubleshooting
 
-This page covers these problems: an automatic truncation length that throws away
-every read, a PhiX-removal step that stops on
-the read pairs, a shotgun OTU table that comes out empty at a rank other than
-species, a Bracken rank that MetaFlux refuses, a shotgun table step that stops on the
-codes of the Kraken2 reports, a keep/discard token refused at start-up, a shotgun
-taxon filter that removes every taxon, small differences between two runs on the same
-data, a DADA2 error model that never converges, a run that stops because the reads
-carry too few quality values or the samples carry different ones, `error_model: binned`
-refused on continuous quality values, straight segments in the error plot of binned
-data, the experimental
-`custom_error_function` refused at start-up, `learn_errors` stopping in your own error
-function, the environment of that function failing to build on Apple Silicon Macs or
-Linux on ARM, an outdated marker pack in
-`config/markers/`, a reference file that fails the
-reference check, a reference download that fails its md5 or SHA-256 check, and YAML
-mistakes in the config. Each entry gives the symptom, the reason behind it, and what
-to change.
+Each entry gives the symptom, the reason behind it, and what to change.
+
+**Amplicon mode**
+
+- [Automatic `truncLen` throws away every read](#amplicon-automatic-trunclen-can-drop-all-reads-on-very-clean-runs)
+- [Small differences between two runs on the same data](#amplicon-asv-counts-or-taxonomy-calls-differ-between-identical-re-runs)
+- [DADA2's error model never converges](#amplicon-dada2s-error-model-never-converges)
+- [The reads carry fewer than three quality values](#amplicon-the-run-stops-because-the-reads-carry-fewer-than-three-quality-values)
+- [The samples of a run carry different quality values](#amplicon-the-samples-of-a-run-carry-different-quality-values)
+- [`error_model: binned` refused on continuous quality values](#amplicon-error_model-binned-stops-on-continuous-quality-values)
+- [Straight segments in the error plot of binned data](#amplicon-the-error-plot-shows-straight-segments-between-a-few-quality-values)
+- [The experimental `custom_error_function` refused at start-up](#amplicon-the-run-refuses-custom_error_function-at-start-up)
+- [`learn_errors` stops in your own error function](#amplicon-learn_errors-stops-in-your-own-error-function)
+- [The environment of your own error function cannot be built (Apple Silicon Macs, Linux on ARM)](#amplicon-the-environment-of-your-own-error-function-cannot-be-built)
+- [An outdated marker pack in `config/markers/`](#amplicon-an-outdated-marker-pack-in-configmarkers-stops-the-run)
+- [A reference file fails the reference check](#amplicon-the-reference-check-stops-the-run)
+- [A reference download fails its md5 or SHA-256 check](#amplicon-a-reference-download-stops-with-md5-mismatch)
+
+**Shotgun mode**
+
+- [PhiX removal stops on the read pairs](#shotgun-bbduk-phix-removal-stops-on-the-read-pairs)
+- [An empty OTU table at a rank other than species (up to v2.4.0)](#shotgun-empty-or-nearly-empty-otu-table-with-tax_lev-other-than-s)
+- [The run refuses `tax_lev: D` or `K`](#shotgun-the-run-refuses-tax_lev-d-or-k)
+- [The table step stops on a Kraken2 report code](#shotgun-the-table-step-stops-on-a-report-code)
+- [The taxon filter removes every taxon](#shotgun-the-taxon-filter-removed-every-taxon)
+
+**Both modes**
+
+- [A keep/discard token refused at start-up](#start-up-the-run-refuses-a-keepdiscard-token)
+- [YAML mistakes in the config](#config-yaml-errors)
 
 ## Amplicon: automatic `truncLen` can drop all reads on very clean runs
 
 !!! warning "Symptom"
 
     The run gets through primer trimming and QC, then stops at the DADA2
-    filtering step (rule `dada_filter`) with a message that begins:
+    filtering step (rule `dada_filter`) with a message that begins (wrapped here):
 
     ```text
-    [dada_filter] STOP: filterAndTrim kept none of the <N> read pairs of sample <sample>, so it wrote no filtered files. The settings that remove reads: truncLen R1=<cut>, R2=<cut> (a read shorter than truncLen is dropped), ...
+    [dada_filter] STOP: filterAndTrim kept none of the <N> read pairs of sample
+    <sample>, so it wrote no filtered files. The settings that remove reads: truncLen
+    R1=<cut>, R2=<cut> (a read shorter than truncLen is dropped), ...
     ```
+
+    This stop comes only when a sample keeps no read pair at all. When every sample keeps
+    a few pairs, the run can go on to the end with only a few ASVs, as in the example
+    below; `stats/read_tracking.txt` then shows nearly every read lost between its
+    `stripped` and `filtered` columns.
 
 **Cause.** With `amplicon.trunc_len.mode: auto`, the `pick_trunclen` rule reads
 the per-base quality tables that Falco wrote for the primer-trimmed reads
@@ -36,22 +56,22 @@ first position whose per-base lower quartile (Q1, the 25th percentile of quality
 at that cycle) falls below `amplicon.trunc_len.q_threshold` — 20 by default — so
 the cut keeps the last cycle still at or above it. If quality never
 drops that far, and clean MiSeq runs often stay high to the last cycle,
-`truncLen` lands on the ceiling instead.
+`truncLen` lands on the ceiling instead: the longest cut that every sample of the run
+allows.
 
 Falco reports a quality bin for every position up to the **longest** read in a file,
-however few reads reach it — so a ceiling taken from the quality table alone describes
-the longest reads, not typical ones. On a library where a few reads run to full length
-and most stop a little short, a cut placed there discards nearly everything.
+however few reads reach it, so a ceiling taken from the quality table alone describes the
+longest reads, not typical ones. After primer trimming most reads end a little before the
+full read length, and DADA2's `filterAndTrim` **discards any read shorter than `truncLen`**
+rather than padding it. On a library where a few reads run to full length and most stop a
+little short, a cut placed at such a ceiling therefore removes almost every read, and
+DADA2 has nothing left to work with.
 
 MetaFlux guards against this by default: `amplicon.trunc_len.min_read_coverage_pct`
-(95) caps each sample at the length that percentage of its reads still reach, before
-quality is considered at all. The guard is on by default, so if this error appears
-anyway, the cause is one of the two cases below.
-
-After primer trimming most reads end a little before the full read length, and
-DADA2's `filterAndTrim` **discards any read shorter than `truncLen`** rather than
-padding it. So a cut placed at the very end of the read removes almost everything,
-and DADA2 has nothing left to work with.
+(95) caps each sample at the length that percentage of its reads still reach (the
+read-length limit), before quality is considered at all. If this error appears anyway,
+the cause is one of the two cases under **Why it can still happen with the guard on**,
+after the example.
 
 !!! example "What it looks like on a real library without the guard"
 
@@ -89,10 +109,11 @@ and DADA2 has nothing left to work with.
 1. **`min_read_coverage_pct` was lowered.** The value is a guarantee about reads, so
    a *lower* percentage permits a *longer* cut — that is the direction that reintroduces
    this failure, and it is the first thing to check. Raising it does the opposite, and
-   `100` is not an off switch: it collapses the ceiling onto the single shortest read in
-   the file, which fails the overlap constraint instead.
+   `100` is not an off switch: it collapses the ceiling onto the shortest read that
+   counts (reads shorter than half the expected amplicon length are left out), which
+   usually fails the overlap constraint instead.
 2. **Read lengths are ragged enough that even the 95% length is unrepresentative.**
-   Heavily pre-trimmed input does this, as do markers whose amplicons genuinely vary
+   Heavily pre-trimmed input does this, as do markers whose amplicons vary
    in length. `logs/pick_trunclen.log` shows it. It lists each sample's read-length
    limit (the length 95% of its reads reach, not counting reads shorter than half the
    expected amplicon length). For R1 and for R2 it then names the sample that sets the
@@ -130,13 +151,14 @@ amplicon:
 
     Snakemake picks up where the run left off: PhiX removal, primer trimming and
     QC are already done and stay done, so only DADA2 and the steps after it run
-    again. Trying a second value costs minutes, not a full re-run.
+    again. Trying a second value therefore costs minutes on a small MiSeq run and
+    hours on a large library whose error models learn slowly, not a full re-run.
 
 !!! note "ITS is not affected"
 
     For `type: ITS`, `dada_filter` overrides `truncLen` to `c(0, 0)`
     unconditionally — ITS amplicons vary in length, so a fixed cut would throw
-    away genuinely short sequences. The 3′ tail is still cleaned, by `truncQ`
+    away sequences that are short by nature. The 3′ tail is still cleaned, by `truncQ`
     and `maxEE` instead. Because the override is unconditional, `manual_r1` /
     `manual_r2` have no effect on an ITS run either.
 
@@ -182,13 +204,17 @@ makes the same requirement. The message names the fix outright.
 package MetaFlux already installs for these rules, so no extra tool is needed:
 
 ```bash
-repair.sh in1=R1.fastq.gz in2=R2.fastq.gz \
-  out1=fixed_R1.fastq.gz out2=fixed_R2.fastq.gz \
-  outs=singletons.fastq.gz
+mkdir -p repaired
+repair.sh in1=<sample>_R1.fastq.gz in2=<sample>_R2.fastq.gz \
+  out1=repaired/<sample>_R1.fastq.gz out2=repaired/<sample>_R2.fastq.gz \
+  outs=<sample>_singletons.fastq.gz
 ```
 
 It re-syncs the two files on read name and writes the leftover single-ended
-reads to `outs=`. Point `input.fastq_dir` at the repaired files and run again.
+reads to `outs=`. The repaired files keep the names of the originals, because MetaFlux
+takes the sample name from the file name. Copy the files of the samples that needed no
+repair into the same folder as the repaired files (`repaired/` above), so that no
+sample drops out of the run. Point `input.fastq_dir` at that folder and run again.
 Where the raw, untrimmed reads are still available they are the better starting
 point: they are properly paired, and MetaFlux trims with fastp anyway, so
 pre-trimmed input buys nothing.
@@ -220,9 +246,11 @@ More on host references and masking is in
 
 !!! warning "Symptom"
 
-    `shotgun.bracken.tax_lev` is set to `G`, or to any rank other than `S`. The run
-    finishes without an error, but `03.abundance/otu_table.tsv` has no rows, or only a
-    handful, while Bracken's own `{sample}_output.txt` files list plenty of taxa.
+    MetaFlux v2.4.0 and earlier: `shotgun.bracken.tax_lev` is set to `G`, or to any rank
+    other than `S`. The run finishes without an error, but `03.abundance/otu_table.tsv`
+    has no rows, or only a handful, while Bracken's own `{sample}_output.txt` files in
+    `03.abundance/` (not Kraken2's per-read files of the same name under
+    `02.classification/`) list plenty of taxa.
 
 **Cause.** Fixed in v2.5.0. Up to v2.4.0, rule `kraken_biom` ran kraken-biom with its
 default settings, which assume a species-level report: it takes the clade count for
@@ -231,8 +259,8 @@ Plain Bracken 3.1 writes 0 in that column for almost every taxon above species (
 in Bracken itself, fixed in the 3.1p1 build that MetaFlux pins from v2.5.0 on), so
 those taxa dropped out. A genus survived only when Kraken2 had placed no reads on any
 of its species, and at class, phylum or domain level, which lie outside that range,
-nothing survived at all. Bracken's `{sample}_output.txt` files were never affected, and
-neither were species-level runs.
+nothing survived at all. Bracken's `{sample}_output.txt` files in `03.abundance/` were
+never affected, and neither were species-level runs.
 
 **Fix.** Update to v2.5.0 or later and run the same command again, from the same
 MetaFlux folder. From v2.5.0 on, MetaFlux builds the table with rule
@@ -297,7 +325,7 @@ Oomycota from 56 to 1,095 reads at `P`, and bacteria without an order took Nevsk
 from 1,393 to 6,237 at `O`. At these ranks, compare a surprising row with the
 species-level table.
 
-Domain and kingdom totals can be read from any of these tables: add up the rows of
+Domain and kingdom totals can be read from a table at any allowed rank: add up the rows of
 `otu_table.tsv` by their `d__` or `k__` slot. That sum counts the reads Bracken placed
 at the table's rank, not every read of the domain or kingdom: reads that Kraken2 left
 above that rank, and that Bracken could not push down, are in no row (see
@@ -320,7 +348,7 @@ With `profiler: sylph` Bracken does not run, and `tax_lev` is not checked.
     example with -R kraken2.
     ```
 
-    Its relatives say that a taxon "is coded D, but it is not a domain", that a kingdom is
+    Related messages say that a taxon "is coded D, but it is not a domain", that a kingdom is
     not coded `K` (or a `K` row is not a kingdom), or that one taxon "has two lineages".
     No table is written.
 
@@ -344,14 +372,19 @@ redo. If instead the reports are right and the config names the wrong database, 
 !!! warning "Symptom"
 
     The run stops before any step starts, with a message like this one (an amplicon
-    run; in a shotgun run the message names `shotgun.taxonomy_filter` and the Kraken2
-    database):
+    run, wrapped here; in a shotgun run the message names `shotgun.taxonomy_filter` and
+    the Kraken2 database):
 
     ```text
-    [MetaFlux] these amplicon.taxonomy.filter tokens can never match a taxonomy string of this run (16S, method sintax, release 144), so the run stops before any step:
-      - amplicon.taxonomy.filter.keep: 'k__Bacteria' puts a domain under k__, which holds kingdoms in this table. Bacteria is a domain: write d__Bacteria.
-      - amplicon.taxonomy.filter.keep: 'k__Archaea' puts a domain under k__, which holds kingdoms in this table. Archaea is a domain: write d__Archaea.
-    A token must equal one whole slot of the taxonomy string, prefix included. Since v2.5.0 the domain is always written d__, and k__ is the kingdom where the reference has one.
+    [MetaFlux] these amplicon.taxonomy.filter tokens can never match a taxonomy string
+    of this run (16S, method sintax, release 144), so the run stops before any step:
+      - amplicon.taxonomy.filter.keep: 'k__Bacteria' puts a domain under k__, which
+        holds kingdoms in this table. Bacteria is a domain: write d__Bacteria.
+      - amplicon.taxonomy.filter.keep: 'k__Archaea' puts a domain under k__, which holds
+        kingdoms in this table. Archaea is a domain: write d__Archaea.
+    A token must equal one whole slot of the taxonomy string, prefix included. Since
+    v2.5.0 the domain is always written d__, and k__ is the kingdom where the reference
+    has one.
     ```
 
 **Cause.** The taxon filter compares each token with whole slots of the taxonomy
@@ -405,8 +438,7 @@ switch the filter off.
 
 ## Amplicon: ASV counts or taxonomy calls differ between identical re-runs
 
-Three steps in the amplicon path draw on a random-number generator, so two runs
-on the exact same input can differ slightly:
+Three steps in the amplicon path draw on a random-number generator:
 
 | Step | Rule | What the random draw is for |
 |------|------|-----------------------------|
@@ -414,26 +446,11 @@ on the exact same input can differ slightly:
 | DADA2 `assignTaxonomy` (`method: rdp`) | `assign_taxonomy` | Bootstrap confidence |
 | VSEARCH `--sintax` (`method: sintax`) | `assign_taxonomy` | Bootstrap confidence, seeded from a random source by default |
 
-Without a fixed seed each of these draws a different sample every run, so a
-handful of ASVs or taxonomy calls sitting near a decision threshold can flip
-between two runs. This is expected DADA2/VSEARCH behaviour — not a bug, and not
-corrupted data.
-
-Before v2.4.0 the order of the reads also differed between runs, and the seed had no
-effect on it: bowtie2 removed phiX on several threads and wrote the surviving pairs in
-whatever order they finished, so every run
-handed DADA2 the same reads in a different sequence (pairing was never broken, and
-cutadapt and `filterAndTrim` only drop reads, they never reorder). DADA2 numbers ASVs by
-decreasing abundance and keeps the input order for ties, so two ASVs with exactly the
-same total count could swap IDs between runs. **Fixed in v2.4.0**: bowtie2 now runs with
-`--reorder`, so every run hands DADA2 the reads in the same order and gets the same ASV
-sequences and counts back. If you are reading output from an earlier version, compare
-runs by sequence rather than by ASV ID. See
-[Reproducibility](amplicon/phylogeny.md#reproducibility) for what this meant for the
-optional phylogeny stage, which is sensitive to the order of the alignment rows.
-
-`amplicon.seed` (42 by default) fixes the generator for all three, and the thread count
-then no longer changes the result:
+`amplicon.seed` (42 in the template) fixes the generator for all three, so two runs on
+the same input give the same ASVs and taxonomy calls at any thread count, apart from the
+cases below. Without a fixed seed each of these steps draws a different sample every run,
+and a handful of ASVs or taxonomy calls near a decision threshold can flip between two
+runs; that is expected DADA2/VSEARCH behaviour, not a bug and not corrupted data.
 
 - **`learnErrors`: reproducible at any thread count.**
 - **`--sintax`: reproducible at any thread count, from v2.5.0 on.** MetaFlux v2.5.0 runs
@@ -455,6 +472,27 @@ then no longer changes the result:
   ([PRJNA862334](about/test-datasets.md)), ASV_19 was classified down to the genus
   *Saccharomyces* in 2 of 11 identical runs. In the other 9 its kingdom support stayed
   below `min_boot: 80`, so it got no lineage at all and `keep: [k__Fungi]` removed it.
+
+Before v2.4.0 the order of the reads also differed between runs, and the seed had no
+effect on it: bowtie2 removed phiX on several threads and wrote the surviving pairs in
+whatever order they finished, so every run
+handed DADA2 the same reads in a different sequence (pairing was never broken, and
+cutadapt and `filterAndTrim` only drop reads, they never reorder). DADA2 numbers ASVs by
+decreasing abundance and keeps the input order for ties, so two ASVs with exactly the
+same total count could swap IDs between runs. **Fixed in v2.4.0**: bowtie2 now runs with
+`--reorder`, so every run hands DADA2 the reads in the same order and gets the same ASV
+sequences and counts back. If you are reading output from an earlier version, compare
+runs by sequence rather than by ASV ID. See
+[Reproducibility](amplicon/phylogeny.md#reproducibility) for what this meant for the
+optional phylogeny stage, which is sensitive to the order of the alignment rows.
+
+One difference remains between runs started from shells with different language
+settings, such as `LC_ALL=C` (common on clusters and in containers) and a UTF-8 setting.
+The order of the samples in the ASV tables follows that setting, and so does the ASV
+number of two ASVs with the same total read count. Only sample names that sort
+differently in the two settings are affected: names that mix capitals and small letters,
+or `-`, `_` and `.`. The sequences and the counts are the same, so compare such runs by
+sequence rather than by ASV ID.
 
 A few raw working files of the extraction step differ between identical runs as well,
 without any effect on the tables: the summaries of Metaxa2 and ITSx carry their start
@@ -496,8 +534,9 @@ searches finish. Leave them out when you compare two runs (see
     `selfConsist step` line per round, each followed by a MetaFlux line with the change
     of the model in that round; `tail -f logs/learn_errors.log` follows it. Of 194
     learning runs on real data, 186 converged within 8 rounds and the slowest took 101.
-    On a COI library of 1.6 million pairs learned as one sample, a round took about 4
-    minutes, so the cap of 200 rounds would take about 12 hours per read direction there.
+    On a COI library of 1.6 million pairs learned as one sample, a round took about 3.7
+    minutes (171 rounds in 10.5 hours, below), so the cap of 200 rounds would take about
+    12 hours per read direction there.
 
 **How the learning ends.** DADA2's `learnErrors` fits one error model per read
 direction: for every quality score, how often each base is read as another base. It
@@ -513,15 +552,11 @@ more ways, and counts both as not converged:
   slow library the table can keep changing by tiny amounts for a hundred rounds or
   more. MetaFlux ends the learning when the model has stopped improving: the change in
   a round is less than 1/1000 of the change in round 1, and the lowest change so far
-  fell by less than 10 % over the last 20 rounds. DADA2's author has said that ending
-  the loop where the change stops decreasing, and using that model, makes no biological
-  difference. The rule was calibrated by replaying four learning runs round by round,
-  all with the loess fit: on a 101-round run it stopped at round 42, where denoising
-  with the stopped model changed 0.02 % of the reads, and over every value of
-  `max_flat_rounds` tested the largest change was 0.04 % of the reads. Six learning runs
-  replayed with the binned fit agree: the rule ended one 95-round run at round 49, where
-  denoising with the stopped model changed 0.007 % of the reads, and over every value
-  tested the largest change was 0.02 %.
+  fell by less than 10 % over the last 20 rounds. The rule was calibrated by replaying
+  ten learning runs round by round, four with the loess fit and six with the binned
+  fit. Over every value of `max_flat_rounds` tested, denoising with the stopped model
+  changed at most 0.04 % of the reads (see
+  [How learning ends](amplicon/error-model.md#how-learning-ends)).
 
 A model ended in either way stops the run, because the numbers alone cannot tell a
 slow but healthy library from one with faulty reads: a COI library with reads of both
@@ -554,26 +589,31 @@ it has little to settle on:
   The slowest run seen, 101 rounds, was such data (three values: 9, 20 and 34), learned
   with that usual fit. With `error_model: auto`, the default, MetaFlux learns binned data
   with DADA2's binned fit instead; with `error_model: loess` they keep the usual fit.
-  Whether the binned fit settles faster on the slow libraries is not measured yet.
+  Replayed with the binned fit, R1 and R2 of the same sequencing run, each learned on all
+  its filtered reads and on a subsample of them, converged within 18 rounds in three of
+  the four cases; R1 learned on all its filtered reads needed 95 (see
+  [How learning ends](amplicon/error-model.md#how-learning-ends)).
 - **Very diverse samples with few repeated reads**, such as soil or sediment. DADA2
   tells an error from a real variant by how often a sequence recurs; when most reads are
   unique, the loop settles slowly. MetaFlux learns from whole samples in a random order
   fixed by `amplicon.seed`, and cannot be steered to the better-duplicated ones, so with
   clean reads such a model is a candidate for acceptance (below).
 
-Measured on a genuinely mixed COI library (two libraries of the same insect mock in
+Measured on a COI library mixed on purpose (two libraries of the same insect mock in
 opposite orientations, 1.6 million pairs as one sample) trimmed the old way: of the R1
 reads DADA2 learned from, half were reverse-complemented, with their quality running
 backwards, and 7 % still began with 17 bases of the primer; the R1 model had not
-converged after 171 rounds and 10.5 hours when the run was stopped. The same pairs
-trimmed with v2.6.0 converged in 6 and 5 rounds. `pick_trunclen` had shown the problem
-first: with the poor last bases of the reversed reads now at the start of the read, the
-lower quartile of the quality is below the Q20 threshold at the very first cycle (18 in
-R1; 16 and 18 in the first two cycles of R2) and at or above it afterwards, and
+converged after 171 rounds and 10.5 hours when the run was stopped (that run had no
+flat-rounds rule; the rule ends the learning of this library at round 32). The same pairs
+trimmed with v2.6.0 converged in 6 rounds for R1 and 5 for R2. `pick_trunclen` had shown
+the problem first. With the poor last bases of the reversed reads now at the start of the
+read, the lower quartile of the quality is below the Q20 threshold at the very first
+cycle (18 in R1; 16 and 18 in the first two cycles of R2) and at or above it afterwards.
 `pick_trunclen` cuts before the first cycle that fails, so the quality-based cut lands at
 0 (`Primary cuts at Q1>=20.0: R1=0, R2=0` and `WARNING: very short primary cuts` in
-`logs/pick_trunclen.log`) and the truncation lengths come from `raise_trunc` alone
-(270 / 160 here).
+`logs/pick_trunclen.log`). The truncation lengths then come only from `raise_trunc`, the
+default of `amplicon.trunc_len.resolve_policy`, which lengthens the cuts until the pairs
+overlap enough to merge (270 / 160 here).
 
 **What a stop leaves on disk.** The two models (`05.dada2/error_model_R{1,2}.rds`), the
 record of the learning (`stats/dada2/error_model.json`) and the report on the models (the
@@ -603,10 +643,11 @@ sign of reversed reads, and flat lines at 2 to 4 values mean binned quality scor
 a folder trimmed by MetaFlux v2.5.0 or earlier has no such file, and a run with v2.6.0 or
 later trims it again, with everything after it (see
 [the mixed-orientation second pass](amplicon/overview.md#the-mixed-orientation-second-pass)).
-If the reads were trimmed before MetaFlux saw them, or the two files of a sample are
-swapped, correct the input: a library in which every pair is swapped is run with its two
-files swapped and `orientation: fixed`, a library with pairs in both orientations with
-`mixed`. Corrected reads give a new model, which is learned again.
+If the reads were trimmed before MetaFlux saw them, start again from the untrimmed reads.
+If the two files of a sample are swapped, correct the input: a library in which every pair
+is swapped is run with its two files swapped and `orientation: fixed`, a library with
+pairs in both orientations with `mixed`. Corrected reads give a new model, which is
+learned again.
 
 If you lowered `max_consist`, for example to the 10 rounds of QIIME 2, raise it back
 first (or delete the line): some libraries need 20 to 100 rounds, and their models are
@@ -661,8 +702,8 @@ accept_unconverged: ["R2:7ebe3bed"]
 It goes in the run config of this output folder (the file you give with `--configfile`,
 not `config/config.yaml`), inside the `amplicon:` → `dada2:` → `learn_errors:` block it
 already has. Do not paste a second `amplicon:` block: YAML keeps only the last of two
-blocks with the same name, and your other amplicon settings would be lost (MetaFlux stops
-at start-up when it finds one). In a run config that has none of these blocks yet:
+blocks with the same name, which would drop your other amplicon settings, so MetaFlux
+stops at start-up when it finds one. In a run config that has none of these blocks yet:
 
 ```yaml
 amplicon:
@@ -674,33 +715,44 @@ amplicon:
 Then start MetaFlux again with the same command. The model is not learned again:
 `check_error_model` writes its verdict, `stats/dada2/error_model_check.txt` (for example
 `R1:0a55be94 converged; R2:7ebe3bed accepted (not converged: flat-rounds rule, round
-42)`), and `dada_seqtab` and the steps after it run. Changing the list itself makes no
-step run again: the check reads it when it runs. So a code changed or removed in a
-finished folder takes effect only when the check runs again (after a new model, after
-the report is drawn again, or with `--forcerun check_error_model`): a model whose code is
-then not listed stops the run again, and only the verdict file is removed, while with its
-code listed the run goes on with `dada_seqtab` and every step after it. Keep the line in
-that run config: when a
-later run of the folder learns the models again (after a MetaFlux update or from a fresh
-clone, for example) from the same reads with the same settings and the same DADA2, it gets
-the same model and goes on, while other reads, settings or software, and possibly another
+42)`), and `dada_seqtab` and the steps after it run. Together, the verdict file and the
+run config record which model the tables were made with.
+
+Keep the line in that run config, and never put it in a config shared by several runs. A
+later run of the folder that learns the models again (after a MetaFlux update or from a
+fresh clone, for example) from the same reads, with the same settings and the same DADA2,
+gets the same model and goes on; other reads, settings or software, and possibly another
 type of computer, give another model with another code, and the run stops again for you
 to look at it. The check also runs again whenever the error-model report is drawn again
 (after a MetaFlux update that changes the report, for example), and it then needs the
-line as well. Never put the line in a config shared by several runs. Together, the verdict file and the run config record
-which model the tables were made with.
+line as well.
+
+Editing the list in a finished folder makes no step run again: the check reads the list
+only when it runs, which is after a new model, after the report is drawn again, or with
+`--forcerun check_error_model`. A model whose code is then not listed stops the run
+again, and only the verdict file is removed; with its code listed, the run goes on with
+`dada_seqtab` and every step after it.
 
 ## Amplicon: the run stops because the reads carry fewer than three quality values
 
 !!! warning "Symptom"
 
     The run stops at rule `choose_error_model`, after the filtering and before the error
-    models are learned, with a message that starts like one of these:
+    models are learned, with a message that starts like one of these (wrapped here):
 
     ```text
-    [choose_error_model] STOP: the filtered R1 reads carry fewer than three distinct quality values above Q2 (values seen in the first 100,000 reads of each voting sample: 3, 30). DADA2 cannot learn an error model without quality information, whatever error_model says. ...
-    [choose_error_model] STOP: sample S7 (100,000 R1 reads scanned) carries fewer than three distinct quality values above Q2 (3, 30), unlike the other voting samples (32 values, 7-38). ...
-    [choose_error_model] STOP: no voting sample carries three or more distinct quality values above Q2 in its R1 reads: S1 (100,000 reads scanned: 3, 30), S2 (100,000 reads scanned: 3, 40). ...
+    [choose_error_model] STOP: the filtered R1 reads carry fewer than three distinct
+    quality values above Q2 (values seen in the first 100,000 reads of each voting
+    sample: 3, 30). DADA2 cannot learn an error model without quality information,
+    whatever error_model says. ...
+
+    [choose_error_model] STOP: sample S7 (100,000 R1 reads scanned) carries fewer than
+    three distinct quality values above Q2 (3, 30), unlike the other voting samples (32
+    values, 7-38). ...
+
+    [choose_error_model] STOP: no voting sample carries three or more distinct quality
+    values above Q2 in its R1 reads: S1 (100,000 reads scanned: 3, 30), S2 (100,000
+    reads scanned: 3, 40). ...
     ```
 
 **Cause.** DADA2 learns its error model from the quality scores of the reads: for each
@@ -719,42 +771,55 @@ reads vote, so a near-empty blank never causes this stop. A raised `trunc_q` rem
 values too: `filterAndTrim` cuts each read at its first base at or below that value, and
 the message then says so first.
 
-**Fix.** Download the reads from NCBI with sra-tools (`prefetch`, then `fasterq-dump`),
-which gives the sequencer's own values (see "Are the quality values real?" in
-[checking a public dataset](about/test-datasets.md#check-a-public-dataset-before-adopting-it)),
-or leave the sample out of the input folder. If `trunc_q` was raised, set it back to 2.
-`stats/dada2/quality_values.tsv` in the output directory lists the values of every sample
-and read direction, and the Falco report of each sample's filtered reads
+**Fix.** Download the reads from NCBI with sra-tools (`prefetch`, then `fasterq-dump`).
+This gives the sequencer's own values where NCBI keeps them; an SRA Lite file does not.
+Look at the quality strings of a few reads before running again (see "Are the quality
+values real?" in
+[checking a public dataset](about/test-datasets.md#check-a-public-dataset-before-adopting-it)).
+Otherwise leave the sample out of the input folder. If `trunc_q` was raised, set it back
+to 2. `logs/choose_error_model.log` in the output directory lists the values of every
+sample and read direction (`stats/dada2/quality_values.tsv` is written only when this
+step goes through), and the Falco report of each sample's filtered reads
 (`stats/falco/<sample>_R1_filtered/fastqc_report.html`, and `_R2_`) shows them along the
 read. The setting `error_model` cannot get past this stop: no error function can learn
 from reads without quality information. The stop comes before the error models are
 learned, so the run makes no new MultiQC report: MultiQC waits for the report on the error
 models. In a folder that ran before, whatever lies on disk from the steps after this one
 (the error models and their report, the tables of `05.dada2/`, the MultiQC report) comes
-from the earlier run. The files named here are on disk.
+from the earlier run. The log of this step and the Falco reports named above are on disk.
 
 ## Amplicon: the samples of a run carry different quality values
 
 !!! warning "Symptom"
 
     The run stops at rule `choose_error_model`, before the error models are learned,
-    with a message that starts like one of these:
+    with a message that starts like one of these (wrapped here):
 
     ```text
-    [choose_error_model] STOP: the voting samples do not share one kind of quality values in the R1 reads: 12 samples carry binned values (9, 20, 34) and 3 carry continuous ones (32 values, 7-38); ...
-    [choose_error_model] STOP: the voting samples carry two different sets of binned quality values in the R1 reads: most carry 11, 25, 37, but S4, S5 also carry 9. ...
-    [choose_error_model] STOP: the filtered R1 reads carry 15 distinct quality values above Q2 (20, 21, ..., 34). MetaFlux reads 3 to 10 values as binned quality scores ...
-    [choose_error_model] STOP: the filtered R1 reads carry 10 distinct quality values above Q2 (29, 30, 31, 32, 33, 34, 35, 36, 37, 38), and some of them are neighbours (29 and 30). ...
+    [choose_error_model] STOP: the voting samples do not share one kind of quality
+    values in the R1 reads: 12 samples carry binned values (9, 20, 34) and 3 carry
+    continuous ones (32 values, 7-38); ...
+
+    [choose_error_model] STOP: the voting samples carry two different sets of binned
+    quality values in the R1 reads: most carry 11, 25, 37, but S4, S5 also carry 9. ...
+
+    [choose_error_model] STOP: the filtered R1 reads carry 15 distinct quality values
+    above Q2 (20, 21, ..., 34). MetaFlux reads 3 to 10 values as binned quality
+    scores ...
+
+    [choose_error_model] STOP: the filtered R1 reads carry 10 distinct quality values
+    above Q2 (29, 30, 31, 32, 33, 34, 35, 36, 37, 38), and some of them are neighbours
+    (29 and 30). ...
     ```
 
 **Cause.** DADA2 learns one error model per read direction for all samples of a run, and
 `error_model: auto` (the default) picks its error function from the quality values the
 reads carry: the loess fit for continuous values (20 or more distinct values above Q2, as
-a MiSeq writes them) and the binned fit for binned values (3 to 10, as NovaSeq, NextSeq,
-MiSeq i100 and other recent instruments write them). Samples from two instruments, or
+a MiSeq writes them) and the binned fit for binned values (3 to 10 distinct values with
+gaps between them; instrument tables have three to seven). Samples from two instruments, or
 from one instrument under two versions of its control software (two binned tables, such
 as 11, 25, 37 and 9, 25, 37), cannot share one model fitted to both, so `auto` does not
-choose for them. Between 11 and 19 distinct values is seen on no instrument: a mix of
+choose for them. No instrument writes between 11 and 19 distinct values: a mix of
 files, values rewritten by a sequencing facility, or MiSeq reads under a raised
 `trunc_q` (only the values above it remain) are the likely causes. Neighbouring values
 among 3 to 10, such as 29 and 30, are seen on no instrument either: every instrument
@@ -770,18 +835,22 @@ value the reads carry. If you know what the data are and accept one model for al
 samples, set the error function in the run config:
 
 ```yaml
-error_model: loess
+amplicon:
+  dada2:
+    learn_errors:
+      error_model: loess
 ```
 
-The line goes under `amplicon:` → `dada2:` → `learn_errors:`, inside the `amplicon:`
-block the run config already has; a second `amplicon:` block would replace the first,
-and the other amplicon settings would be lost (MetaFlux stops at start-up when it finds
-one). `loess` serves any mix with one smooth curve (it
+The line goes inside the `amplicon:` → `dada2:` → `learn_errors:` block the run config
+already has (the form above is for a run config that has none of these blocks yet); a
+second `amplicon:` block would replace the first and drop the other amplicon settings,
+so MetaFlux stops at start-up when it finds one. `loess` serves any mix with one smooth
+curve (it
 is the fit MetaFlux used for every run up to v2.6.1); the stop then becomes a warning.
 `binned` is not advised for two binned tables: `learnErrors` learns from a few whole
 samples (until `nbases` bases are in), and the values of a group it does not draw would
 be fitted on the averaged qualities of the other group. The per-sample values are in the
-message and in `stats/dada2/quality_values.tsv`. As with every stop before the error
+message and in `logs/choose_error_model.log`. As with every stop before the error
 models are learned, the run makes no new MultiQC report (in a folder that ran before,
 the one on disk, like the other results after this step, comes from the earlier run).
 
@@ -789,10 +858,14 @@ the one on disk, like the other results after this step, comes from the earlier 
 
 !!! warning "Symptom"
 
-    The run stops at rule `choose_error_model` with:
+    The run stops at rule `choose_error_model` with (wrapped here):
 
     ```text
-    [choose_error_model] STOP: amplicon.dada2.learn_errors.error_model is binned, but the filtered R1 reads carry continuous quality values (32 distinct values above Q2, 7-38), as a MiSeq writes them. The binned fit would join the error rates of 32 values with straight lines instead of fitting a curve. Set error_model to auto or loess, or delete the line from your run config.
+    [choose_error_model] STOP: amplicon.dada2.learn_errors.error_model is binned, but
+    the filtered R1 reads carry continuous quality values (32 distinct values above Q2,
+    7-38), as a MiSeq writes them. The binned fit would join the error rates of 32
+    values with straight lines instead of fitting a curve. Set error_model to auto or
+    loess, or delete the line from your run config.
     ```
 
     or, when the samples of the run carry different kinds of quality values, with a text
@@ -801,7 +874,7 @@ the one on disk, like the other results after this step, comes from the earlier 
     continuous, although not every sample carries that many on its own`.
 
 **Cause.** The binned fit draws straight lines between the error rates counted at the
-quality values the reads carry. On binned data those are three to six values, where a
+quality values the reads carry. On binned data those are three to seven values, where a
 curve has too few points to rest on. On continuous data it would join some thirty
 counted rates one by one and follow their noise: on the models of the eight MiSeq test
 sets, its rates rose with the quality score in a quarter to two fifths of the steps
@@ -835,13 +908,17 @@ between those values are consensus qualities: DADA2 counts the errors of each un
 sequence at the mean quality of its identical reads, so averaged scores such as 27
 appear although no read carries them. Between the two upper values they come from
 sequences seen in many reads, mostly read without error, and most of their bases lie
-below the line. How many of the misreads they hold depends on the data: on one NextSeq
-2000 run, with two samples learned together for R1 and one for R2, they held 8 % of the
-R1 and 32 % of the R2 bases but only 1.2 % and 2.3 % of the counted misreads; one sample
-of the same run, learned alone, gave 7.6 % and 35 % of the bases and 15 % and 13 % of
-the misreads. Between the two lowest values they rest on a tenth of a percent of the
-bases or less on the runs checked, yet they can hold a good part of the misreads (6 %
-and 15 % in that single sample) and lie far above the line. The share of your run is
+below the line. How many of the misreads they hold depends on the data. Between the two
+upper values, on one NextSeq 2000 run:
+
+| Learned from | Share of the bases (R1 / R2) | Share of the counted misreads (R1 / R2) |
+|---|--:|--:|
+| two samples for R1, one for R2 | 8 % / 32 % | 1.2 % / 2.3 % |
+| one sample, learned alone | 7.6 % / 35 % | 15 % / 13 % |
+
+Between the two lowest values they rest on a tenth of a percent of the bases or less on
+the runs checked, yet they can hold a good part of the misreads (6 % and 15 % in the
+sample learned alone) and lie far above the line. The share of your run is
 `share_substitutions_at_averaged_columns` in `stats/dada2/error_model_report.json`, and
 the notes in `stats/dada2/error_model_fit.tsv` give it too.
 
@@ -865,11 +942,16 @@ the numbers of the models MetaFlux was tested on.
 
     The run stops before any step, with a message about the experimental setting
     `amplicon.dada2.learn_errors.custom_error_function` (your own error function), such
-    as:
+    as (wrapped here):
 
     ```text
-    [MetaFlux] amplicon.dada2.learn_errors.custom_error_function.file: /home/me/MetaFlux/functions/my_errfun.R is not an existing file (written in the config as 'functions/my_errfun.R'; a relative path is read from the folder snakemake is started in, here /home/me/MetaFlux)
-    [MetaFlux] amplicon.dada2.learn_errors.custom_error_function.name must be the name of an R function as you would type it in R, without quotes: ...; got 'my-errfun'
+    [MetaFlux] amplicon.dada2.learn_errors.custom_error_function.file:
+    /home/me/MetaFlux/functions/my_errfun.R is not an existing file (written in the
+    config as 'functions/my_errfun.R'; a relative path is read from the folder snakemake
+    is started in, here /home/me/MetaFlux)
+
+    [MetaFlux] amplicon.dada2.learn_errors.custom_error_function.name must be the name
+    of an R function as you would type it in R, without quotes: ...; got 'my-errfun'
     ```
 
 **Cause and fix.** MetaFlux checks the block before any step, with a message that names
@@ -899,11 +981,17 @@ be checked in R, when `learn_errors` runs (next entry). See
 
     With `error_model: custom` (experimental), the run stops at rule `learn_errors`,
     with a message on the terminal and at the end of `logs/learn_errors.log` that starts
-    like one of these:
+    like one of these (wrapped here):
 
     ```text
-    [learn_errors] STOP: MetaFlux could not load your error function (amplicon.dada2.learn_errors.custom_error_function, experimental): /data/error_functions/my_errfun.R does not define my_errfn (it defines: my_errfun). Check the name in the config against the file.
-    [learn_errors] STOP: the R1 error function failed in round 0: the custom error function my_errfun (/data/error_functions/my_errfun.R) returned a rate of exactly 0 in 41 cell(s), the first A2G at quality 0. ...
+    [learn_errors] STOP: MetaFlux could not load your error function
+    (amplicon.dada2.learn_errors.custom_error_function, experimental):
+    /data/error_functions/my_errfun.R does not define my_errfn (it defines: my_errfun).
+    Check the name in the config against the file.
+
+    [learn_errors] STOP: the R1 error function failed in round 0: the custom error
+    function my_errfun (/data/error_functions/my_errfun.R) returned a rate of exactly 0
+    in 41 cell(s), the first A2G at quality 0. ...
     ```
 
 **Cause.** MetaFlux reads the file, fetches the function by its name and checks every table
@@ -979,10 +1067,13 @@ can be built as shipped.
 
 !!! warning "Symptom"
 
-    Every amplicon run stops before any step starts, whichever marker it uses, with:
+    Every amplicon run stops before any step starts, whichever marker it uses, with a
+    message like this one (wrapped here):
 
     ```text
-    [MetaFlux] config/markers/18S.yaml was written for an older MetaFlux: it has no reference_values. A pack in config/markers/ replaces the shipped one completely, so copy workflow/markers/18S.yaml again and re-apply your change.
+    [MetaFlux] config/markers/18S.yaml was written for an older MetaFlux: it has no
+    reference_values. A pack in config/markers/ replaces the shipped one completely, so
+    copy workflow/markers/18S.yaml again and re-apply your change.
     ```
 
 **Cause.** A pack in `config/markers/` replaces the shipped pack of the same name
@@ -1004,19 +1095,32 @@ An 18S pack that does declare `reference_values` but keeps PR2's original SINTAX
 letters (`k, d, p, …`) stops under `method: sintax` with a message about VSEARCH's
 fixed letter order; the fix is the same.
 
+The `reference_values` check catches only copies made from v2.4.0 or earlier. A copy made
+from v2.5.0, v2.6.0 or v2.6.1 passes it but lacks what the shipped pack has gained since:
+a 16S pack from those versions has no `probe_exclude_second_site: true`, so the length
+probe keeps their statistics without a message, and 341F/805R runs still stop at
+`pick_trunclen`. After an update, copy the shipped pack again and re-apply your change.
+
 ## Amplicon: the reference check stops the run
 
 !!! warning "Symptom"
 
     The run stops at rule `check_taxonomy_reference`, before any classification, with
-    a message like this one (shortened):
+    a message like this one (shortened and wrapped here):
 
     ```text
-    [check_taxonomy_reference] /shared/dbs/silva_nr99_v144_toGenus_7rank_other-verbatim_trainset.fa.gz does not hold the ranks declared by the 16S marker pack, release 138.2, method rdp (Domain, Phylum, Class, Order, Family, Genus, Species):
+    [check_taxonomy_reference]
+        /shared/dbs/silva_nr99_v144_toGenus_7rank_other-verbatim_trainset.fa.gz does not
+        hold the ranks declared by the 16S marker pack, release 138.2, method rdp
+        (Domain, Phylum, Class, Order, Family, Genus, Species):
       - a lineage deeper than the 6 ranks the rank model expects in this file (the Species rank comes from addSpecies): 473,550 header(s)
           e.g. >Bacteria;Pseudomonadati;Pseudomonadota;Gammaproteobacteria;Pseudomonadales;Pseudomonadaceae;Pseudomonas;
       - the deepest lineage has 7 ranks, but the rank model expects 6 in this file (the Species rank comes from addSpecies)
-      The classifier would put names on the wrong ranks, so the run stops before any classification. Either the run config points at a wrong file (references:, and for 16S the SILVA release chosen with references.silva.release), or the reference changed upstream and its marker pack needs a new release block (see the reference_values notes in workflow/markers/16S.yaml).
+      The classifier would put names on the wrong ranks, so the run stops before any
+        classification. Either the run config points at a wrong file (references:, and
+        for 16S the SILVA release chosen with references.silva.release), or the
+        reference changed upstream and its marker pack needs a new release block (see
+        the reference_values notes in workflow/markers/16S.yaml).
     ```
 
 **Cause.** A classifier never checks what a rank means: if a reference has one rank more
@@ -1062,16 +1166,18 @@ editing the md5 or SHA-256 in the marker pack.
 
 ## Config (YAML) errors
 
-Snakemake reports any config problem with one generic message
+When a config file is not valid YAML, Snakemake stops with one generic message
 (*"Config file is not valid JSON or YAML…"*). That almost always means a YAML
 indentation or list-syntax issue, or a stray tab — not a problem with the
-parameter values themselves. Validate the file directly to get the exact line:
+parameter values themselves. Snakemake's message does not name the file. Load each
+file directly to get the exact line: your run config (the file given with
+`--configfile`, `/data/run1.yaml` here), and `config/config.yaml` too if you edited it:
 
 ```bash
-python -c "import yaml; yaml.safe_load(open('config/config.yaml'))"
+python -c "import yaml; yaml.safe_load(open('/data/run1.yaml'))"
 ```
 
-A *"expected block end, but found block sequence start"* message points to a
+An *"expected block end, but found block sequence start"* message points to a
 misplaced or over-indented `- ` list item — commonly in `host_genomes`.
 
 A key written twice in the same block is no YAML error: YAML keeps the last of the two
@@ -1079,10 +1185,12 @@ without a word. A second `amplicon:` block pasted at the end of a run config, fo
 example to add a line a MetaFlux message asks for, would replace the first one whole,
 and the marker, the primers and every other amplicon setting of the first would fall
 back to the template. MetaFlux therefore reads each file given with `--configfile` once
-more at start-up and stops on such a repeat, with the file, the key and both lines:
+more at start-up and stops on such a repeat, with the file, the key and both lines
+(wrapped here):
 
 ```text
-[MetaFlux] /data/run1.yaml: the key 'amplicon' is written twice in the same block (lines 18 and 29). YAML keeps only the last of the two, without a word, ...
+[MetaFlux] /data/run1.yaml: the key 'amplicon' is written twice in the same block (lines
+18 and 29). YAML keeps only the last of the two, without a word, ...
 ```
 
 Move the settings of the second block into the first, each once, and delete the second.

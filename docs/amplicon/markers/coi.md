@@ -21,16 +21,16 @@ DADA2 denoising, length filtering, taxonomy — with three things that are speci
 |---|---|
 | `amplicon.type` | `COI` |
 | Reference database | MIDORI2 release GB273 (Leray et al. 2022), variant UNIQ NUC_SP, SINTAX file; Zenodo version DOI 10.5281/zenodo.22685701 |
-| Role of that database | taxonomy reference, amplicon-length probe substrate, and identity E of the off-target guard |
-| Second reference | the set of bacterial COI homologues `bacterial_cox1_gtdb-r232.v2`, built from GTDB R232: identity B of the off-target guard, and the list of the MIDORI2 records the set's build examined (500 in GB273), each marked `removed` (236 records, bacterial COI homologues under eukaryote names) or `listed` (264, kept) |
+| Role of that database | taxonomy reference, amplicon-length probe substrate, and the eukaryotic side of the off-target guard (E: an ASV's best identity to MIDORI2) |
+| Second reference | the set of bacterial COI homologues `bacterial_cox1_gtdb-r232.v2`, built from GTDB R232. It is the bacterial side of the off-target guard (B: an ASV's best identity to the set), and it comes with a list of 500 MIDORI2 GB273 records examined by its build: 236 marked `removed` (bacterial COI homologues filed under eukaryote names) and 264 `listed` (kept) |
 | Probe mode | `pcr` — MIDORI2 holds whole barcodes and whole genes |
-| Preparation | download and unzip, then a one-time conversion of the headers (below) |
+| Preparation | download and unzip, then a one-time conversion: new headers, and the MIDORI2 records of bacterial COI homologues removed (below) |
 | Classifier | SINTAX only (`amplicon.taxonomy.method: sintax`) |
 | Region extractor | none |
 | Rank model | `Domain;Kingdom;Phylum;Class;Order;Family;Genus;Species` |
 | COI screens | reading-frame check and off-target guard, both on by default (`amplicon.coi`) |
 | Primers | none are shipped; validated with BF3/BR2, Leray-XT and fwhF2/fwhR2n (below) |
-| Memory and time | SINTAX against MIDORI2 holds 8.4 GB at the peak and takes 1 to 1.5 minutes; the COI screens up to 8.6 GB and about a minute (measured on 8 threads; the resources table of the [configuration reference](../../reference/configuration.md) has the details) |
+| Memory and time | SINTAX against MIDORI2 holds 8.4 GB at the peak and takes 1 to 1.5 minutes; the COI screens up to 8.6 GB and about a minute (measured on 8 threads; the memory table of the [configuration reference](../../reference/configuration.md#memory) has the details) |
 
 ## Setting up a run
 
@@ -81,13 +81,12 @@ smaller NUC variant), so MetaFlux ships no trainset for COI.
     `orientation: mixed` is for libraries that really are mixed, with pairs in both
     orientations, and from v2.6.0 on it handles them: it swaps the two mates of each
     reversed pair back, so that DADA2 merges them to the full amplicon. On the BF3/BR2
-    library run both ways with version 1 of the set of bacterial COI homologues, `mixed`
-    on the files as distributed and `fixed` on the swapped files gave the same 595 kept
-    ASVs and the same 361 specimens (with version 2, `fixed` keeps 594 ASVs and recovers
-    the same 361 specimens: the table under [Validation](#validation)); `mixed` dropped 509
-    (0.06 %) of the 910,014
-    pairs that `fixed` keeps after primer trimming, those whose primer Cutadapt found from
-    fewer than 10 bases. See
+    library, `mixed` on the files as distributed and `fixed` on the swapped files gave the
+    same 595 kept ASVs and the same 361 specimens; `mixed` dropped 509 (0.06 %) of the
+    910,014 pairs that `fixed` keeps after primer trimming, those whose primer Cutadapt
+    found from fewer than 10 bases. This comparison was made with version 1 of the set of
+    bacterial COI homologues; with version 2, `fixed` keeps 594 ASVs and recovers the same
+    361 specimens ([Validation](#validation)). See
     [the mixed-orientation second pass](../overview.md#the-mixed-orientation-second-pass).
 
 ## The reference database: MIDORI2
@@ -104,7 +103,7 @@ named, and they cover lineages that the named records do not.
 | Downloaded from | `https://zenodo.org/records/22685701/files/MIDORI2_GB273_SINTAX_sp.zip` (584 MB; member `SINTAX_sp/uniq/MIDORI2_UNIQ_NUC_SP_GB273_CO1_SINTAX.fasta.gz`), and `MIDORI2_GB273_KRAKEN2_taxonomy.zip` (69 MB) from the same record |
 | Checked | MD5 of each zip as Zenodo lists it; SHA-256 of the extracted FASTA as MIDORI2's `release_sha256.txt` lists it |
 | Fetch rules | `fetch_midori2_coi`, `fetch_midori2_taxonomy`, `fetch_bacterial_cox1` |
-| Conversion rule | `prepare_midori2_coi_sintax`. Its log, `logs/refdb/prepare_midori2_coi_sintax.log` of the run that converts the file, holds the files read and written and the main counts, or the message the conversion stopped with; every count is in the report next to the converted file (next row) |
+| Conversion rule | `prepare_midori2_coi_sintax`. Its log, `<out_dir>/logs/refdb/prepare_midori2_coi_sintax.log` of the run that made the conversion, lists the files read and written and the main counts, or the message the conversion stopped with; the report next to the converted file (next row) has every count |
 | Cached at | `refdb/midori2/GB273/midori2_gb273_uniq_nuc_sp_co1_metaflux_sintax.fasta.gz`, with a report of every count the conversion changed next to it (`…_metaflux_sintax.report.tsv`) |
 
 ### What the conversion changes, and why
@@ -128,12 +127,13 @@ and after conversion
   rank "kingdom" of the record's species (Metazoa, Fungi or Viridiplantae). Protists have
   no kingdom in NCBI, so their records get no `k:` field. With the kingdom in place,
   `keep: [k__Metazoa]` keeps the animals of a run.
-- **The NCBI taxid is cut off** every name (`Arthropoda_6656` → `Arthropoda`), so that
-  names and filter tokens read as names.
+- **The NCBI taxid is removed from every name** (`Arthropoda_6656` → `Arthropoda`), so
+  that names and filter tokens read as names.
 - **Placeholder ranks are left out.** Where NCBI has no name at a rank, MIDORI2 fills the
   slot with a name built from the ranks below (`genus_Lepismatidae sp. …`). SINTAX would
   report such a name as a taxon. In the NUC_SP variant, half of the records added over NUC
-  carry a placeholder genus (287,117 placeholder genera against 58,627 real ones in GB273).
+  carry a placeholder genus (in GB273, 287,117 distinct placeholder genus names against
+  58,627 real ones).
 - **Interim species names are left out of the species rank** ("Sarcophaga sp. BIOUG…",
   "cf.", "aff."), so that a species column holds only formal binomials. The record keeps
   its genus and higher ranks.
@@ -141,8 +141,8 @@ and after conversion
   the eukaryotic divisions of GenBank, so a bacterial sequence submitted under an animal's name
   enters it. The list that comes with the set of bacterial COI homologues marks 236 such records
   in GB273 for removal (187 distinct sequences), mostly *Wolbachia*, *Tisiphia* and other
-  symbionts filed as insects. The conversion removes them by sequence: a record that carries a
-  removed sequence goes under every name MIDORI2 files it.
+  symbionts filed as insects. The conversion removes them by sequence: every record that
+  carries a removed sequence is left out, under whatever name MIDORI2 files it.
   [Bacterial COI homologues (reference set)](bacterial-cox1.md) describes how they were found.
 
 The conversion stops, rather than guessing, on a header without `;tax=`, a first field
@@ -179,7 +179,8 @@ frame check first (an ASV that fails both is `frame`); for a screen that is off,
 
 Every ASV starts right after the forward primer, so the ASVs of a run share one codon
 phase. MetaFlux takes as the run's reading frame the frame that has no TAA or TAG, the
-stop codons of every animal mitochondrial code, in most reads. The reference length is
+stop codons of every animal mitochondrial code, in most reads. Frames are numbered 0, 1
+and 2 from the ASV's first base, so frame 1 starts at its second base. The reference length is
 the most frequent length, counted by reads, among the ASVs open in that frame. An ASV
 passes when
 
@@ -230,8 +231,9 @@ visible.
   fewer.
 - **Identity.** Recounted from the aligned rows over A/C/G/T columns: identical A/C/G/T
   columns divided by A/C/G/T columns plus internal gap columns. VSEARCH's own identity
-  counts N and other ambiguity codes as identical, and about 9 % of MIDORI2 records
-  contain them. A hit counts only when the columns cover at least 80 % of the ASV.
+  counts N, and ambiguity codes compatible with the other base, as identical, and about
+  9 % of MIDORI2 records contain them. A hit counts only when the columns cover at least
+  80 % of the ASV.
 - **Why a comparison and not an identity floor.** Bacterial amplicons and animal sequences
   whose relatives are missing from MIDORI2 fall in the same range of identities to
   MIDORI2: a floor that catches 95 % of the bacterial amplicons also removes 36–87 % of the
@@ -244,8 +246,9 @@ visible.
   set was built and tested is on [Bacterial COI homologues (reference set)](bacterial-cox1.md).
 - **What it cannot catch.** A bacterial lineage that is missing from the set but has a
   record in MIDORI2 under an animal's name, near-identical to the ASV, stays with the
-  animal: E is then higher than any B. Step 6 of the set removes such records only for
-  the lineages the set contains.
+  animal: E is then higher than any B. The build of the set removes such records from
+  MIDORI2 only for the lineages the set contains
+  ([step 6](bacterial-cox1.md#step-6-cleaning-midori2)).
 
 ### Species flags
 
@@ -316,8 +319,9 @@ carries the forward primer, ran with `fixed` as distributed.
 - **The offset of the frame check.** In the Leray-XT run, 9 % of the reads, among them
   the only ASVs of 29 specimens, belong to ASVs open in frame 0, most of them one base
   short: their first base went with the primer, which cutadapt cut one base too far for
-  these templates. In the fwhF2/fwhR2n run the same happened to 3.0 % of the reads (14
-  specimens). Without the offset rule the frame check would have removed them.
+  these templates. In the fwhF2/fwhR2n run the same happened to 3.0 % of the reads, among
+  them the only ASVs of 14 specimens. Without the offset rule the frame check would have
+  removed them.
 - **The off-target guard.** It moved 71 ASVs over the three runs, most closest to
   *Wolbachia* (57), the others to *Rickettsia* (5), *Tisiphia* (5), *Mesenet* (3) and one
   other bacterium. SINTAX names none of them at species level: 51 stop at kingdom
@@ -331,8 +335,8 @@ carries the forward primer, ran with `fixed` as distributed.
   another error model), the specimens it gains or loses are recovered by a single ASV of
   3 to 10 reads, at the limit where DADA2 tells a rare variant from an error. The
   specimen counts above therefore shift by one or two between such runs, while the shares
-  of reads do not. Specimens that one library recovers and another misses are a
-  different matter: they are missed with thousands of reads elsewhere (in the BF3/BR2
+  of reads do not. Specimens that one library misses and another recovers are a
+  different matter: the other library gives them hundreds or thousands of reads (in the BF3/BR2
   library SRR8082166 no kept ASV comes near the barcode of *Camponotus pennsylvanicus*,
   while the Leray-XT library gives it 5,295 reads and a second BF3/BR2 library of the
   same mock, SRR8082198, 633), so the PCR that made the library, not DADA2's detection
@@ -343,12 +347,27 @@ carries the forward primer, ran with `fixed` as distributed.
 - Andújar, C., et al. (2021). Validated removal of nuclear pseudogenes and sequencing
   artefacts from mitochondrial metabarcode data. *Molecular Ecology Resources*
   21:1772–1787. doi:10.1111/1755-0998.13337
+- Elbrecht, V., Leese, F. (2017). Validation and development of COI metabarcoding primers
+  for freshwater macroinvertebrate bioassessment. *Frontiers in Environmental Science*
+  5:11. doi:10.3389/fenvs.2017.00011 (COI primer BR2)
 - Elbrecht, V., et al. (2019). Validation of COI metabarcoding primers for terrestrial
-  arthropods. *PeerJ* 7:e7745. doi:10.7717/peerj.7745
+  arthropods. *PeerJ* 7:e7745. doi:10.7717/peerj.7745 (COI primer BF3, and the insect
+  mock used for validation)
+- Geller, J., Meyer, C., Parker, M., Hawk, H. (2013). Redesign of PCR primers for
+  mitochondrial cytochrome c oxidase subunit I for marine invertebrates and application in
+  all-taxa biotic surveys. *Molecular Ecology Resources* 13:851–861.
+  doi:10.1111/1755-0998.12138 (COI primer jgHCO2198, the reverse primer of Leray-XT)
 - Leray, M., Knowlton, N., Machida, R. J. (2022). MIDORI2: a collection of quality
   controlled, preformatted, and regularly updated reference databases for taxonomic
   assignment of eukaryotic mitochondrial sequences. *Environmental DNA* 4:894–907.
   doi:10.1002/edn3.303
+- Vamos, E., Elbrecht, V., Leese, F. (2017). Short COI markers for freshwater
+  macroinvertebrate metabarcoding. *Metabarcoding and Metagenomics* 1:e14625.
+  doi:10.3897/mbmg.1.14625 (COI primers fwhF2 / fwhR2n)
+- Wangensteen, O. S., Palacín, C., Guardiola, M., Turon, X. (2018). DNA metabarcoding of
+  littoral hard-bottom communities: high diversity and database gaps revealed by two
+  molecular markers. *PeerJ* 6:e4705. doi:10.7717/peerj.4705 (COI primer mlCOIintF-XT,
+  the forward primer of Leray-XT)
 
 The full list, including the tools used at every step, is on
 [Citation and references](../../about/citation.md).

@@ -4,11 +4,12 @@ Over many years of amplicon-sequencing and metagenomics work, a set of methods
 and parameter choices accumulates into an in-house pipeline. MetaFlux
 re-implements that methodology as a more modern, modular Snakemake workflow.
 
-Compared with that pipeline, MetaFlux adds five things. Read truncation (section 1) is
+Compared with that pipeline, MetaFlux adds six things. Read truncation (section 1) is
 derived from the reads and amplicon length (2) from the reference database, instead of
 being chosen by eye or hard-coded for one marker and one sequencing run; primer trimming
-recovers reads in mixed orientation (3); CPU and memory are set per rule (4); and one
-workflow covers both amplicon and shotgun data (5).
+recovers reads in mixed orientation (3); CPU and memory are set per rule (4); one
+workflow covers both amplicon and shotgun data (5); and DADA2's error function is chosen
+from the reads, with every error model checked before denoising (6).
 
 ## 1. Data-driven read truncation
 
@@ -20,7 +21,10 @@ With `amplicon.trunc_len.mode: auto`, the `pick_trunclen` rule reads the per-bas
 quality tables Falco produced for the primer-trimmed reads. For each cycle it
 takes the lower quartile (Q1, the 25th percentile of quality at that position),
 aggregates it across samples as a median, and cuts just before the first
-position where that value drops below `q_threshold` (20 by default). The cut
+position where that value drops below `q_threshold` (20 by default). Before
+quality is consulted, each sample's quality table is cut off at its read-length
+limit, the length that `min_read_coverage_pct` (95 % by default) of its reads
+reach, because `filterAndTrim` discards every read shorter than the cut. The cut
 then has to pass an overlap check, because a read pair that no longer overlaps
 cannot be merged:
 
@@ -45,17 +49,25 @@ The chosen values are written to `stats/trunclen.json` and consumed by
 and records its numbers, but because ITS amplicons vary in length `dada_filter`
 overrides `truncLen` to `c(0, 0)` and leaves the 3′ tail to `truncQ` and `maxEE`.
 
+A second method, `amplicon.trunc_len.method: simulate` (the default is `quality`),
+replays `filterAndTrim` with the run's own settings on 20,000 read pairs per sample
+and takes the cuts that keep the most pairs while still leaving the overlap. It is
+the recommended method for binned quality values, on which the quality rule often
+cannot fire; ITS keeps the quality rule.
+
 See [Amplicon length and truncation](../amplicon/length-and-truncation.md) for
-the details, and [Troubleshooting](../troubleshooting.md) for the one case where
-`auto` misfires.
+the details, and
+[Troubleshooting](../troubleshooting.md#amplicon-automatic-trunclen-can-drop-all-reads-on-very-clean-runs)
+for the one case where `auto` misfires.
 
 ## 2. Amplicon length measured from the reference
 
-The measured amplicon length drives the overlap check on the truncation cuts, the
-floor (half of it) below which reads are left out of each sample's read-length limit
-(by default the length 95% of its reads reach), and the ASV length filter window. For
-ITS, which is not truncated, it sets the ASV window, and DADA2's per-read minimum
-length only when `amplicon.dada2.filter.min_len_stat` is set (it is `null` by default).
+The measured amplicon length is used in three places: the overlap check on the truncation
+cuts; each sample's read-length limit (by default the length 95 % of its reads reach),
+from which reads shorter than half the amplicon length are left out as short off-target
+products; and the window of the ASV length filter. For ITS, which is not truncated, it
+sets the ASV window, and DADA2's per-read minimum length when
+`amplicon.dada2.filter.min_len_stat` is set (it is `null` by default).
 Hard-coding it means
 re-deriving a number by hand for every new primer pair. MetaFlux measures it
 instead, from the reference database, using the primers supplied in the config.
@@ -81,20 +93,19 @@ statistic of that distribution becomes `expected_length` (`min`, `q1`, `median`,
 truncation step: in the overlap check on the cuts described above, as the floor
 (half of it) below which reads count as a short off-target product and are left out
 of the read-length limit, and, under `trunc_len.method: simulate`, in the length the
-two cuts must reach together. Unless `length_filter.range`
-is set explicitly — which overrides everything below — the ASV length filter
-ignores that choice whenever the probe has run and builds its window from the
-distribution itself, keeping ASVs inside
-`[probe q1 − window_margin, probe p95 + window_margin]`, with
+two cuts must reach together. The ASV length filter does not use that number when
+the probe has run: it builds its window from the distribution itself, keeping ASVs
+inside `[probe q1 − window_margin, probe p95 + window_margin]`, with
 `length_filter.window_margin` at 50 bp (for ITS with extraction on, the floor is the
 probe's `min`, without margin). Changing `probe_length_stat` therefore
-moves the truncation, not the ASV window.
+moves the truncation, not the ASV window. A window set by hand with
+`length_filter.range` replaces the probe's.
 
 The probe result is cached under `refdb/cache/`. The filename encodes the marker
 type, the reference (for 16S also the lineages left out of the statistics; for 16S and rpoB
 `_excl-second-site`, because products that hold a second forward-primer site are left
-out), and a hash of both primer sequences, so the probe re-runs only when one of those
-actually changes.
+out), and a 12-character fingerprint of the two primer FASTA files, so the probe re-runs
+only when one of these changes (an edited FASTA header counts as a change).
 
 !!! note "Automatic is not always right"
 
@@ -111,6 +122,11 @@ actually changes.
 Cutadapt strips the 5′ primers and any read-through 3′ adapter before denoising.
 No quality trimming happens at this stage, on purpose: DADA2 builds its error
 model from per-cycle quality profiles and needs them intact.
+One cut is made regardless of quality. When the reads end in an extra sequencing cycle,
+whose calls are often wrong (reads of 151, 251 or 301 bp, for example), Cutadapt first
+removes that last base from every read that DADA2 does not truncate (ITS, by default;
+`amplicon.cutadapt.trim_final_cycle`, see
+[the extra last cycle](../amplicon/overview.md#the-extra-last-cycle)).
 
 Some libraries come back with reads in mixed orientation: part of the R1 file
 actually holds reverse reads, and part of R2 holds forward reads. Trimming those
@@ -119,8 +135,8 @@ with the forward primer alone simply loses them. Setting
 primers swapped. The two mates of each pair it keeps are swapped back, so that
 its forward read is in R1 again, and the result is concatenated with the first
 pass, so the swapped reads rejoin the main set instead of being discarded. Because
-both passes read every pair, both 5′ calls then need at least 10 primer bases, so
-that a pair is not kept by both by chance. A library in which every pair is
+both passes read every pair, each pass then needs at least 10 bases of the 5′ primer on
+each mate, so that a pair is not kept by both by chance. A library in which every pair is
 swapped is still better handled by swapping its two files and keeping `fixed`:
 Cutadapt then runs once and its report covers all the reads (see
 [the mixed-orientation second pass](../amplicon/overview.md#the-mixed-orientation-second-pass)).
@@ -178,17 +194,33 @@ one command for both kinds of data, and the read-tracking and QC outputs look th
 same whichever mode produced them. See
 [Choosing a mode](../getting-started/choosing-a-mode.md).
 
+## 6. Error models chosen from the reads and checked before denoising
+
+DADA2 denoises with one error model per read direction, learned from the reads in
+rounds. Recent Illumina instruments write only a few quality values, and DADA2's author
+recommends a binned error function for such data instead of the default loess fit. With
+`amplicon.dada2.learn_errors.error_model: auto` (the default), MetaFlux counts the
+quality values of the filtered reads and uses the binned fit for binned values and the
+loess fit for continuous ones. Learning is a step of its own, and a model whose
+learning ended at the round cap or by the early stop has not converged: the run then
+stops before denoising, and goes on once the model is accepted by its code in the run
+config. See [DADA2 error model](../amplicon/error-model.md).
+
 ## Reproducibility
 
-The five capabilities above are about getting the analysis right. The
+The six capabilities above are about getting the analysis right. The
 infrastructure around them is about being able to get the same answer again.
 
 - **One conda environment per step.** Every rule that calls an external tool
   points at its own environment file under `workflow/envs/`, and `--sdm conda`
   (software deployment method) has Snakemake build those environments on first
   run and reuse them afterwards. Steps do not share one large environment, so
-  the dependencies of one tool cannot force a change in another's. Where a
-  specific version matters it is pinned in the file: `r-rcppparallel=5.1.9` in the
+  the dependencies of one tool cannot force a change in another's. On Linux (x86-64)
+  each environment is installed from its pin file, the exact package builds of the
+  environment MetaFlux was tested with (see
+  [Installation](../getting-started/installation.md#3-what-sdm-conda-does)); elsewhere
+  it is solved from the yaml. Where a specific version matters, the yaml pins it too:
+  `r-rcppparallel=5.1.9` in the
   DADA2 environments, because newer builds break DADA2 at load time; `vsearch=2.32.0`,
   because the random draws behind the `sintax` confidence values change between
   releases; `kraken2=2.17.1`, because releases before 2.17 report NCBI's domains as
@@ -210,4 +242,4 @@ infrastructure around them is about being able to get the same answer again.
 - **Fixed random seed.** `amplicon.seed` pins the random-number generator for the
   stochastic steps in the amplicon path. One caveat applies to the `rdp`
   classifier, which breaks exact ties at random; it is written up in
-  [Troubleshooting](../troubleshooting.md).
+  [Troubleshooting](../troubleshooting.md#amplicon-asv-counts-or-taxonomy-calls-differ-between-identical-re-runs).

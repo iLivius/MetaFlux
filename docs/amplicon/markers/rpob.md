@@ -68,7 +68,7 @@ described below, and both steps allow the mismatch rate set by
 !!! warning "The shipped config template defaults to `method: sintax`"
 
     `config/config.yaml` ships with `amplicon.taxonomy.method: sintax`. That is fine for
-    16S/ITS/18S but not available for rpoB, so a run config copied from the template
+    16S, ITS, 18S and COI but not available for rpoB, so a run config copied from the template
     without changing that line stops at start-up, before any compute is spent:
 
     ```text
@@ -104,8 +104,10 @@ MetaFlux writes it, and it rebuilds it there whenever the conversion script is n
 than the file (see
 [reference files MetaFlux builds itself](../../reference/configuration.md#reference-files-metaflux-builds-itself)).
 
-Both rules run once, the first time an rpoB run needs the database, and are skipped
-afterwards because their output is already on disk. "domain-d" in the file name marks
+Both rules run the first time an rpoB run needs the database, and are skipped afterwards
+as long as the converted file is on disk and newer than the conversion script; a rebuild
+downloads the FROGS archive again (173 MB), because the FASTA extracted from it is
+deleted after the conversion. "domain-d" in the file name marks
 the file that writes the domain as `d__` (below). The converted file of MetaFlux v2.4.0
 and earlier, `rpob_refseq_cc_20240707_dada2.fa.gz`, wrote it as `k__` and is no longer
 read, so the first rpoB run of a newer MetaFlux downloads the FROGS archive again
@@ -168,7 +170,7 @@ The sequences are not changed; the conversion rewrites only the headers.
 
 The rpoB reference is full-length, so reading its sequence lengths would return the length
 of the gene (about 4 kb), not of the amplicon. The marker pack therefore sets
-`probe_mode: pcr`, the same path used for 16S and 18S: two passes of cutadapt against the
+`probe_mode: pcr`, the same path used for 16S, 18S and COI: two passes of cutadapt against the
 reference, using the supplied primers. For rpoB, as for 16S, a third pass follows.
 
 | Pass | What it does |
@@ -179,8 +181,8 @@ reference, using the supplied primers. For rpoB, as for 16S, a third pass follow
 
 The reverse primer is reverse-complemented first (with `seqtk seq -r`), because on the
 strand that carries the forward primer it appears as its reverse complement. What
-survives both passes is the set of in-silico amplicon
-bodies; their lengths become the probe distribution. With the `Univ_rpoB_deg` primers the
+survives the first two passes is the set of in-silico amplicon
+bodies; the lengths of those that pass 3 keeps become the probe distribution. With the `Univ_rpoB_deg` primers the
 recovered bodies are around 387 bp — the amplicon minus the two primers, which cutadapt
 trims off in the two passes above.
 
@@ -254,10 +256,10 @@ start-up rather than failing later inside the classifier.
 whether reverse-complemented sequences are also tried. There is no separate `addSpecies`
 step: unlike 16S, where species come from a second SILVA file, the converted rpoB trainset
 is already labelled to species, so the classifier reaches the species rank directly.
-`amplicon.seed` fixes the bootstrap RNG, so RDP results are reproducible run to run,
+`amplicon.seed` fixes the random number generator of the bootstrap, so RDP results are reproducible run to run,
 apart from DADA2's random tie-breaking between equally good reference lineages, which can
 move a bootstrap value between identical runs (see
-[Troubleshooting](../../troubleshooting.md)).
+[Troubleshooting](../../troubleshooting.md#amplicon-asv-counts-or-taxonomy-calls-differ-between-identical-re-runs)).
 
 The classifier writes seven rank columns, taken from the marker pack. The converted
 reference already carries `d__`/`p__`/… prefixes, so the pack sets
@@ -318,13 +320,13 @@ genus named exactly that and never a substring elsewhere in the lineage. Use the
 rank-prefixed name as it appears in the `taxonomy` column of `asv_table.txt`. See
 [Keeping and discarding taxa](../taxon-filter.md).
 
-!!! note "An empty list is not the same as a disabled filter"
+!!! note "Empty lists and a disabled filter keep the same ASVs"
 
-    An empty `keep` or `discard` list does nothing, which is the recommended starting
-    point for rpoB. `enabled: false` switches the whole filter off.
-    Either way every ASV survives — but if a filter ever removes *all* of them,
-    `assign_taxonomy` stops with an error instead of writing a header-only table, since
-    that is nearly always a marker/config mismatch.
+    Empty `keep` and `discard` lists remove nothing, which is the recommended starting
+    point for rpoB. `enabled: false` switches the filter off and ignores whatever the
+    lists hold; their tokens are still checked at start-up. On rpoB both keep every ASV.
+    If a filter ever removes *all* of them, `assign_taxonomy` stops with an error instead
+    of writing a header-only table, since that is nearly always a marker/config mismatch.
 
 ## No region extractor
 
@@ -359,8 +361,8 @@ with NCBI names:
 d__Bacteria;p__Pseudomonadota;c__Gammaproteobacteria;o__Pseudomonadales;f__Pseudomonadaceae;g__Pseudomonas;s__Pseudomonas_fluorescens
 ```
 
-Ranks the classifier could not assign above `min_boot` are simply absent from the string,
-so a shorter string means a less confident assignment rather than a missing rank.
+Ranks the classifier could not assign above `min_boot` are left out of the string, so a
+shorter string means a less confident assignment, not a lineage that lacks those ranks.
 
 ## Related pages
 

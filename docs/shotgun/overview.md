@@ -5,7 +5,7 @@ primer: every read pair that comes off the sequencer is matched against a k-mer
 database, so what limits the result is sequencing depth and the reference database
 rather than the resolving power of one marker gene.
 
-!!! note "Is shotgun mode the right tool for your samples?"
+!!! note "Samples that suit another profiler better"
     This path targets environmental communities. For host-associated or food
     samples a marker-gene profiler is usually more precise — see
     [what shotgun mode is for](../getting-started/choosing-a-mode.md#what-shotgun-mode-is-for-and-when-to-use-another-profiler).
@@ -212,11 +212,15 @@ benchmarking by Nyström-Persson et al. (2025).
 
 `hit_groups` counts hit *groups*, not k-mer hits. A hit group is a run of overlapping
 k-mers that share one minimizer found in the database — one lookup, at one place in
-the read — so a read can show dozens of k-mer hits and still amount to a single group.
+the read. With the standard k = 35 and l = 31 a group covers at most five neighbouring
+k-mers (more only within a short tandem repeat), about three on average (see
+[Species-level k-mer evidence](kmer-evidence.md#choosing-a-threshold)), so a read has
+about a third as many hit groups as k-mer hits.
 `hit_groups: 3` requires three such separate hits before a classification stands
 (Kraken2's own default is 2), leaving a read unclassified when all its evidence sits
 at one or two places. MetaFlux uses 3, following the Kraken protocol
-([Lu et al. 2022](https://doi.org/10.1038/s41596-022-00738-y)). On the D6331 mock, every value
+([Lu et al. 2022](https://doi.org/10.1038/s41596-022-00738-y)). On the ZymoBIOMICS Gut
+Microbiome Standard (D6331), a mock community, every value
 tested from 1 to 8 produced the same species list; see
 [Kraken2 hit groups](confidence-and-threshold.md#kraken2-hit-groups-leave-them-at-3).
 The depth-scaled Bracken threshold and k-mer floor were both fitted at 3.
@@ -231,7 +235,9 @@ Input: the fastp-trimmed reads and the Kraken2 database. Output, in
 | `{sample}_R1.fastq.gz` / `_R2.fastq.gz` | the reads Kraken2 could classify |
 
 The classified-read FASTQs are kept, not deleted, because per-taxon read extraction
-draws from them. The report is consumed by Bracken, by MultiQC and by read extraction,
+draws from them. The report is consumed by the k-mer evidence step (rule
+`kmer_evidence`, which runs in every Kraken2 run, gate on or off), by Bracken when the
+gate is off, by the read tracking table, by MultiQC and by read extraction,
 which finds the taxon and everything below it there; the per-read output is consumed by
 read extraction.
 
@@ -259,11 +265,13 @@ shotgun:
     threshold: auto       # auto = scaled to each sample's depth; or a fixed read count
 ```
 
-Bracken's estimates depend on read length, and the database ships pre-computed
-distributions for several lengths (50, 75, 100, 150, 200, 250 and 300 bp). MetaFlux
+Bracken's estimates depend on read length, and the pre-built databases ship pre-computed
+distributions for seven lengths (50, 75, 100, 150, 200, 250 and 300 bp). MetaFlux
 reads the mean post-trim read length from the sample's fastp JSON and picks the
 closest of these seven lengths automatically — using a 150 bp distribution on 100 bp
-reads would bias the redistribution. With `threshold: auto` the minimum read count is
+reads would bias the redistribution. A database built by hand must hold the distribution
+of that length (see [Bracken settings](databases.md#bracken-settings)). With
+`threshold: auto` the minimum read count is
 computed from the sample's classified read pairs in the same step. All three small
 calculations (mean length, closest distribution, threshold) are done with `jq` from the
 Bracken environment, so they give the same answer on any machine.
@@ -273,7 +281,9 @@ MetaFlux pins Bracken 3.1p1, bioconda's build of 3.1 with a fix for the report: 
 column of `{sample}_report.txt`) on almost every row. The abundances MetaFlux reports
 come from the clade counts and are the same with either build.
 
-Input: the Kraken2 report plus the fastp JSON. Output, in `03.abundance/`:
+Input: the Kraken2 report, or, with the k-mer evidence gate on, its gated copy
+`{sample}_report_gated.txt` (see [Where it acts](kmer-evidence.md#where-it-acts)), plus
+the fastp JSON. Output, in `03.abundance/`:
 `{sample}_report.txt` (Bracken's re-estimated report) and `{sample}_output.txt`
 (the per-taxon abundance table). The reports are consumed by the OTU-table step and by
 MultiQC.
@@ -370,7 +380,7 @@ d__ k__ p__ c__ o__ f__ g__ s__      domain, kingdom, phylum, class, order, fami
   realms by their rank in the database's own taxonomy file, `taxo.k2d` (see
   [Reference databases](databases.md#pointing-metaflux-at-the-database)). A virus
   without a realm keeps an empty `d__`, as do plasmids. Viruses itself is never written
-  as a domain, also on a database built when NCBI still ranked it a superkingdom.
+  as a domain, even on a database built when NCBI still ranked it a superkingdom.
 - **Species names are whole**, exactly as the database writes them.
 
 ```text
@@ -487,5 +497,10 @@ statistics into one page.
 
 - [Reference databases](databases.md) — picking a Kraken2 index and keeping its
   memory use under control.
+- [sylph](sylph.md) — the alternative profiler, instead of Kraken2 + Bracken or next to them.
 - [Decontamination](decontamination.md) — PhiX and host removal in detail.
+- [Choosing confidence and threshold](confidence-and-threshold.md) — the benchmark behind the
+  Kraken2 and Bracken defaults.
+- [Species-level k-mer evidence](kmer-evidence.md) — the optional gate between Kraken2 and
+  Bracken.
 - [Per-taxon read extraction](read-extraction.md) — pulling reads for one taxon.

@@ -22,7 +22,8 @@ pack of the same name in `config/markers/` replaces the shipped one (see
 
 ## The steps at a glance
 
-The pipeline runs as nine stages, plus an optional tenth. Output directories are numbered
+The pipeline runs in nine steps, plus a tenth for 16S; steps 1, 7 and 10 are optional.
+Output directories are numbered
 in pipeline order under `out_dir`, so the directory listing reads like the workflow.
 
 | # | Step | Tool | Snakemake rule | Writes to |
@@ -47,7 +48,7 @@ against the marker pack and writes `stats/taxonomy_reference_check.json` (see
 `06.taxonomy/coi_screens.tsv`, which `assign_taxonomy` reads (see
 [COI](markers/coi.md#the-coi-screens)).
 
-Stage 10 is off by default and runs only for 16S. It takes the contaminant-filtered ASVs
+Step 10 is off by default and runs only for 16S. It takes the contaminant-filtered ASVs
 from `06.taxonomy/`, aligns them, and writes an unrooted tree for phylogenetic-diversity
 analysis you perform yourself — MetaFlux computes no diversity statistics. See
 [Phylogeny](phylogeny.md).
@@ -61,7 +62,8 @@ filenames at start-up, when Snakemake reads the config and works out which jobs 
 need. SRA-style `{sample}_1/_2` naming is
 accepted by shotgun mode but rejected here with an explicit error, because the two
 conventions cannot be told apart safely once mixed. A sample name that looks like a
-number or a missing value (`01`, `002`, `NA`) is rejected too: the rdp taxonomy step,
+number, a missing value or true/false (`01`, `002`, `1e5`, `NA`, `true`) is rejected too:
+the rdp taxonomy step,
 like R and pandas in later analyses, would read `002` back as 2, and `01` and `1` as one
 sample. Give such samples a letter (`S002_R1.fastq.gz`); SRA run accessions are fine.
 
@@ -176,8 +178,9 @@ opens `logs/trim_primers/{sample}.log`. Every later step, Falco and DADA2 includ
 the shorter reads.
 
 The next table gives the effect of the removal on the test sets, all other settings at
-their defaults. The truncated sets were trimmed on purpose, to measure what `auto` leaves
-alone. *Retention* is the share of the raw read pairs that reach the final table.
+their defaults. On the truncated sets the last base was removed with
+`trim_final_cycle: true`, to measure what `auto` leaves alone. *Retention* is the share
+of the raw read pairs that reach the final table.
 
 | Test set (read length) | Truncated | Removed by `auto` | Effect of the removal |
 |---|---|---|---|
@@ -207,11 +210,10 @@ The mates are swapped, not reverse-complemented. Reverse-complementing each mate
 is what MetaFlux did up to v2.5.0, puts both reads on the right strand but leaves R1
 covering the 3′ end of the amplicon and R2 the 5′ end. `mergePairs`, with
 `amplicon.dada2.merge.trim_overhang` at its default `true`, then trims away whatever one
-read extends past the other and keeps only the stretch where the two overlap: on a
+read extends past the other and keeps only the stretch where the two overlap. On a
 418-bp COI amplicon in which every R1 carries the reverse primer, none of the merged
-reads came within 9 bp of the full length that way, against 99.4 % with the mates
-swapped (99.1 % at exactly 418 bp) in the DADA2 test that led to the fix; a run of the
-same library with v2.6.0 gives 99.5 % (99.2 % at 418 bp).
+reads came within 9 bp of the full length that way; a run of the same library with
+v2.6.0, which swaps the mates, gave 99.5 % (99.2 % at exactly 418 bp).
 
 #### Both 5′ calls need 10 primer bases
 
@@ -286,7 +288,7 @@ is usually the noisier of the two; in a mixed library each model is fitted to a 
 both reads instead, and the truncation lengths ([step 5](#5-truncation-length-selection))
 are chosen from the same blended quality profiles.
 
-Measured on a genuinely mixed library: two BF3/BR2 libraries of the COI insect mock,
+Measured on a constructed mixed library: two BF3/BR2 libraries of the COI insect mock,
 sequenced in opposite orientations and joined as one sample of 1.6 million pairs (57 % of
 them reversed), run with `mixed`, against the two libraries run separately with `fixed`
 (the reversed one with its files swapped) and their tables merged by sequence. The blended
@@ -294,14 +296,17 @@ run recovered 363 of the 374 specimens and the separate runs 364 (the one the bl
 has 3 reads); 600 kept ASVs are shared, of 654 and 664; 99.2 % of the reads left after
 chimera removal are the full 418 bp in both; and the two tables are almost identical, with
 a Bray-Curtis dissimilarity of 0.011 on specimen proportions (a 0-to-1 measure of how
-different two tables are, 0 for identical ones). The blended run keeps 7 % fewer reads,
+different two tables are, 0 for identical ones).
+
+The blended run keeps 7 % fewer reads,
 all lost at DADA2's quality filter: the truncation lengths are chosen on the blended
 quality profile, 268 / 270 bases here, where each library on its own got 249 / 271 and
 260 / 233, and the longer cuts let more pairs fail the expected-error limit. The error
 models themselves converged as quickly as on a single library. This is an upper bound of
 what the blend costs, because the two libraries also come from two sequencing runs, so two
-error profiles share one file, which a mixed library from one run would not have. With the
-trimming of v2.5.0 and earlier the same library gave no result at all: DADA2's error model
+error profiles share one file, which a mixed library from one run would not have.
+
+With the trimming of v2.5.0 and earlier the same library gave no result at all: DADA2's error model
 had not converged after 171 rounds and 10.5 hours when the run was stopped, because half
 of the reads in each file were reverse-complemented, with their quality running backwards,
 and 7 % still began with most of a primer (see
@@ -364,7 +369,8 @@ counts twice in `03.stripped/`. Nothing in the pipeline reads the file; the
 
 #### Why a folder trimmed by an older version is trimmed again
 
-The file also makes sure that the swap and the 10-base rule reach output folders trimmed
+The orientation table (`stats/orientation/{sample}.tsv`) also makes sure that the swap and
+the 10-base rule reach output folders trimmed
 before they existed. A folder trimmed with `mixed` by MetaFlux v2.5.0 or earlier has no
 such file, and a run with `mixed` asks for it, so primer trimming runs again for every
 sample, and so does every step after it: the trimmed reads with their QC and read counts,
@@ -385,8 +391,9 @@ fresh clone, an unpacked release or a second worktree has no records of the outp
 folder. From there, DADA2 and the steps after it would still run again, because their
 scripts are newer than the old outputs, but on the reads the old version trimmed, and
 without a word. A folder trimmed with `fixed` has no such file and is not asked for one,
-so nothing runs again because of it. (After a `git pull` from v2.5.0, `trim_primers`
-runs again in a `fixed` folder for another reason, its changed command; see
+so nothing runs again because of it. (In a `fixed` folder, `trim_primers` can still run
+again for other reasons: after the update to v2.7.0, for example, because the program
+that decides whether the last sequencing cycle is removed is a new input of the step; see
 [What happens on a re-run](../reference/running.md#what-happens-on-a-re-run).)
 
 ## 3. Per-stage QC
@@ -410,7 +417,8 @@ but MultiQC.
 The `filtered` stage shows the reads DADA2 learns its error models from. Its reports are
 made right after `dada_filter`, and `choose_error_model` waits for them, because its stop
 messages point to them; deleting a sample's `filtered` folder in `stats/falco/` therefore
-makes the error models be learned again (a single file deleted inside it only later, see
+makes the error models be learned again (deleting a single file inside it has that effect
+only later, when a step that reads the file runs for another reason; see
 [What happens on a re-run](../reference/running.md#what-happens-on-a-re-run)). In the MultiQC report, its rows (`QC | quality-filtered reads`)
 give the reads that passed the filter and the mean quality at each position of the
 read. A mean hides binned quality scores, the few values recent instruments write (for
@@ -492,7 +500,8 @@ the cuts come instead from a replay of `filterAndTrim` on 20,000 read pairs per 
 the R1/R2 cuts that keep the most pairs while leaving
 `expected_length + min_overlap + simulate_extra_overlap` bases (see
 [the simulate method](length-and-truncation.md#the-simulate-method)). ITS keeps the
-quality rule.
+quality rule. On binned quality values, where the quality rule often leaves the cut at
+the read-length limit, `simulate` is the recommended method.
 
 In `manual` mode the quality analysis is skipped and `trunc_len.manual_r1` /
 `manual_r2` are used as given.
@@ -505,8 +514,8 @@ In `manual` mode the quality analysis is skipped and `trunc_len.manual_r1` /
     lowered, or read lengths vary widely, step 6 can still lose almost every read, and a
     sample in which `filterAndTrim` keeps no read pair stops the run with
     `[dada_filter] STOP: filterAndTrim kept none of the ... read pairs of sample ...`,
-    followed by the settings that remove reads. In that case, use `mode: manual` with
-    values slightly below the length most reads reach. See
+    followed by the settings that remove reads. In that case, set `trunc_len.mode: manual`,
+    with `manual_r1` / `manual_r2` slightly below the length most reads reach. See
     [Troubleshooting](../troubleshooting.md#amplicon-automatic-trunclen-can-drop-all-reads-on-very-clean-runs).
 
 ITS is the exception: the cuts are still computed and recorded, but `truncLen` is
@@ -517,7 +526,7 @@ in length and a fixed cut would discard the short ones. Quality control for ITS 
 
 ## 6. ASV inference
 
-This is the DADA2 core: seven rules, run in order.
+This is the DADA2 core: one diagnostic rule, `dada_quality_plots`, and six rules run in order.
 
 **`dada_quality_plots`** aggregates the per-base quality profile across all primer-trimmed
 samples and saves it as PNG and PDF (`stats/dada2/stripped_read_R{1,2}_qual_plot.*`).
@@ -547,8 +556,9 @@ statistic named in `amplicon.dada2.filter.min_len_stat`, when that key is set an
 has run (`expected_length: auto`). The key is `null` by default, so ITS uses the config
 `min_len` like every other marker: a statistic such as `q1` (about 175 bp on UNITE) would
 discard reads of genuinely short ITS amplicons (see
-[ITS](markers/its.md#min_len-and-the-short-tail)). For the other markers the probe
-describes the full amplicon and would drop every read.
+[ITS](markers/its.md#min_len-and-the-short-tail)). The other markers never take `min_len`
+from the probe: it describes the full amplicon, longer than one read, so as a per-read
+minimum it would drop every read.
 
 The next four steps learn and check DADA2's error models; the page
 [DADA2 error model](error-model.md) describes them in depth, with examples of their
@@ -573,10 +583,7 @@ The experimental `error_model: custom` takes an error function of your own inste
 the stops about the reads themselves apply to it (see
 [your own error function](error-model.md#your-own-error-function-experimental)).
 The choice goes to `stats/dada2/error_model_choice.json`, and the values of every sample
-to `stats/dada2/quality_values.tsv`. The step waits for the Falco reports of the filtered
-reads ([step 3](#3-per-stage-qc)) without reading them, so that the reports its stop
-messages point to are there (a deleted Falco folder of that stage therefore makes the
-models be learned again). The step runs on the machine Snakemake runs on, also on a
+to `stats/dada2/quality_values.tsv`. The step runs on the machine Snakemake runs on, also on a
 cluster, so its message reaches your terminal.
 
 **`learn_errors`** fits DADA2's error model, once for R1 and once for R2, from the
@@ -585,31 +592,24 @@ model says how often each base is read as another at each quality score; the den
 needs it to tell a real variant from a sequencing error of a more abundant sequence. `learnErrors` reads whole samples in random order
 until `amplicon.dada2.learn_errors.nbases` bases are in (default `1e8`), then repeats two
 steps on them: denoise with the current error rates, and estimate the rates again from
-the result. The loop ends when a round gives back a table that already went into a
-round, usually the one that went into that same round (DADA2's own stop; MetaFlux calls
-the model *converged*), when the
-flat-rounds rule sees that the model has stopped improving (`max_flat_rounds`, default
-`20`), or at the cap of `max_consist` rounds (default `200`). The step writes the two
+the result. The loop ends in one of three ways: a round returns error rates that
+already went into a round, usually the very rates it started from (DADA2's own stop;
+MetaFlux then calls the model *converged*); the flat-rounds rule sees that the model has
+stopped improving (`max_flat_rounds`, default `20`); or the cap of `max_consist` rounds
+(default `200`) is reached. The step writes the two
 models to `05.dada2/error_model_R{1,2}.rds` and the record of how their learning ended
-to `stats/dada2/error_model.json`, with a code for each model, such as `R2:0a55be94`.
+to `stats/dada2/error_model.json`, with a code for each model, such as `R2:7ebe3bed`.
 
-**`error_model_report`** writes the report on the two models, in `stats/dada2/`. For each
-read direction it takes the transition counts the model was fitted to and refits every
-error function MetaFlux offers on them: only the smoothing step that turns counts into
-error rates, not a new learning, so the refit of the function used gives back the model
-exactly. It then measures how closely each fitted curve follows the counted rates (the
-deviance of the counts, the typical fold difference between curve and counts, and how
-often the curve rises with quality), separately at the quality values the reads carry
-and at the averaged qualities of identical reads, which binned data produce in between.
-The figures show each model's fit (counted rates, the model, the refits and the nominal
-rate of the quality score, per kind of misread), how the learning converged round by
-round, and the quality values of the filtered reads; DADA2's own `plotErrors` pictures
-(`filtered_read_R{1,2}_error_plot.*`) are kept. The titles name the error function (for
-the binned fit, with the quality values it was anchored on) and how the learning ended.
-The same report forms the "DADA2 error model" section of the MultiQC report. It runs
-before the check, so it is there whatever the check decides; a figure it cannot draw is
-replaced by a picture that states the error and listed as a warning, which the check
-repeats. How to read it: [the report](error-model.md#the-report).
+**`error_model_report`** writes the report on the two models to `stats/dada2/`; the same
+report forms the "DADA2 error model" section of the MultiQC report. Its figures set each
+model against the error rates counted in the reads, with every other error function
+MetaFlux offers refitted on the same counts for comparison; show how the learning
+converged, round by round; and show the quality values of the filtered reads. DADA2's
+own `plotErrors` pictures (`filtered_read_R{1,2}_error_plot.*`) are kept, and tables
+give how closely each function follows the counted rates. The report runs before the
+check, so it is there whatever the check decides; a figure it cannot draw is replaced by
+a picture that states the error and listed as a warning, which the check repeats. How to
+read it: [the report](error-model.md#the-report).
 
 **`check_error_model`** reads the record. When both models converged, it writes a
 one-line verdict (`stats/dada2/error_model_check.txt`) and the run goes on. When a model
@@ -622,8 +622,8 @@ and the line that accepts this model; see
 The check runs on the machine Snakemake runs on, also on a cluster, so its message
 reaches your terminal.
 
-**`dada_seqtab`** reads the two saved models and runs the denoising chain once over all
-samples together:
+**`dada_seqtab`** reads the two saved models and runs the denoising chain for all samples
+in one job:
 
 1. `derepFastq` then `dada` — the denoising itself, which decides whether a rare sequence
    is a real variant or a sequencing error of an abundant one.
@@ -756,8 +756,9 @@ for 18S under `sintax`, `convert_pr2_sintax` moves the domain of PR2's UTAX file
 SINTAX letter `d:`; the rpoB reference is rebuilt from the FROGS release by
 `convert_rpob_to_dada2`; and for COI, `prepare_midori2_coi_sintax` rewrites MIDORI2's
 SINTAX file: the domain moves to `d:`, a kingdom is added from MIDORI2's NCBI taxonomy
-snapshot, and placeholder ranks, interim species names and bacterial records are left
-out. See the [marker pages](markers/index.md) for what each one contains.
+snapshot, and placeholder ranks, interim species names and bacterial COI homologues filed
+under eukaryote names are left out. See the [marker pages](markers/index.md) for what each
+one contains.
 
 Before any classification, `check_taxonomy_reference` reads the exact file the
 classifier will use and checks it against the marker pack: the number of ranks (or the
@@ -833,9 +834,10 @@ still gets its MultiQC report.
 
 ## What changes between markers
 
-Everything above is the same for all six markers except the four columns below, and the
-two COI screens (a reading-frame check and an off-target guard against bacterial COI homologues)
-that run before the taxon filter in COI runs.
+The steps above work the same way for all six markers, apart from the exceptions they
+name (many of them for ITS, whose reads are not truncated) and the four columns below;
+COI runs also add the two COI screens (a reading-frame check and an off-target guard
+against bacterial COI homologues) before the taxon filter.
 
 | Marker | Probe substrate and mode | Extractor | Taxonomy reference | Methods |
 |--------|--------------------------|-----------|--------------------|---------|

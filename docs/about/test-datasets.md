@@ -44,10 +44,13 @@ carries the reverse primer, so their R1 and R2 files were swapped and the runs k
 `orientation: fixed`; the Leray-XT library ran with `fixed` as distributed. 361
 (BF3/BR2), 355 (Leray-XT) and 362 (fwhF2/fwhR2n) of the 374 specimens are recovered by an
 ASV at least 97 % identical to their barcode (357, 352 and 362 by an identical ASV), and
-the ASVs that match a specimen hold 99.1–99.3 % of the reads of the final tables. The
-off-target guard moves 16–28 bacterial ASVs per run (0.07–0.5 % of the reads), 71 over
-the three runs, none of them named at species level by SINTAX.
-The frame check removes 0.1–0.6 % of the reads, and no specimen lost its only ASV to
+the ASVs that match a specimen hold 99.1–99.3 % of the reads of the final tables. Two
+screens run before the taxon filter. The off-target guard moves every ASV that is closer
+to a bacterial COI homologue than to any MIDORI2 record out of the main tables: 16–28
+bacterial ASVs per run (0.07–0.5 % of the reads), 71 over the three runs, none of them
+named at species level by SINTAX. The frame check removes the ASVs that have a stop
+codon in their reading frame or an unexpected length, as pseudogenes and nuclear copies
+of the gene (NUMTs) often do: 0.1–0.6 % of the reads. No specimen lost its only ASV to
 either screen. See [COI](../amplicon/markers/coi.md#validation).
 
 The 16S and 18S sets are environmental rather than defined, so they test the mechanics
@@ -64,8 +67,9 @@ carried by the four mock-community sets.
 
 Recent Illumina instruments write only a few quality values, called bins, instead of the
 continuous values of a MiSeq (see [Continuous and binned quality scores](../amplicon/error-model.md#continuous-and-binned-quality-scores)).
-DADA2's error model is fitted differently on them, so three more sets test the amplicon
-path on binned values:
+DADA2's error model is fitted differently on them, so the sets below test the amplicon
+path on binned values; the NIST run, with continuous values from the same BioProject, is
+the counterpart of the Zymo run:
 
 | Set | Dataset | Instrument, read length | Quality values | Samples | Known answer |
 |---|---|---|---|--:|---|
@@ -151,8 +155,9 @@ MetaFlux uses DADA2's own defaults for `dada2.merge.min_overlap` and `max_mismat
 (12 and 0). To measure what they cost against the looser 10 and 2, every marker was run
 on its set with each pair of values and nothing else changed. These runs were made when
 the defaults changed, in v2.2.0, with 16S classified against SILVA 138.2 and truncation
-set by hand for gyrB (210 / 170) and rpoB (250 / 200). With the v2.5.0 defaults the 16S,
-gyrB and rpoB counts differ. Read counts are summed across the samples of each set; ASV
+set by hand for gyrB (210 / 170) and rpoB (250 / 200). With the defaults of v2.5.0 and
+later the 16S, gyrB and rpoB counts differ, and with those of v2.7.0 the ITS counts too
+(see the end of this section). Read counts are summed across the samples of each set; ASV
 counts are rows of the final `06.taxonomy/asv_table.txt`, for 18S counted before the
 `keep: [d__Eukaryota]` filter.
 
@@ -187,10 +192,11 @@ from the extra sequencing cycle of the run and is often called wrong. Together t
 changes removed a third of the merged reads.
 
 Since v2.7.0 MetaFlux removes that cycle from ITS reads
-([the extra last cycle](../amplicon/overview.md#the-extra-last-cycle)). It had made
+([the extra last cycle](../amplicon/overview.md#the-extra-last-cycle)). The cycle had made
 `max_mismatch: 0` reject the pairs of *S. paradoxus* and of the *S. uvarum* group, which
-the genus-level check of the time missed. With the cycle removed, `max_mismatch: 1` adds
-2 ASVs, 2.8 points of retention and no expected species on this set
+went unnoticed while the mocks were checked at genus level: their genus, *Saccharomyces*,
+was still found. With the defaults of v2.7.0, which remove the cycle, `max_mismatch: 1`
+adds 2 ASVs, 2.8 points of retention and no expected ITS2 type on this set
 ([ITS validation](../amplicon/markers/its.md#validation)).
 
 ## What the two truncation paths are tested on

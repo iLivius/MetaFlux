@@ -4,7 +4,7 @@ Every amplicon run ends with a set of ASVs, each carrying a taxonomy string. Som
 those ASVs are not what the study is about: chloroplast and mitochondrial reads
 co-amplified by 16S primers, plant or host sequences in an ITS run, a *Ralstonia* that
 came in with the extraction kit, a *parE* paralog picked up by gyrB primers. The
-taxonomy filter is where they are removed.
+taxon filter is where they are removed.
 
 It is a plain keep/discard list of taxon names, set in
 `amplicon.taxonomy.filter`. The keep and discard lists have no built-in default and no
@@ -118,7 +118,7 @@ amplicon:
 Both lists accept a bare scalar as well as a YAML list, so `keep: k__Fungi` and
 `keep: [k__Fungi]` are equivalent.
 
-Two consequences worth spelling out, because they are easy to conflate:
+Two consequences that are easy to confuse:
 
 - `enabled: true` with both lists empty is a working filter that removes nothing, except
   on 16S, where the organelle filter still removes the ASVs Metaxa2 calls mitochondria or
@@ -184,9 +184,9 @@ this way gets its own log line, as here on the 16S test set
 ```
 
 The default of 50 means the best hit needs at least half the support at that rank (50
-of 100 bootstrap draws, or a SINTAX confidence of 0.5). Set it
-higher to be more conservative, or to `null` to get the filter of MetaFlux v2.4.0 and
-earlier.
+of 100 bootstrap draws, or a SINTAX confidence of 0.5). A higher value removes fewer
+ASVs, only those whose best hit is better supported; `null` switches the check off, as
+it was before v2.5.0.
 
 ### The organelle filter (`organelles`)
 
@@ -203,14 +203,19 @@ classifier best hit is a bacterium is reported as a bacterium, so neither
 
 How much is left for the organelle filter depends on the classifier and the reference.
 On the 16S test set ([PRJNA305879](../about/test-datasets.md)) Metaxa2 calls 29 ASVs
-mitochondrial (28 in the SILVA 138.2 runs, whose ASV set differs slightly). With SILVA
-144 the tokens and the best-hit check remove 26 of them under `sintax` but only 17 under
-`rdp`, which reports 8 of the other 12 as *Enterobacterales*. With SILVA 138.2 both
-methods remove 18 of the 28; of the other 10, `rdp` reports 8 as *Enterobacterales*, and
-`sintax` stops at phylum, class or order, mostly with a bacterial best hit below that
-rank. Metaxa2, which aligns each ASV against its own reference set, organelles included,
-calls such ASVs mitochondrial, so with the organelle filter on, the choice of classifier
-and release matters much less for which ASVs are kept.
+mitochondrial (28 in the SILVA 138.2 runs, whose ASV set differs slightly). The tokens
+and the best-hit check remove part of them:
+
+| Method, release | Removed by the tokens and the best-hit check | Left for the organelle filter |
+|---|--:|---|
+| `sintax`, SILVA 144 | 26 of 29 | 3 |
+| `rdp`, SILVA 144 | 17 of 29 | 12, 8 of them reported as *Enterobacterales* |
+| `sintax`, SILVA 138.2 | 18 of 28 | 10, stopped at phylum, class or order, mostly with a bacterial best hit below that rank |
+| `rdp`, SILVA 138.2 | 18 of 28 | 10, 8 of them reported as *Enterobacterales* |
+
+Metaxa2, which aligns each ASV against its own reference set, organelles included, calls
+all of them mitochondrial, so with the organelle filter on, the choice of classifier and
+release matters much less for which ASVs are kept.
 
 The tokens stay useful next to it. On the 16S test set under `sintax` with SILVA 138.2,
 two ASVs that the classifier placed in *Mitochondria* (one in the reported lineage, one
@@ -231,8 +236,8 @@ What the filter takes from Metaxa2, and what it does not:
 - It runs after `keep`, `discard` and the best-hit check, so it only removes what those
   three let through.
 
-It can only act where Metaxa2 ran: 16S with `extraction.enabled: true`, and
-`filter.enabled: true`. For ITS, 18S, gyrB, rpoB and COI, or with extraction off, the setting
+It can only act on 16S with `extraction.enabled: true`, where Metaxa2 runs, and only
+with `filter.enabled: true`. For ITS, 18S, gyrB, rpoB and COI, or with extraction off, the setting
 is inactive and the run says so once at start-up, instead of failing:
 
 ```text
@@ -307,8 +312,8 @@ the kingdom, `k__`, because UNITE has no domain rank. For 18S the taxonomy refer
 PR2: SILVA-Eukaryotic only sizes the amplicon (the length probe) and never names an ASV,
 so its rank labels play no part in the filter.
 
-**gyrB** has no recommended keep/discard, but it does have a filter worth applying, of a
-different kind. The DD7RZ8 reference tags every entry's first rank as `gyrB` (the true
+**gyrB** has no recommended keep/discard, but it does have a filter of a different
+kind. The DD7RZ8 reference tags every entry's first rank as `gyrB` (the true
 gene) or `other` (a co-amplified paralog such as *parE*). The tag is stored as an
 ordinary taxonomy rank, so a `discard` token removes the paralogs as it would any other
 taxon:
@@ -384,7 +389,7 @@ A token that no taxonomy string of the run can contain would remove every ASV in
 the classification. So the tokens are checked when the workflow is read, before any step
 runs, against the slots of the strings this run writes: the marker's ranks, for the
 taxonomy method and, for 16S, the SILVA release in use. One stop lists every problem and,
-where there is one, the token to write instead. The check runs also with
+where there is one, the token to write instead. The check also runs with
 `enabled: false`, so a wrong token is caught when it is written, not on the run that
 switches the filter on.
 
@@ -502,8 +507,9 @@ Metaxa2 caught, see [above](#the-organelle-filter-organelles)), and
 `[assign_taxonomy/sintax]` tag, except that it gives a best hit's support as a SINTAX
 confidence (`best hit f__Mitochondria at 0.68 confidence`) and the threshold as
 `support >= 50.0%`.
-A `keep` line that retains far fewer ASVs than expected is worth following up before
-trusting the table: often the reference simply failed to classify those ASVs at the rank
+
+When a `keep` line retains far fewer ASVs than expected, check why before trusting the
+table: often the reference simply failed to classify those ASVs at the rank
 the token names, rather than the ASVs being genuinely off-target.
 
 !!! warning "Retired configuration keys"

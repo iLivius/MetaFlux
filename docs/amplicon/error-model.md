@@ -12,7 +12,7 @@ The terms used throughout:
 
 | Term | Meaning |
 |---|---|
-| transition | a true base read as a base: `A2G` is a true A read as G, `A2A` a true A read correctly; 16 in all, 12 of them misreads |
+| transition | DADA2's term (not the transition/transversion of molecular evolution) for a true base read as a base: `A2G` is a true A read as G, `A2A` a true A read correctly; 16 in all, 12 of them misreads |
 | transition counts | how often each transition was seen at each quality score, counted by comparing reads with the ASV they were assigned to |
 | error function | the step that turns the transition counts into a table of error rates, one per transition and quality score (`loess` or `binned`) |
 | round | one pass of denoising with the current rates and counting; learning repeats rounds until the rates stop changing |
@@ -179,7 +179,8 @@ an entry for each kind.
 | `error_model is binned, but the filtered R1 reads carry continuous quality values` | `binned` | A run config copied from a run on binned data ([entry](../troubleshooting.md#amplicon-error_model-binned-stops-on-continuous-quality-values)). | Set `error_model: auto` or `loess`, or delete the line. |
 | `error_model is binned, but together the voting samples' filtered R1 reads carry ...` | `binned` | Binned and continuous samples in one run: together their values count as continuous. | Run the groups in separate output folders, or set `error_model: loess`. |
 
-Set in the run config, `error_model: loess` turns the three stops that only `auto` makes
+Set in the run config, `error_model: loess` turns the stops that only `auto` makes (the
+four rows marked `auto` above: undetermined values, two kinds of values, two sets of binned values)
 into warnings, and the loess fit is then used for every sample, as up to v2.6.1.
 `error_model: binned` does the same for undetermined values and for two sets of binned values,
 but it is not advised for the second: `learnErrors` learns from a few whole samples, and
@@ -382,22 +383,25 @@ amplicon:
 Then start MetaFlux again with the same command. The model is not learned again: the
 check writes its verdict, for example
 `R1:0a55be94 converged; R2:7ebe3bed accepted (not converged: flat-rounds rule, round 42)`,
-with a warning on the terminal, and `dada_seqtab` and the steps after it run. The check
-reads the list when it runs, not as a parameter of a step, so adding or removing a code
-makes no step run again. A code changed or removed in a finished folder therefore takes
-effect only when the check runs again: after a new model, after the report is drawn
-again, or when you ask for it with `--forcerun check_error_model`. A model whose code is
-then not listed stops the run again, and only the verdict file is removed; with its code
-listed, the run goes on, and `dada_seqtab` and every step after it run again. Keep the
-line in that run config: when a later run of the folder
-learns the models again (after a MetaFlux update, for example) from the same reads with
-the same settings and the same DADA2, it gets the same model and goes on, while other
-reads, settings or software, and possibly another type of computer (below), give another
-model with another code, and the run stops again for a look. The check also runs again,
-with `dada_seqtab` and the steps after it, whenever the report is drawn again (after a
-MetaFlux update that changes the report, for example), and it then needs the line as
-well. Never put the line in a config shared by several runs. A listed code that
-names no model of the run gets a note and changes nothing.
+with a warning on the terminal, and `dada_seqtab` and the steps after it run.
+
+**Keep the line in that run config.** When a later run of the folder learns the models
+again (after a MetaFlux update, for example) from the same reads with the same settings
+and the same DADA2, it gets the same model and goes on; other reads, settings or
+software, and possibly another type of computer (below), give another model with another
+code, and the run stops again for a look. The check also runs again, with `dada_seqtab`
+and the steps after it, whenever the report is drawn again (after a MetaFlux update that
+changes the report, for example), and it then needs the line as well. Never put the line
+in a config shared by several runs. A listed code that names no model of the run gets a
+note and changes nothing.
+
+**Changing the list in a finished folder.** The check reads the list when it runs, not
+as a parameter of a step, so adding or removing a code makes no step run again. A
+changed list takes effect only when the check runs again: after a new model, after the
+report is drawn again, or when you ask for it with `--forcerun check_error_model`. A
+model whose code is then not listed stops the run again, and only the verdict file is
+removed; with its code listed, the run goes on, and `dada_seqtab` and every step after
+it run again.
 
 **Where the decision is recorded.** In the verdict file and in the run config. In a
 finished run, `"converged": false` in `stats/dada2/error_model.json`, or "Converged: no"
@@ -421,8 +425,8 @@ section. Nothing is deleted: if an earlier run had finished in this folder, its 
 
 The report shows how each model was learned and how well it describes the counts it was
 learned from. Open it when the run stops at the check, or to look over a run that did not
-stop; for a first look, [What to expect](#goodness-of-fit) and the warning signs after
-the reference table say what a healthy model looks like.
+stop; for a first look, the paragraphs "What to expect" and "Warning signs" after the
+reference table of [Goodness of fit](#goodness-of-fit) say what a healthy model looks like.
 
 `error_model_report` writes the report on the two models in every amplicon run, whether
 they converged or not, as tables and figures in `stats/dada2/` and as a section of the
@@ -456,7 +460,8 @@ on a log scale.
 
 - **Grey points** are the rates counted in the reads `learnErrors` drew, sized by the
   bases at that score. They are *filled* at the quality values the reads carry and
-  *open* at the averaged qualities of identical reads, which only binned data produce.
+  *open* at the averaged qualities of identical reads, scores that no read carries:
+  binned data have many of them, continuous data few or none.
   Small *triangles at the bottom* mark scores with bases but no misread of that kind: on
   a log scale a zero cannot be drawn, and leaving it out would make the counted rates
   look higher than they are.
@@ -556,24 +561,25 @@ reads carry, by construction, so it is always closest there; on continuous data 
 therefore joins some thirty counted rates point to point and rises with quality in about
 a third of the steps. The loess fit smooths across all columns, so it sits a little away
 from the counted rates; on binned data it rises with quality in a sixth to a quarter of
-the steps. MetaFlux chooses the function by the kind of quality values (DADA2's author
-recommends the binned fit for binned values) and by whether the rates fall as quality
-rises, not by closeness to the counts.
+the steps. MetaFlux chooses the function by the kind of quality values alone, not by
+closeness to the counts: DADA2's author recommends the binned fit for binned values, and
+on continuous values the binned fit rises with quality in about a third of the steps.
 
-**Reference values.** The models the report was checked on, with the function used (or,
-for the first NextSeq 2000 models, the function `auto` now picks) marked ★. The MiSeq
-models (the eight MiSeq test sets, a single 16S sample, and a COI library with a fault)
-and the first NextSeq 2000 models were learned with the loess fit, so their binned rows
-are refits on the counts of a loess model. One sample of the same NextSeq 2000 run,
-learned alone, and the Zymo D6331 mock under `auto` were learned with the binned fit, and
-their loess rows are the refits; the Zymo mock was also learned with `error_model: loess`
-(last two models), whose binned rows are again refits. The third column divides the
-misread rate of the model (all three wrong bases together) by the nominal rate, at the
-quality score that holds the most bases. The second column gives the share of the
-counted bases that sit at quality values the reads carry; the rest sit at averaged
-qualities, which only binned data produce. The last two columns are the measures defined
-in the table above. Where only one typical difference is given, the model has no averaged
-columns.
+**Reference values.** The models the report was checked on. ★ marks the function each
+model was learned with, except on the first two NextSeq 2000 models (16S, NextSeq 2000,
+R1 and R2), which were learned with the loess fit and where ★ marks the binned fit that
+`auto` picks for them. The MiSeq models (the eight MiSeq test sets, a single 16S sample,
+and a COI library with a fault) and those two NextSeq 2000 models were learned with the
+loess fit, so their binned rows are refits on the counts of a loess model. One sample of
+the same NextSeq 2000 run, learned alone, and the Zymo D6331 mock under `auto` were
+learned with the binned fit, and their loess rows are the refits; the last two models
+are the Zymo mock learned with `error_model: loess`, whose binned rows are again refits.
+The second column gives the share of the counted bases that sit at quality values the
+reads carry; the rest sit at averaged qualities, which hold many bases on binned data
+and few or none on continuous data. The third column divides the misread rate of the
+model (all three wrong bases together) by the nominal rate, at the quality score that
+holds the most bases. The last two columns are the measures defined in the table above;
+where only one typical difference is given, the model has no averaged columns.
 
 | Model | Bases at the reads' values | Model ÷ nominal rate at the commonest score | Function | Rising steps | Typical difference: all / read values / averaged |
 |---|---|---|---|---|---|
@@ -655,8 +661,8 @@ at the top: on the models of the eight MiSeq test sets above, 288 of the 342 ris
 of the loess fit lay among the five highest quality scores (34 to 38). Under the binned fit, straight
 pieces that meet at the quality values the reads carry (drawn bowed on the log scale),
 passing through the filled points, with the open points of the averaged columns on both
-sides: the large ones, which hold most of their bases, mostly below; small ones often
-above, at the low scores most of them.
+sides: the large ones, which hold most of their bases, mostly below the line; small ones
+often above it, most of them at low scores.
 
 **Warning signs.** A solid line that misses most of the filled points, or one that rises
 with the quality score over a wide range of scores, or clearly more often than on the
@@ -695,7 +701,8 @@ slow library the MultiQC report therefore appears only once the learning has end
   candidate functions by the ASVs they would give; that needs data of known composition.
 - **The closest fit does not give the best ASVs.** Eleven error functions (`loess`,
   `binned`, and variants of the loess fit proposed by DADA2 users and by nf-core/ampliseq,
-  and a monotone GAM) each learned the models of three mock data sets with known
+  and a monotone GAM, a smooth curve that is fitted to the counts and may only fall as the
+  quality score rises) each learned the models of three mock data sets with known
   sequences: the ZymoBIOMICS D6331 standard on binned quality values (NextSeq 2000, one
   sample), and five rpoB mock libraries on MiSeq quality values, as sequenced and
   re-binned in silico. On no set did the function closest to the counts give the fewest
@@ -706,20 +713,18 @@ slow library the MultiQC report therefore appears only once the learning has end
   recovered the same true sequences; the variants weighted by log10 of the base count gave
   the most spurious ASVs on all three sets. Only one sample of binned data from an
   instrument was tested.
-- **Splitting the learning off changes no result where the loess fit converges.** The new
-  steps were run outside Snakemake, with the default seed and `nbases`, on two test sets.
-  On the 16S test set, learning and denoising the filtered reads of v2.5.0 gave its four
-  DADA2 tables byte for byte. On the BF3/BR2 library of the COI insect mock, the steps
-  from the filtering on, starting from the primer-trimmed reads of v2.6.0, gave the same
-  filtered reads, the R1 and R2 models converged in rounds 6 and 32 as in v2.6.0, and the
-  four DADA2 tables were byte for byte those of v2.6.0. (The DADA2 steps of v2.6.1 are
-  those of v2.6.0, which gave the tables of v2.5.0 on the 16S test set.) Full runs with
-  Snakemake of the eight MiSeq test sets (16S, ITS, 18S, gyrB, rpoB and three COI
-  libraries) then gave, byte for byte, the tables of v2.6.1: in `05.dada2/`, `seqs.fasta`,
+- **Splitting the learning off changes no result where the loess fit converges.** Run
+  outside Snakemake, with the default seed and `nbases`, the new steps gave byte for byte
+  the four DADA2 tables of v2.5.0 on the 16S test set and those of v2.6.0 on the BF3/BR2
+  library of the COI insect mock, whose R1 and R2 models converged in rounds 6 and 32, as
+  in v2.6.0 (the DADA2 steps of v2.6.1 are those of v2.6.0, which gave the tables of
+  v2.5.0 on the 16S test set). Full runs with Snakemake of the eight MiSeq test sets (16S,
+  ITS, 18S, gyrB, rpoB and three COI libraries), made before the other changes of v2.7.0,
+  then gave, byte for byte, the tables of v2.6.1: in `05.dada2/`, `seqs.fasta`,
   `seqtab_head_seqs.txt`, `seqtab_head_names.txt` and `read.counts`, the tables of the
   extraction and of the length filter; the taxonomy tables of `06.taxonomy/` (all but the
   raw SINTAX output); `stats/read_tracking.txt`; and the alignment and the tree of the
-  16S run. These runs were made before later changes of v2.7.0. In full runs of v2.7.0,
+  16S run. In full runs of v2.7.0,
   18S, gyrB and rpoB still give these tables byte for byte, except the first header cell
   of the four taxonomy tables, which is now named (`asv_id` or `sequence`). The tables of
   16S, ITS and COI differ on purpose: those of 16S through the change to its length
@@ -927,8 +932,8 @@ read by MetaFlux's scripts, not by a file of yours. The bins come from the count
 scores are consensus qualities (see [What `learnErrors` fits](#what-learnerrors-fits)). On
 MiSeq reads they are the 30 or so scores the reads carry, and the fit follows the counted
 rates without smoothing; on the five rpoB mock libraries, the file learned, bit for bit,
-the models of the binned fit with every quality score as a bin under
-[Evidence and limits](#evidence-and-limits). On binned reads the bins also include the
+the models of the binned fit with every quality score as a bin (see
+[Evidence and limits](#evidence-and-limits)). On binned reads the bins also include the
 scores in between, at which few misreads were counted (25 bins from 9 to 34 on the R1
 counts of the NextSeq 2000 test set), so the result is not that of `error_model: binned`.
 On counts with bases only at 9, 20 and 34, the file returns the table of the built-in fit,
@@ -977,9 +982,9 @@ shape back), and work here unchanged, as long as the R packages they load are in
 
 At start-up, before any job: with `error_model: custom`, `file` and `name` must both be
 set; with any other `error_model`, both or neither; the file must exist and be readable;
-the name must be one R can give a function without quotes (the letters a-z and A-Z, with
-no accented letters, digits, dots and underscores, starting with a letter or with a dot
-not followed by a digit, and no word R reserves, such as `function` or `TRUE`).
+the name must be one R can give a function without quotes: made of letters (a-z and A-Z,
+without accents), digits, dots and underscores; starting with a letter, or with a dot not
+followed by a digit; and not a word R reserves, such as `function` or `TRUE`.
 
 When `learn_errors` runs, MetaFlux reads the file and fetches the function by its name,
 then checks every table the function returns, before DADA2 uses it:
@@ -1014,8 +1019,8 @@ that misread at that quality score can no longer be explained as a misread of a 
 abundant one, and if it is seen in more than one read it can become an ASV of its own.
 On the R1 reads of one sample of the 16S test set (28,648 reads, denoised with DADA2
 1.34.0), the loess model gave 138 ASVs; the same model with `A2G` set to 0 at every
-quality score gave 226, with `A2G` at 0 at Q37 alone 147, and with all 12 misreads at 0
-at Q37 279. Under the loess model, 1,504 distinct sequences differed from their ASV by an
+quality score gave 226; with `A2G` at 0 at Q37 alone, 147; and with all 12 misreads at 0
+at Q37, 279. Under the loess model, 1,504 distinct sequences differed from their ASV by an
 A-to-G misread; 120 of them were seen in more than one read, and the 0 added 88 ASVs.
 DADA2's own error functions never return a 0: both keep every misread rate between 1e-7
 and 0.25 and set each read-correctly row (`A2A` and so on) to 1 minus the three misread
@@ -1023,12 +1028,12 @@ rates of its base. A function of your own can do the same.
 
 A rate that is not 0 but far below the counted one is not stopped, yet acts almost the
 same. On the same reads, `A2G` at 1e-300 at every quality score gave the 226 ASVs of a 0,
-at 1e-30 186 and at 1e-12 159; even 1e-7, the floor of DADA2's own functions, gave 146,
+at 1e-30, 186, and at 1e-12, 159; even 1e-7, the floor of DADA2's own functions, gave 146,
 because the model's own `A2G` rates are all above 3e-4. MetaFlux therefore warns when a
 table holds a rate below 1e-7, without stopping: a fitted curve can dip there at the
 highest quality scores, or at scores without bases, where no read carries the rate.
 
-Everything after the fit works as for `loess` and `binned`: the early stop, the cap, the
+Everything after the fit works as for `loess` and `binned`: the flat-rounds rule, the cap, the
 check before denoising and acceptance by model code.
 
 ### Reproducibility

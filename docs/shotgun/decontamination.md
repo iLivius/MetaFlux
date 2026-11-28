@@ -65,8 +65,9 @@ pairs removed: it counts reads, and BBDuk removes the whole pair when either mat
 matches PhiX.
 
 Leaving PhiX removal on is the sensible default unless the lab is known to have
-skipped the spike-in. In shotgun data PhiX is a small fraction anyway, so switching it
-off costs few reads — but it also removes the only independent count of the reads
+skipped the spike-in. In shotgun data PhiX is a small fraction anyway, so switching
+removal off leaves few extra reads in the data — but it also removes the only
+independent count of the reads
 *entering* the pipeline, which is what the read-tracking table uses for its `raw`
 column.
 
@@ -119,10 +120,10 @@ fills the `no_host` column of `stats/read_tracking.txt`.
 
 ### Use a masked human reference
 
-For human host removal, the reference should be a **masked** one. Regions that are
-conserved across life — ribosomal RNA genes above all — plus low-complexity repeats
-and stretches with clear homology to bacteria, plants or fungi are masked out of the
-reference. Without that masking, a bacterial 16S read can align to the human rDNA locus
+For human host removal, the reference should be a **masked** one, in which regions
+conserved across life (ribosomal RNA genes above all), low-complexity repeats and
+stretches with clear homology to other organisms have been masked out.
+Without that masking, a bacterial 16S read can align to the human rDNA locus
 well enough to be removed as host, so microbial reads are lost from the sample.
 
 The masked human reference on Zenodo
@@ -228,13 +229,13 @@ MetaFlux already installs for `decontam_phix` and `decontam_host`, so nothing ne
 to be added:
 
 ```bash
-repair.sh in1=R1.fastq.gz in2=R2.fastq.gz \
-  out1=fixed_R1.fastq.gz out2=fixed_R2.fastq.gz \
-  outs=singletons.fastq.gz
+repair.sh in1=<sample>_R1.fastq.gz in2=<sample>_R2.fastq.gz \
+  out1=repaired/<sample>_R1.fastq.gz out2=repaired/<sample>_R2.fastq.gz \
+  outs=<sample>_singletons.fastq.gz
 ```
 
 It re-syncs the two files on read name and writes the leftover single-ended reads to
-`outs=`. Point `input.fastq_dir` at the repaired files and run again.
+`outs=`. Point `input.fastq_dir` at the `repaired/` folder and run again.
 
 Where the raw, untrimmed reads are still available they are the better starting
 point — they are properly paired, and MetaFlux trims with fastp anyway, so

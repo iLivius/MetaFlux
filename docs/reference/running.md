@@ -34,7 +34,7 @@ catches, among others:
 
 - `mode` set to something other than `amplicon` or `shotgun`;
 - an `amplicon.type` that matches no marker pack;
-- primer FASTAs that do not exist (amplicon), or a `kraken_db` that does not exist (shotgun);
+- primer FASTAs that do not exist (amplicon), or a `kraken_db` (shotgun with Kraken2) or sylph database (shotgun with sylph) that does not exist;
 - a config still using the retired `include_pattern` / `exclude_pattern` filter keys;
 - a keep/discard token that can never match the run's taxonomy strings, such as
   `k__Bacteria` from a config written for MetaFlux v2.4.0 or earlier (now `d__Bacteria`);
@@ -115,7 +115,7 @@ snakemake --sdm conda --profile <slurm-profile>
 for that invocation only; the file on disk is untouched and every other setting
 still comes from it. The shotgun section of the config has to be filled in for this
 to work — `references.kraken_db` in particular, which is checked while the workflow
-is read. Nested settings (`amplicon.type`, for instance) can't be reached with a dotted
+is read. Nested settings (`amplicon.type`, for instance) cannot be reached with a dotted
 key — `--config` only accepts plain top-level identifiers — but their block can be
 given as inline YAML: `--config 'amplicon={type: ITS}'`. The block is merged into
 the config key by key, as a run config is, so this changes `amplicon.type` and
@@ -179,8 +179,9 @@ reason is always at the end of `logs/learn_errors.log` in the output folder.
 ## What happens on a re-run
 
 Snakemake only rebuilds what is missing or out of date. Re-running a completed
-workflow from the same MetaFlux folder with no changes does nothing at all and says
-so. Four practical consequences:
+workflow from the same MetaFlux folder (the repository root it is started from, see
+[Run from the repository root](#run-from-the-repository-root)) with no changes does
+nothing at all and says so. Four practical consequences:
 
 - **A deleted output is rebuilt if the run asks for it, with the steps that read
   it.** Deleting `06.taxonomy/asv_table.txt` re-runs `assign_taxonomy` and the steps
@@ -197,23 +198,16 @@ so. Four practical consequences:
   evidence, Bracken and sylph files, the OTU table, the read tracking and the MultiQC
   report (for maintainers: the lists are `_amplicon_targets()` and
   `_shotgun_targets()` in `workflow/rules/shared/00_common.smk`). A deleted file that
-  is not one of them goes unnoticed: it is made again only when a step that reads it
-  has to run anyway, or when the step that writes it runs again. The phylogeny's tree
-  (the run asks for its QC report instead), Cutadapt's JSON reports (only MultiQC
-  reads them) and `stats/dada2/quality_values.tsv` (a table for you, which no step
-  reads) are such files; `--forcerun` with the name of the step that writes one makes
-  it again, and the steps after that step run too. Some deletions cost more than
-  their own step. `pick_trunclen` reads the Falco reports of the primer-trimmed
-  reads, and `choose_error_model` waits for those of the filtered reads, so deleting
-  a sample's Falco folder of either stage (`stats/falco/<sample>_R1_stripped/`, or
-  `_filtered/`) makes the DADA2 steps after them run again, the learning of the error
-  models included. A single file deleted inside such a folder changes nothing at
-  first: the run asks for the folders, not for the files in them, so the file is made
-  again only when a step that reads it runs for another reason (MultiQC reads
-  `fastqc_data.txt` of every stage), and then the same DADA2 steps run again. Every
-  file of the report on the error models, a PDF or one of the copies made for MultiQC
-  included, is a file the run asks for: deleting one draws the report again, and
-  `check_error_model`, `dada_seqtab` and every step after it run again. An output edited by hand
+  is not one of them, such as the phylogeny's tree, Cutadapt's JSON reports or
+  `stats/dada2/quality_values.tsv`, goes unnoticed: it is made again only when a step
+  that reads it has to run anyway, or when the step that writes it runs again;
+  `--forcerun` with the name of that step makes it again, and the steps after it run
+  too. Two kinds of deletion cost more than their own step: a sample's Falco folder of
+  the primer-trimmed or the filtered reads (the DADA2 steps after them run again, the
+  learning of the error models included), and any file of the report on the error
+  models (the report is drawn again, and `check_error_model`, `dada_seqtab` and every
+  step after it run again); the [`stats/` table of Output files](output.md#stats) gives
+  the details for each. An output edited by hand
   is not rebuilt, because it is now newer than the files it was made from; the steps
   that read it run again, on the edited file.
 - **A changed command, setting or environment, or a newer script, marks a step out of
@@ -246,7 +240,12 @@ so. Four practical consequences:
 - **A dry run shows what would run.** `-n` prints the jobs a re-run would execute,
   each with the reason.
 
-!!! note "Re-running an output folder made with v2.6.1"
+Each note below covers one update, from the release in its title to the next. For a
+folder made with an older release, every note from that release on applies: a folder
+made with v2.6.0 and re-run with v2.7.0 runs again what the v2.6.0 and the v2.6.1 notes
+list, and its results change as both describe.
+
+!!! note "Re-running an output folder made with v2.6.1 (update to v2.7.0)"
 
     - **After a `git pull` in the MetaFlux folder that made the output folder.** Amplicon
       mode: `trim_primers` for every sample, because it has a new input, the program that
@@ -289,9 +288,17 @@ so. Four practical consequences:
       length probe where its statistics move (on the 16S test set the R1 cut is one base
       shorter), those of ITS folders with the removal of the last sequencing cycle and the
       new floor of the ASV length window, and those of COI folders with version 2 of the
-      set of bacterial COI homologues. A model that the cap
-      (`max_consist`, now 200) or the early stop (`max_flat_rounds`, 20) ends now stops the
-      run before denoising, for you to look at it and accept it by its code (see
+      set of bacterial COI homologues. Four more changes can move a folder's tables:
+      outside ITS, reads shorter than half the expected amplicon length (a short
+      off-target product) no longer pull a sample's read-length limit down, so `truncLen`
+      can move; outside ITS, the last cycle can now also be removed from a read direction
+      with `trunc_len.mode: manual` and a cut of 0; the error models learn from files
+      sorted byte by byte, which can draw other samples than v2.6.1 did in a UTF-8 shell
+      for names that mix capitals and small letters, or `-`, `_` and `.`; and samples
+      whose R2 files v2.6.1 swapped under `LANG`/`LC_ALL=C` are now merged with their
+      own. A model ended by the cap (`max_consist`, now 200) or by the early stop
+      (`max_flat_rounds`, 20) stops the run before denoising, for you to look at it and
+      accept it by its code (see
       [DADA2 error model](../amplicon/error-model.md#the-check-and-acceptance-by-code)).
       Binned quality scores get the binned fit under `error_model: auto`, so their tables
       change on purpose; `error_model: loess` keeps the fit of v2.6.1.
@@ -300,7 +307,7 @@ so. Four practical consequences:
     [CHANGELOG](https://github.com/iLivius/MetaFlux/blob/main/CHANGELOG.md) gives the
     details, and what to edit in a run config written for v2.6.1.
 
-!!! note "Re-running an output folder made with v2.6.0"
+!!! note "Re-running an output folder made with v2.6.0 (update to v2.6.1)"
 
     After a `git pull` in the MetaFlux folder that made the output folder, MultiQC runs
     again in every folder, because its settings file now names v2.6.1. A COI folder also
@@ -315,7 +322,7 @@ so. Four practical consequences:
     [CHANGELOG](https://github.com/iLivius/MetaFlux/blob/main/CHANGELOG.md) gives the
     details, and what to do with a run that typed a setting inline with `--config`.
 
-!!! note "Re-running an output folder made with v2.5.0"
+!!! note "Re-running an output folder made with v2.5.0 (update to v2.6.0)"
 
     What runs again depends on how you got v2.6.0:
 
@@ -352,7 +359,7 @@ so. Four practical consequences:
     [CHANGELOG](https://github.com/iLivius/MetaFlux/blob/main/CHANGELOG.md), under "What
     runs again in a folder made with v2.5.0", gives every case in full.
 
-!!! note "Re-running an output folder made with v2.4.0"
+!!! note "Re-running an output folder made with v2.4.0 (update to v2.5.0)"
 
     **Every step runs again.** The output folders have new names: the amplicon folders
     `1.reads` to `7.phylogeny` are now `01.reads` to `07.phylogeny`, and the read-count
@@ -427,7 +434,8 @@ disk: reference databases under `refdb/`, and the amplicon-length probe result u
 not follow `references.refdb_root`. The probe's filename encodes the marker, its
 reference (for 16S also the lineages left out of the statistics; for 16S and rpoB
 `_excl-second-site`, because products that hold a second forward-primer site are left
-out), and a hash of both primer sequences, so it is reused whenever those are unchanged
+out), and a hash of the two primer files (their whole content, FASTA headers included),
+so it is reused whenever those are unchanged
 and recomputed when a primer changes. A fresh clone starts without them (unless
 `references.refdb_root` points at a folder outside it, which then keeps serving the
 reference databases); they are fetched or computed again when a step that needs them
