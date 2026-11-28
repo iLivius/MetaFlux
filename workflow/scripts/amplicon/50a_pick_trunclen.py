@@ -53,6 +53,14 @@ If the quality-based cuts break this, ``resolve_policy`` decides what to do:
       until the overlap holds.
     - error      : abort and report the deficit.
 
+The four stops at the overlap check (raise_trunc, relax_q and error above;
+method: simulate below, when no cut pair long enough to merge keeps a read pair)
+print the same numbers (overlap_stop_text): how far the reads reach after primer
+removal, what merging needs (expected amplicon length + min_overlap), where the
+expected length came from (amplicon.expected_length, or the probe statistic named
+in amplicon.probe_length_stat.<key>), and what to check. Under method: simulate the
+quality rule's stops are only reported, by their first line.
+
 The other method (method: simulate)
 -----------------------------------
 Instead of reading a quality summary, simulate filterAndTrim on a sample of real
@@ -64,10 +72,6 @@ SIMULATE_TOLERANCE_PCT of the most, the longest). It reads the same
 quality values the filter will, so binning does not matter to it, and it sees what
 no per-position summary can (reads with an N at a position that varies from tile to
 tile). The quality rule's cut is always computed and logged next to it.
-Each of the three stops prints the same numbers (overlap_stop_text): how far the
-reads reach after primer removal, what merging needs (expected amplicon length +
-min_overlap), where the expected length came from (amplicon.expected_length, or
-the probe statistic named in amplicon.probe_length_stat.<key>), and what to check.
 
 ITS amplicons
 -------------
@@ -93,7 +97,7 @@ from pathlib import Path
 from statistics import median
 
 
-# ── Settings of the checks added for binned data and short products ──
+# ── Settings: the quality-value check, the off-target floor, method: simulate ──
 # How many reads to read from the start of each primer-trimmed file to see which
 # quality values it carries. Every value a file uses appears within its first 1,000
 # reads (measured on the MiSeq and NextSeq test files), so 10,000 is plenty for the
@@ -101,9 +105,11 @@ from statistics import median
 # tile by tile, so the start of a file is one tile, not the whole run.
 QUALITY_SCAN_READS = 10_000
 
-# The classes of quality values: the same thresholds as rule choose_error_model
-# (60c_choose_error_model.py), so that this step and the error model act on the same
-# answer. Q0-Q2 are the no-call values of every Illumina table (an N gets Q2), so they
+# The classes of quality values: the same rule and thresholds as rule
+# choose_error_model (60c_choose_error_model.py). This step applies them to the
+# primer-trimmed reads, choose_error_model to the filtered reads, so the two can differ
+# when the filter changes which values are left (a high trunc_q can).
+# Q0-Q2 are the no-call values of every Illumina table (an N gets Q2), so they
 # are not counted. Fewer than 3 values above Q2: no usable quality information;
 # 3 to 10 with no two neighbours (such as 29 and 30): binned; 20 or more: continuous;
 # anything else: undetermined.
@@ -112,7 +118,7 @@ MIN_QUALITY_VALUES = 3
 MAX_BINNED_VALUES = 10
 MIN_CONTINUOUS_VALUES = 20
 
-# Short off-target products (rule of change b). A read shorter than this share of the
+# Short off-target products. A read shorter than this share of the
 # expected amplicon length is left out when the read-length limit is computed.
 # Why one half:
 #   - Cutadapt removes the other primer from a read that runs through the end of its
@@ -124,12 +130,15 @@ MIN_CONTINUOUS_VALUES = 20
 #   - Such a product could only give an ASV far below the ASV length window
 #     (probe q1 - 50 bp), which removes it later anyway.
 #   - Target reads that do NOT run through (the amplicon is longer than the read) are
-#     always longer than this: R1 + R2 must exceed the expected length for the pair to
-#     merge at all, so each read reaches more than half of it in any design that works.
+#     longer than this when R1 and R2 have the same length (2 x 250, 2 x 300): R1 + R2
+#     must exceed the expected length for the pair to merge at all, so each of two
+#     equal reads reaches more than half of it. A much shorter R2 can fall below the
+#     floor in a working design; most of its reads then lie below it, and the floor is
+#     not applied (MAX_OFFTARGET_SHARE_PCT), with a warning per sample.
 OFFTARGET_FRACTION_OF_EXPECTED = 0.5
 # ... unless the short reads are most of the sample: then they are not a minority
 # product but the sample itself (wrong primers, wrong expected length), and the
-# old limit, over all reads, is kept for that sample, with a warning.
+# limit over all reads is kept for that sample, with a warning.
 MAX_OFFTARGET_SHARE_PCT = 50.0
 
 # method: simulate. How many read pairs to take from each sample, spread evenly over
@@ -138,15 +147,16 @@ MAX_OFFTARGET_SHARE_PCT = 50.0
 # The same number from every sample means every sample has the same say in the
 # choice, however deep it was sequenced (a sample with fewer pairs gives all it has).
 SIMULATE_PAIRS_PER_SAMPLE = 20_000
-# method: simulate. Cut pairs that keep almost as many pairs as the best one count as
-# equally good, and among them the one with the longest R1 + R2 is taken: in points
-# of the share of sampled pairs kept. Why: the share kept is often nearly flat over a
-# wide range of cuts (on a MiSeq COI library, R1 34 / R2 183 kept 99.59 % and 57 / 200
-# kept 99.28 %), so the strict maximum is decided by differences smaller than the
-# sampling noise (about 0.1-0.3 points with 20,000 pairs per sample) and lands on
-# lopsided cuts, such as a 42 bp R1, that leave most of the amplicon read by one read
-# only. The longer total adds overlap, the stretch where mergePairs checks R1
-# against R2 and rejects pairs that disagree, at a cost of at most this many points.
+# method: simulate. The tolerance, in points of the share of sampled pairs kept: cut
+# pairs that keep at most this many points fewer than the best one count as equally
+# good, and among them the one with the longest R1 + R2 is taken. Why: the share kept
+# is often nearly flat over a wide range of cuts (on a MiSeq COI library, R1 34 / R2
+# 183 kept 99.59 % and 57 / 200 kept 99.28 %), so the strict maximum is decided by
+# differences smaller than the sampling noise (about 0.1-0.3 points with 20,000 pairs
+# per sample) and lands on lopsided cuts (on that library, a 42 bp R1 with the 20 bp
+# margin) that leave most of the amplicon read by one read only. The longer total adds
+# overlap, the stretch where mergePairs checks R1 against R2 and rejects pairs that
+# disagree, at a cost of at most this many points.
 SIMULATE_TOLERANCE_PCT = 0.5
 
 
@@ -392,7 +402,7 @@ def fastq_records(fh):
         yield seq, qual
 
 
-# ── Change (a): which quality values do the reads carry? ─────────
+# ── Which quality values do the reads carry? ─────────────────────
 def scan_quality_values(fastq_path, max_reads: int = QUALITY_SCAN_READS) -> dict[int, int]:
     """Count how many bases carry each quality value in the first reads of a file.
 
@@ -424,8 +434,9 @@ def quality_value_class(values_above_q2) -> str:
       "binned"       3 to 10 values, no two of them neighbours (no instrument table has
                      neighbouring values);
       "continuous"   20 or more (a MiSeq writes 2 and every value from 7 to 38);
-      "undetermined" anything else (for example continuous values cut by a high
-                     trunc_q, which keep neighbours).
+      "undetermined" anything else (in 60c, for example, continuous values cut by a
+                     high trunc_q, which keep neighbours; the reads scanned here are
+                     not cut by trunc_q yet).
     """
     values = sorted(set(values_above_q2))
     count = len(values)
@@ -461,12 +472,13 @@ def threshold_meaning(q_threshold: float, values_above_q2, value_class: str) -> 
     Output: (one sentence for the log, a list of warning sentences).
 
     Why it matters: Q1 at a position is the lowest value that at least a quarter of
-    the bases there are at or below. On binned data a single position can only hold
-    one of the few values, so the threshold can only ask "are a quarter of the bases
-    at one of the values below it?". Every threshold between two neighbouring values
-    asks the same question, and a threshold EQUAL to a value sits on the edge between
-    two questions: one unit higher already counts that value as low. This is what
-    happens with the default 20 on NextSeq 1000/2000 600-cycle data (9, 20, 34).
+    the bases there are at or below. On binned data the Q1 of a position in one sample
+    can only be one of the few values, so the threshold can only ask "are a quarter of
+    the bases at one of the values below it?". Every threshold between two adjacent
+    values of the instrument's table (above 9 and up to 20 on 9, 20, 34 data) asks the
+    same question, and a threshold EQUAL to a value sits on the edge between two
+    questions: one unit higher already counts that value as low. This is what happens
+    with the default 20 on NextSeq 1000/2000 600-cycle data (9, 20, 34).
     Falco's 5-position group means and the median across samples can still fall
     between the values, so the cut can also move a little within one question.
     """
@@ -483,14 +495,17 @@ def threshold_meaning(q_threshold: float, values_above_q2, value_class: str) -> 
         meaning = (f"no value above the no-call values lies below {t:g}, so only a quarter "
                    f"of no-calls (N) could set a quality cut")
         warnings.append(f"q_threshold {t:g} is at or below the lowest quality value "
-                        f"({values[0]}); quality will practically never set the cut.")
+                        f"({values[0]}); quality will practically never set the cut "
+                        f"(a q_threshold above {values[0]} and below {values[-1]} lets it).")
         return meaning, warnings
     if t > values[-1]:
         meaning = (f"every value lies below {t:g}, so the median Q1 is below it at the first "
-                   f"position: the quality cut is 0 and the final cuts come from "
-                   f"resolve_policy alone")
+                   f"position: the quality cut is 0, and the cuts come from "
+                   f"resolve_policy under method: quality or from the simulation under "
+                   f"method: simulate (on ITS, truncLen is overridden to 0 in any case)")
         warnings.append(f"q_threshold {t:g} is above the highest quality value "
-                        f"({values[-1]}); the quality profile cannot set the cut.")
+                        f"({values[-1]}); the quality profile cannot set the cut "
+                        f"(a q_threshold above {values[0]} and below {values[-1]} lets it).")
         return meaning, warnings
     meaning = (f"the cut falls where at least a quarter of the bases carry {below[-1]} or "
                f"lower (the values below {t:g}: {', '.join(str(v) for v in below)})")
@@ -500,17 +515,21 @@ def threshold_meaning(q_threshold: float, values_above_q2, value_class: str) -> 
             f"q_threshold {t:g} equals one of the quality values. A threshold one unit "
             f"higher ({t + 1:g}) would count {t:g} as low too and ask whether a quarter of "
             f"the bases carry {t:g} or lower, a different question that can move the cut by "
-            f"tens of bases (the values above it: {', '.join(str(v) for v in above)}).")
+            f"tens of bases (the values above it: {', '.join(str(v) for v in above)}). "
+            f"Which question to ask is a choice: see \"Binned quality scores\" in "
+            f"docs/amplicon/length-and-truncation.md, or check the cut on the reads "
+            f"with amplicon.trunc_len.method: simulate.")
     return meaning, warnings
 
 
-# ── Change (b): reads too short to be the target do not set the limit ─
+# ── Reads too short to be the target do not set the limit ────────
 def offtarget_floor(exp_len: int) -> int:
     """The shortest read that can still be part of the target amplicon: half the
     expected amplicon length, rounded up (see OFFTARGET_FRACTION_OF_EXPECTED for why).
 
-    Input : the expected amplicon length from resolve_expected_length (probe p95 or the
-            user's number). Output: a length in bp, used by read_coverage_cap_with_floor.
+    Input : the expected amplicon length from resolve_expected_length (the probe
+            statistic set in amplicon.probe_length_stat, p95 by default, or the user's
+            number). Output: a length in bp, used by read_coverage_cap_with_floor.
     """
     return math.ceil(exp_len * OFFTARGET_FRACTION_OF_EXPECTED)
 
@@ -521,9 +540,9 @@ def read_coverage_cap_with_floor(length_counts: list[tuple[int, float]], min_pct
 
     Input : the sample's read-length distribution (parse_length_distribution), the
             share of reads the limit must reach (min_read_coverage_pct) and the floor
-            from offtarget_floor (None for ITS: the old limit over all reads).
+            from offtarget_floor (None for ITS: the limit over all reads).
     Output: (cap, share of the sample's reads below the floor in %, applied?).
-            The cap goes to cap_bins_at like the old one; the share and the flag are
+            The cap goes to cap_bins_at; the share and the flag are
             logged per sample by main().
 
     Why: in a sample with, say, 20 % of its reads in a 158 bp off-target product, the
@@ -534,7 +553,8 @@ def read_coverage_cap_with_floor(length_counts: list[tuple[int, float]], min_pct
     shortest length, as in parse_length_distribution.
     The floor is NOT applied when more than MAX_OFFTARGET_SHARE_PCT of the reads lie
     below it (then the "short product" is the sample itself), and changes nothing when
-    no read lies below it: such samples get exactly the old cap.
+    no read lies below it: such samples get exactly read_coverage_cap's limit over all
+    reads.
     """
     total = sum(n for _length, n in length_counts)
     if floor is None or total <= 0:
@@ -546,7 +566,7 @@ def read_coverage_cap_with_floor(length_counts: list[tuple[int, float]], min_pct
     return read_coverage_cap(kept, min_pct), share_out, True
 
 
-# ── Change (c), method: simulate — what filterAndTrim would do to one read ─
+# ── method: simulate — what filterAndTrim would do to one read ───
 # Error probability of each quality letter, looked up by its byte value (Phred+33):
 # a base with quality Q is wrong with probability 10^(-Q/10). Letters below "!" never
 # occur; they get 0 so that the table can be indexed by any byte.
@@ -647,6 +667,11 @@ def survival_table(pairs: list[tuple[int, int]], longest: int) -> list[list[int]
     kept = [[0] * size for _ in range(size)]
     for m1, m2 in pairs:
         kept[m1][m2] += 1
+    # Both loops run from the long end, so the cell to the right (R2 cut one base
+    # longer) and the cell below (R1 cut one base longer) already hold their running
+    # totals. Each cell adds both to its own count. Both include the pairs of the cell
+    # diagonally below-right (both cuts one base longer), so that cell is subtracted
+    # once; otherwise its pairs would be counted twice.
     for l1 in range(longest, -1, -1):
         row, row_below = kept[l1], kept[l1 + 1]
         for l2 in range(longest, -1, -1):
@@ -681,7 +706,7 @@ def best_simulated_cuts(kept: list[list[int]], need: int, min_len: int,
          to check), then the longer R1 (on Illumina the better read).
     """
     longest = len(kept) - 2
-    shortest_cut = max(1, min_len)
+    shortest_cut = max(1, min_len)  # truncLen 0 means "no cut" to DADA2: never offer it
     most = None
     for l1 in range(shortest_cut, longest + 1):
         l2 = max(shortest_cut, need - l1)
@@ -694,6 +719,7 @@ def best_simulated_cuts(kept: list[list[int]], need: int, min_len: int,
         for l2 in range(max(shortest_cut, need - l1), longest + 1):
             if kept[l1][l2] < most - tolerance:
                 break                    # longer L2 only keeps fewer pairs
+            # Rank by R1 + R2, then by R1: Python compares the two tuples item by item.
             candidate = (l1 + l2, l1)
             if best is None or candidate > best[0]:
                 best = (candidate, l1, l2)
@@ -734,9 +760,10 @@ def resolve_expected_length(expected_length, amp_type, probe_json_path, log_fn,
             # Which statistic to read is already resolved per-marker upstream:
             # 00_common.smk maps the marker pack's probe_stat_key onto
             # amplicon.probe_length_stat.<key> and passes it in as probe_stat.
-            # ITS is the only marker that returns before this point (see the
-            # amp_type == "ITS" branch in main(), above) — every other marker
-            # reaches here, pcr-mode (16S/18S/rpoB) or direct-mode (gyrB) alike.
+            # ITS never reaches this point: main() calls this function only for
+            # the other markers (see the amp_type tests in its manual-mode branch
+            # and in its "Resolve the expected amplicon length" block), pcr-mode
+            # (16S/18S/rpoB/COI) or direct-mode (gyrB) alike.
             # 00_common.smk's AMPLICON_TYPE != "ITS" guard on probe_length_stat
             # is what guarantees probe_stat is a valid key by the time we get here.
             stat = probe_stat
@@ -889,10 +916,10 @@ def overlap_stop_text(first_line: str, exp_len: int, exp_len_source: str, probe_
                       min_read_coverage_pct: float, policy_hint: str = "") -> str:
     """The message pick_trunclen prints when no pair of cuts passes the overlap check.
 
-    Used by the three resolve_policy branches of main() (raise_trunc, relax_q, error),
-    which each say in `first_line` how far their cuts got. The rest is the same for
-    all three, so that every stop gives the numbers behind the check and the settings
-    that feed it:
+    Used by the three resolve_policy stops in resolve_overlap() (raise_trunc, relax_q,
+    error) and by the stop of method: simulate in main(); each says in `first_line`
+    how far its cuts got. The rest is the same for all four, so that every stop gives
+    the numbers behind the check and the settings that feed it:
       - the read length available: how far the reads reach after primer removal,
         R1 + R2 (the ceilings left by the read-coverage cap; the log lines above name
         the sample that sets each one);
@@ -902,7 +929,9 @@ def overlap_stop_text(first_line: str, exp_len: int, exp_len_source: str, probe_
         reads are simply too short, which no setting fixes.
     `policy_hint` is an extra line for relax_q and error when the reads themselves
     would be long enough (raise_trunc would then pass).
-    Output: one text of several lines; main() writes it to the log and to stderr.
+    Output: one text of several lines; main() writes it to the log and to stderr
+    (under method: simulate a stop of the quality rule is not acted on: main() logs
+    only its first line, as the comparison next to the simulated cut).
     """
     min_total = exp_len + min_overlap
     available = max_r1 + max_r2
@@ -943,10 +972,12 @@ def resolve_overlap(resolve_policy: str, primary_r1: int, primary_r2: int, max_r
             the thresholds, the shared arguments of overlap_stop_text, and the log.
     Output: a dict with the final cuts (cut_r1, cut_r2), the threshold used (q_used),
             how they were reached (resolved_via: primary, raise_trunc or relax_q), and,
-            when no pair of cuts can merge, exit_code (3, 4, 5 or 6) and stop_text.
-            exit_code 0 means the cuts are fine.
+            when no pair of cuts can merge, exit_code 3 (raise_trunc), 4 (relax_q) or 5
+            (error) and stop_text; exit_code 6, with its stop_text, for an unknown
+            resolve_policy, which is looked at only here, when the quality cuts fail
+            the overlap check. exit_code 0 means the cuts are fine.
 
-    main() acts on the result: under method: quality a stop ends the run as before;
+    main() acts on the result: under method: quality a stop ends the run;
     under method: simulate the quality rule only serves as the comparison logged next
     to the simulated cut, so its stop is reported, not acted on. That is why this
     function returns the stop text instead of writing it as an error itself.
@@ -1157,10 +1188,12 @@ def main() -> int:
         })
         return 0
 
-    # ── Auto mode: check the settings of the method and of the filter ─
+    # ── Auto mode: check the method's settings, read the filter's ─
     # method: quality (the default) cuts from falco's quality profile; simulate
-    # simulates filterAndTrim on sampled read pairs (see the module docstring). Both
-    # are checked here, like resolve_policy, so a typo stops with a readable message.
+    # simulates filterAndTrim on sampled read pairs (see the module docstring).
+    # method and simulate_extra_overlap are checked here, before any file is read, so a
+    # typo stops with a readable message. (resolve_policy is checked only in
+    # resolve_overlap, when the quality cuts fail the overlap check.)
     method = str(p.method).strip().lower()
     if method not in ("quality", "simulate"):
         log(f"[pick_trunclen] ERROR: amplicon.trunc_len.method must be quality or simulate, "
@@ -1182,7 +1215,7 @@ def main() -> int:
     max_len = None if p.max_len is None else float(p.max_len)
     log(f"[pick_trunclen] method={method}")
 
-    # ── Change (a): which quality values do the reads carry? ─────
+    # ── Which quality values do the reads carry? ─────────────────
     # Read the first QUALITY_SCAN_READS reads of every primer-trimmed file, pool the
     # values per read direction, and say in the log what kind they are and what
     # q_threshold means on them. Nothing here changes a cut: it explains it.
@@ -1205,9 +1238,10 @@ def main() -> int:
             log(f"[pick_trunclen] WARNING: {label} {warning}")
 
     # ── Resolve the expected amplicon length (all markers but ITS) ─
-    # Needed before the read-length limits below (change b) as well as by the overlap
-    # check. ITS has no single expected length (its truncLen is overridden to 0 by
-    # dada_filter), so it keeps the old limits and skips the overlap check.
+    # Needed before the read-length limits below (the off-target floor) as well as by
+    # the overlap check. ITS has no single expected length (its truncLen is overridden
+    # to 0 by dada_filter), so its read-length limits count all reads and it skips the
+    # overlap check.
     probe_json_path = None
     exp_len = exp_len_source = None
     if amp_type != "ITS":
@@ -1235,13 +1269,15 @@ def main() -> int:
             f"got {min_read_coverage_pct}")
         return 2
 
-    # Change (b): reads shorter than half the expected amplicon length belong to a short
+    # Reads shorter than half the expected amplicon length belong to a short
     # off-target product and are left out of each sample's limit (offtarget_floor and
     # read_coverage_cap_with_floor explain why). Each sample's limit and the share of
     # its reads left out are logged, so a reader can see which samples carry the product.
     floor = offtarget_floor(exp_len) if exp_len is not None else None
     caps_r1: list[int | None] = []
     caps_r2: list[int | None] = []
+    # caps is caps_r1 in the first pass and caps_r2 in the second: the loop fills those
+    # two lists, which cap_bins_at, the empty-sample check and cap_report read below.
     for label, falco_paths, caps in (("R1", falco_r1, caps_r1), ("R2", falco_r2, caps_r2)):
         if floor is not None:
             log(f"[pick_trunclen] {label} read-length limit per sample: the length "
@@ -1315,7 +1351,7 @@ def main() -> int:
     log(f"[pick_trunclen] Ceilings after the read-coverage and all-samples gates: "
         f"R1={max_r1}, R2={max_r2}")
 
-    # Change (a), continued: say what each quality cut is based on. A cut equal to the
+    # Then say what each quality cut is based on. A cut equal to the
     # read-length limit means the median Q1 never fell below q_threshold within it, so
     # quality decided nothing and the filtering is left to max_ee and trunc_q; up to
     # v2.6.1 the log showed this only as two lines with the same numbers.
@@ -1333,8 +1369,9 @@ def main() -> int:
         log(f"[pick_trunclen] WARNING: very short primary cuts (R1={primary_r1}, R2={primary_r2}); inspect falco reports.")
 
     # ── ITS: overlap constraint not applicable — truncLen is overridden to c(0,0) ─
-    # Skip resolve_expected_length entirely (not used for ITS) and write the
-    # primary cuts so dada_filter can read them before overriding to (0, 0).
+    # ITS has no expected length (the expected-length block above skips ITS), so there
+    # is no overlap to check: write the primary cuts so dada_filter can read them
+    # before overriding to (0, 0).
     if amp_type == "ITS":
         if method == "simulate":
             # No single cut is applied to ITS, so there is nothing to simulate; the
@@ -1377,7 +1414,7 @@ def main() -> int:
                               agg_r1, agg_r2, min_total, q_threshold, q_floor,
                               stop_args, log)
 
-    # ── method: quality — write the quality rule's cuts, or stop as before ──
+    # ── method: quality — write the quality rule's cuts, or stop ──
     if method == "quality":
         if quality["exit_code"] != 0:
             log(quality["stop_text"])
@@ -1441,21 +1478,26 @@ def main() -> int:
         if option is None:
             log(f"[pick_trunclen]   extra overlap {margin} bp: no cut pair reaches {min_total + margin} bp{mark}")
         else:
-            log(f"[pick_trunclen]   extra overlap {margin} bp: best R1={option[0]}, R2={option[1]} "
-                f"keeps {pct(option[2])} of the sampled pairs{mark}")
+            option_r1, option_r2, option_kept = option
+            log(f"[pick_trunclen]   extra overlap {margin} bp: best R1={option_r1}, R2={option_r2} "
+                f"keeps {pct(option_kept)} of the sampled pairs{mark}")
 
+    # best_simulated_cuts gives (R1 cut, R2 cut, pairs kept), or None when no cut pair
+    # reaches the length asked for; best_kept is the pairs kept (0 when there is none).
     best = best_simulated_cuts(kept, min_total + extra_overlap, min_len, tolerance)
+    best_kept = 0 if best is None else best[2]
     margin_used = extra_overlap
-    if best is None or best[2] == 0:
+    if best_kept == 0:
         # The reads cannot carry the margin: fall back to the overlap rule alone, so the
         # pairs still merge, and say so.
         best = best_simulated_cuts(kept, min_total, min_len, tolerance)
+        best_kept = 0 if best is None else best[2]
         margin_used = 0
-        if best is not None and best[2] > 0:
+        if best_kept > 0:
             log(f"[pick_trunclen] WARNING: no cut pair keeps any read pair with "
                 f"{extra_overlap} bp of extra overlap; using the overlap rule alone "
                 f"({min_total} bp).")
-    if best is None or best[2] == 0:
+    if best_kept == 0:
         longest_r1 = max(m1 for m1, _m2 in pooled_pairs)
         longest_r2 = max(m2 for _m1, m2 in pooled_pairs)
         log(overlap_stop_text(

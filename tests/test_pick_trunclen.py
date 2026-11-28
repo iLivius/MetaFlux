@@ -87,7 +87,13 @@ def uniform_reads(n, length, phred=30):
 
 
 def load_picker():
-    """The picker's functions, from the script loaded WITHOUT running main()."""
+    """The picker's functions, from the script loaded WITHOUT running main(). The
+    script calls main() only when its __name__ (the name Python gives the code it runs)
+    is "__main__", the name run_script gives it; here it gets another name, so only its
+    imports, constants and function definitions run. Used instead of load_functions(),
+    which would need every function and constant these tests reach listed by name, and
+    which does not supply the modules the script imports (bisect and itertools, used by
+    longest_passing_cut)."""
     code = compile(PICK_SCRIPT.read_text(), str(PICK_SCRIPT), "exec")
     namespace = {"__name__": "pick_trunclen"}
     exec(code, namespace)
@@ -325,32 +331,32 @@ def test_no_short_reads_leave_the_limit_exactly_as_before():
 def test_longest_passing_cut_follows_filterandtrim():
     cut = load_picker()["longest_passing_cut"]
     good = [40] * 100
-    assert cut(b"A" * 100, bytes(q + 33 for q in good), 2, 2.0) == 100
+    assert cut(b"A" * 100, bytes(q + 33 for q in good), trunc_q=2, max_ee=2.0) == 100
     # truncQ: cut before the first base at Q2 or lower (base 51)
     low = good[:50] + [2] + good[51:]
-    assert cut(b"A" * 100, bytes(q + 33 for q in low), 2, 2.0) == 50
+    assert cut(b"A" * 100, bytes(q + 33 for q in low), trunc_q=2, max_ee=2.0) == 50
     # maxN 0: an N at base 31 leaves 30 bases
-    assert cut(b"A" * 30 + b"N" + b"A" * 69, bytes(q + 33 for q in good), 2, 2.0) == 30
+    assert cut(b"A" * 30 + b"N" + b"A" * 69, bytes(q + 33 for q in good), trunc_q=2, max_ee=2.0) == 30
     # maxEE: Q10 bases carry 0.1 expected errors each, so 20 of them stay within 2.05
-    assert cut(b"A" * 100, bytes([10 + 33]) * 100, 2, 2.05) == 20
+    assert cut(b"A" * 100, bytes([10 + 33]) * 100, trunc_q=2, max_ee=2.05) == 20
     # maxLen is applied to the whole read first
-    assert cut(b"A" * 100, bytes(q + 33 for q in good), 2, 2.0, max_len=90) == 0
+    assert cut(b"A" * 100, bytes(q + 33 for q in good), trunc_q=2, max_ee=2.0, max_len=90) == 0
 
 
 def test_the_cut_pair_keeps_the_most_pairs_that_still_merge():
     pick = load_picker()
     # (M_R1, M_R2) of four pairs; cuts must reach 300 bp together
     pairs = [(200, 150), (200, 120), (150, 200), (180, 180)]
-    kept = pick["survival_table"](pairs, 200)
+    kept = pick["survival_table"](pairs, longest=200)
     assert pick["kept_at"](kept, 150, 120) == 4
     assert pick["kept_at"](kept, 180, 150) == 2
     assert pick["kept_at"](kept, 201, 1) == 0
     # 180/120 keeps 3 pairs (all but (150, 200)), the most any pair reaching 300 bp can
-    assert pick["best_simulated_cuts"](kept, 300, 20) == (180, 120, 3)
-    assert pick["best_simulated_cuts"](kept, 500, 20) is None
+    assert pick["best_simulated_cuts"](kept, need=300, min_len=20) == (180, 120, 3)
+    assert pick["best_simulated_cuts"](kept, need=500, min_len=20) is None
     # With a tolerance of one pair, any cut pair keeping 2 counts as good as 3, and the
     # longest of those is 180/150 (330 bp)
-    assert pick["best_simulated_cuts"](kept, 300, 20, tolerance=1) == (180, 150, 2)
+    assert pick["best_simulated_cuts"](kept, need=300, min_len=20, tolerance=1) == (180, 150, 2)
 
 
 def test_pairs_are_sampled_over_the_whole_file(tmp_path):
@@ -361,7 +367,8 @@ def test_pairs_are_sampled_over_the_whole_file(tmp_path):
     r2 = [("A" * 100, good)] * 500 + [("A" * 10 + "N" + "A" * 89, good)] * 500
     p1 = write_text(tmp_path / "r1.fastq", fastq_text(r1))
     p2 = write_text(tmp_path / "r2.fastq", fastq_text(r2))
-    pairs = simulate_sample(p1, p2, 1000, 100, 2, 2.0, 5.0, None)
+    pairs = simulate_sample(p1, p2, n_reads=1000, n_wanted=100, trunc_q=2,
+                            max_ee_r1=2.0, max_ee_r2=5.0, max_len=None)
     assert len(pairs) == 100
     assert sum(1 for _m1, m2 in pairs if m2 == 10) == 50
 

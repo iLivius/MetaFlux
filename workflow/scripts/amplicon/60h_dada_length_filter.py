@@ -220,7 +220,7 @@ def determine_window(mode, manual_range, probe_json_path, trunclen_json_path,
     amplicon are rRNA: a missing boundary leaves rRNA on the region and makes
     it longer, never shorter. A short region is therefore a short ITS, not a
     broken one, and the reference shows how short a real one can be. So the
-    floor is the probe's "min", the shortest region in the reference (38 bp
+    floor is the probe's "min", the shortest record in the reference (38 bp
     for ITS2 and 17 bp for ITS1 in the UNITE release MetaFlux downloads),
     without the margin, which would take it below zero.
     Two things to know about that number. The UNITE records keep about 15 bp
@@ -259,13 +259,13 @@ def determine_window(mode, manual_range, probe_json_path, trunclen_json_path,
             log_fn(f"[dada_length_filter] Probe stats: q1={pj['q1']}, p95={pj['p95']}, "
                    f"median={pj['median']}, n={pj['n_amplicons']}")
             if amp_type == "ITS" and extraction_enabled:
-                # ITS after ITSx: the shortest region in the reference, no margin.
+                # ITS after ITSx: the shortest record in the reference, no margin.
                 # The log names the rule and the floor every other case would get.
                 min_len = int(pj["min"])
                 source = f"auto:ITS_probe_min_p95+{margin}"
                 reference_name = pj.get("reference_tag", "the probe reference")
                 log_fn(f"[dada_length_filter] ITS floor rule: the floor is the probe's min, "
-                       f"{min_len} bp (the shortest ITS region in {reference_name}), "
+                       f"{min_len} bp (the shortest record in {reference_name}), "
                        f"without window_margin, because ITSx has cut each ASV at the "
                        f"5.8S boundary; q1 - window_margin would give {q1_floor} bp")
             else:

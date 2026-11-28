@@ -84,7 +84,9 @@ else:  # sintax
     # removed it. Why and how, with the numbers behind the defaults, in the header
     # of 80d_coi_screens.py and on docs/amplicon/markers/coi.md.
     #   in : the length-filtered ASVs and their counts (the same files
-    #        assign_taxonomy reads), MIDORI2_COI_SINTAX, the bacterial set
+    #        assign_taxonomy reads), MIDORI2_COI_SINTAX, and the bacterial COI
+    #        homologues (BACTERIAL_COX1, whole genes; BACTERIAL_COX1_FRAGMENTS,
+    #        fragments)
     #   out: COI_SCREENS_TSV, read only by assign_taxonomy below; kept as a record
     #        of every measurement behind the two screens
     if COI_SCREENS:

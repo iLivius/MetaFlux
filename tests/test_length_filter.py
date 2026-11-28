@@ -3,7 +3,7 @@
 
 What is tested, and why it matters:
   - ITS with extraction on (ITSx ran before the filter): the floor of the auto window is
-    the probe's min, the shortest ITS region in the reference, without window_margin; the
+    the probe's min, the shortest record in the reference, without window_margin; the
     ceiling stays p95 + window_margin. Before, the floor was q1 - window_margin, 125 bp on
     the UNITE ITS2 reference, and it removed the yeasts with the shortest ITS2 of the ITS2
     test set (63-78 bp after ITSx: Candida haemulonii, Metschnikowia pulcherrima and a
@@ -30,10 +30,11 @@ probes carry the statistics of the UNITE files MetaFlux downloads; the others ar
 cached by earlier test runs. Only the length of an ASV matters to the filter, so each test
 ASV is a run of ACGT of the length the test needs. The script ends with sys.exit(main()),
 so a run that passes ends in SystemExit with code 0, which run_filter checks.
-The histogram is drawn with matplotlib, which the test environments (the CI job and the
-metagenome environment) do not have. A stand-in takes its place, as in
-test_kmer_evidence.py: it draws nothing, writes a placeholder file where the PNG would go,
-and keeps the vertical lines the script draws at the two edges of the window.
+The histogram is drawn with matplotlib, which the CI job does not install (it installs
+pytest, PyYAML and biom-format, and none of them brings matplotlib). A stand-in takes
+its place, as in test_kmer_evidence.py: it draws nothing, writes a placeholder file
+where the PNG would go, and keeps the vertical lines the script draws at the two edges
+of the window.
 """
 import json
 import sys
@@ -247,7 +248,7 @@ def test_its2_floor_is_the_shortest_reference_region(tmp_path, plot):
     assert kept == ["ASV_3", "ASV_4", "ASV_5", "ASV_6", "ASV_7", "ASV_8", "ASV_9"]
     assert columns == kept
     # The log names the rule, the reference and the floor q1 - window_margin would give.
-    assert ("ITS floor rule: the floor is the probe's min, 38 bp (the shortest ITS region "
+    assert ("ITS floor rule: the floor is the probe's min, 38 bp (the shortest record "
             "in unite_uchime_ITS2), without window_margin") in log
     assert "q1 - window_margin would give 125 bp" in log
     assert "Filter window: [38, 343]  (source: auto:ITS_probe_min_p95+50)" in log
@@ -262,7 +263,7 @@ def test_its1_floor_is_the_shortest_reference_region(tmp_path, plot):
     assert window == {"min": 17, "max": 343, "source": "auto:ITS_probe_min_p95+50"}
     assert kept == ["ASV_2", "ASV_3", "ASV_4", "ASV_5"]
     assert columns == kept
-    assert "17 bp (the shortest ITS region in unite_uchime_ITS1)" in log
+    assert "17 bp (the shortest record in unite_uchime_ITS1)" in log
     assert "q1 - window_margin would give 124 bp" in log
     assert plot.vertical_lines == [(17, "filter min (17 bp)"), (343, "filter max (343 bp)")]
 

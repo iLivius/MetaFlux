@@ -132,6 +132,30 @@ def stop_text(function, value):
     return str(stop.value)
 
 
+# ── Reading the rules of 60_dada2.smk as text ─────────────────────────────────
+
+# Several tests below check single lines of these rules (threads, memory, inputs,
+# outputs, params, conda environment). A rule file is written in Snakemake's
+# language, not plain Python, so it cannot be imported; the tests read it as text.
+DADA2_RULES = WORKFLOW / "rules" / "amplicon" / "60_dada2.smk"
+
+
+def rule_text(rule_name):
+    """The whole text of one rule in 60_dada2.smk, from `rule <name>:` to the next rule."""
+    text = DADA2_RULES.read_text()
+    rule_start = text.index(f"\nrule {rule_name}:\n")
+    next_rule = text.find("\nrule ", rule_start + 1)
+    return text[rule_start:] if next_rule == -1 else text[rule_start:next_rule]
+
+
+def rule_section(rule_name, section):
+    """The text of one section (input, output, params, ...) of a rule in 60_dada2.smk:
+    the lines after `    <section>:` up to the next section of the same rule."""
+    match = re.search(rf"^    {section}:\n(.*?)(?=^    \w+:|\Z)", rule_text(rule_name),
+                      flags=re.MULTILINE | re.DOTALL)
+    return match.group(1) if match else ""
+
+
 # ── max_consist ───────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("value", [200, 200.0, "200", " 200 ", 1])
@@ -551,25 +575,6 @@ def test_the_quality_values_have_a_file_of_their_own():
 
 # ── accept_unconverged reaches the check through the config ───────────────────
 
-DADA2_RULES = WORKFLOW / "rules" / "amplicon" / "60_dada2.smk"
-
-
-def rule_text(rule_name):
-    """The whole text of one rule in 60_dada2.smk, from `rule <name>:` to the next rule."""
-    text = DADA2_RULES.read_text()
-    rule_start = text.index(f"\nrule {rule_name}:\n")
-    next_rule = text.find("\nrule ", rule_start + 1)
-    return text[rule_start:] if next_rule == -1 else text[rule_start:next_rule]
-
-
-def rule_section(rule_name, section):
-    """The text of one section (input, output, params, ...) of a rule in 60_dada2.smk:
-    the lines after `    <section>:` up to the next section of the same rule."""
-    match = re.search(rf"^    {section}:\n(.*?)(?=^    \w+:|\Z)", rule_text(rule_name),
-                      flags=re.MULTILINE | re.DOTALL)
-    return match.group(1) if match else ""
-
-
 def test_accept_unconverged_reaches_the_check_through_the_config_only():
     # The check (60f_check_error_model.py) reads the accepted codes from the config
     # inside its job. Two lines make that work: the amplicon block of 00_common.smk
@@ -715,9 +720,10 @@ def test_the_section_order_lists_the_module_and_its_six_sections():
 
 
 def report_statement():
-    """Statement S as 60e_error_model_report.R holds it: the text between the quotes of
-    REPORT_STATEMENT_TEXT, with every run of spaces and line ends made one space (the
-    script does the same before using it)."""
+    """The report statement as 60e_error_model_report.R holds it (REPORT_STATEMENT,
+    also the description of the 'DADA2 error model' module in the MultiQC report): the
+    text between the quotes of REPORT_STATEMENT_TEXT, with every run of spaces and line
+    ends made one space (the script does the same before using it)."""
     script = REPORT_SCRIPT.read_text()
     match = re.search(r'^REPORT_STATEMENT_TEXT <- "([^"]*)"', script, flags=re.MULTILINE)
     return normalised(match.group(1))

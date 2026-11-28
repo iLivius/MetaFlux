@@ -118,9 +118,12 @@ def test_a_file_yaml_cannot_read_is_left_alone(tmp_path):
 
 def test_the_template_and_the_dry_run_configs_have_no_repeated_key():
     # The template is not checked at start-up (it is MetaFlux's own file), so it is
-    # checked here, with every config of the dry-run matrix but the one that must stop.
+    # checked here, with every config of the three groups of the dry-run matrix
+    # (.test/run_dry_runs.sh) except 16S_two_amplicon_blocks.yaml, which must stop
+    # with this check's message.
     config_files = [REPO_ROOT / "config" / "config.yaml"]
     config_files += sorted((TEST_DIR / "config").glob("*.yaml"))
+    config_files += sorted((TEST_DIR / "config" / "expected_warning").glob("*.yaml"))
     config_files += [path for path in sorted((TEST_DIR / "config" / "expected_stop").glob("*.yaml"))
                      if path != EXPECTED_STOP_CONFIG]
     assert len(config_files) > 20
@@ -129,6 +132,10 @@ def test_the_template_and_the_dry_run_configs_have_no_repeated_key():
 
 def test_the_dry_run_config_with_two_amplicon_blocks_stops_with_its_expected_text():
     # The same message the dry-run matrix looks for (the "# EXPECT:" line of the file).
-    expected = next(line for line in EXPECTED_STOP_CONFIG.read_text().splitlines()
-                    if line.startswith("# EXPECT:"))[len("# EXPECT:"):].strip()
+    expected = ""
+    for line in EXPECTED_STOP_CONFIG.read_text().splitlines():
+        if line.startswith("# EXPECT:"):
+            expected = line[len("# EXPECT:"):].strip()
+            break
+    assert expected, "no '# EXPECT:' line in the config"
     assert expected in stop_text([EXPECTED_STOP_CONFIG])

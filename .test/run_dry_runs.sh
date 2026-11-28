@@ -16,16 +16,17 @@
 #                                         line; stopping, or passing without that
 #                                         warning, is a failure.
 # Then one setting typed inline with --config, switched off and on, must change the
-# plan as it would written in a config file, and two settings of DADA2's error
-# learning typed inline must pass or stop at start-up as they would written in a
+# plan as it would if written in a config file, and two settings of DADA2's error
+# learning typed inline must pass or stop at start-up as they would if written in a
 # config file (see those sections below).
 # How: each config is dry-run from the repository root (the Snakefile needs that),
 # with the template config/config.yaml underneath it, as in a real run. The snakemake
 # command can be given with the SNAKEMAKE environment variable (default: the one on
 # PATH). No conda is needed: the --sdm conda flag is left out, which only matters
 # when jobs run, and a dry run runs none.
-# Output: one line per config on the terminal (PASS/FAIL, the number of jobs or the
-# stop message) and one log per config under .test/out/dry_run_logs/ (git-ignored).
+# Output: one line per config on the terminal (PASS/FAIL, with the number of jobs, the
+# stop message or the warning), one per inline check (PASS/FAIL, with what it planned
+# or the stop message), and one log for each under .test/out/dry_run_logs/ (git-ignored).
 # Exit code: the number of failures, so 0 means everything passed.
 # Used by .github/workflows/ci.yml; run it locally the same way:
 #     bash .test/run_dry_runs.sh

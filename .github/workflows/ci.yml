@@ -19,7 +19,7 @@
 #               what they are). A dry run runs every start-up check and plans every
 #               job without running one, which is what can be checked without the
 #               tools installed. The configs that must stop at start-up are checked
-#               for their stop message.
+#               for their stop message, and those that must warn for their warning.
 #
 # Versions are pinned to the ones the checks were verified with locally, so a new
 # release of a tool cannot silently break or change a check. Update them together

@@ -19,9 +19,10 @@ What is tested, and why it matters:
   - A cap below the default of 200 gets its own first paragraph (raising it is then the
     likely fix); the orientation line appears only under orientation: mixed.
   - A cap of 1 or 2 rounds has its own wording of how the model was still changing
-    ("in its only round", "in its last round, round 2, against ... in round 1"); the
-    forced stop with max_consist: 1 meets the first. A flat-rounds rule with a window of
-    one round (max_flat_rounds: 1) says "over the last round", not "the last 1 rounds".
+    ("in its only round", "in its last round, round 2, against ... in round 1");
+    max_consist: 1, which ends every learning run after one round, meets the first. A
+    flat-rounds rule with a window of one round (max_flat_rounds: 1) says "over the
+    last round", not "the last 1 rounds".
   - A config without the key accepts nothing, and the verdict is byte-identical between
     two runs, so a rerun of the check does not count as a change for the next run.
   - The warnings of the error-model report (error_model_report.json, written by
@@ -32,8 +33,6 @@ The script is run whole with a stand-in snakemake object (run_script in helpers.
 a learning record written to a temporary folder laid out like an output folder.
 """
 import json
-
-import pytest
 
 from helpers import SCRIPTS, fake_snakemake, run_script, write_text
 
@@ -106,7 +105,7 @@ def run_check(tmp_path, r1, r2, accepted=None, orientation="fixed", max_consist=
     return None, out, verdict_path, log_path
 
 
-def flat(text):
+def normalised(text):
     """The text with every run of spaces and line ends made one space, so that a
     phrase can be found wherever the text breaks its lines."""
     return " ".join(text.split())
@@ -132,7 +131,7 @@ def test_an_unaccepted_flat_stop_stops_the_run_with_the_whole_text(tmp_path, cap
     nested = text.index("    amplicon:\n      dada2:\n        learn_errors:\n"
                         '          accept_unconverged: ["R2:7ebe3bed"]')
     assert single < nested
-    words = flat(text)
+    words = normalised(text)
     assert "do not paste a second amplicon: block" in words
     assert f"{out}/stats/dada2/error_model_fit_R2.png" in text
     assert f"{out}/stats/dada2/error_model_convergence.png" in text
@@ -148,7 +147,8 @@ def test_an_unaccepted_flat_stop_stops_the_run_with_the_whole_text(tmp_path, cap
     assert "41.5" in words and "(round 2: 1.53)" in words and "changed by 0.0097" in words
     assert "0.04 %" in words
     assert "R1:0a55be94" not in text.split("To go on")[1]   # the converged model needs no code
-    # The first and the last line say where the text is kept.
+    # The first paragraph and the last line say where the text is kept.
+    assert str(log) in text.split("\n\n")[0]
     assert str(log) in lines[-1]
     # The log holds the same text; nothing went to the terminal before the exit, and
     # no verdict was written.
@@ -171,8 +171,8 @@ def test_a_listed_code_accepts_that_model(tmp_path, capsys):
 def test_a_code_as_written_in_the_run_config_still_accepts_its_model(tmp_path, capsys):
     # 00_common.smk normalises the list at start-up and writes it back into the config
     # the check reads. Should that list ever arrive as written in the run config, the
-    # check normalises it itself: a single code without brackets is one code (not eight
-    # characters), and other capitals name the same model.
+    # check normalises it itself: a single code without brackets is one code (not a set
+    # of its single characters), and other capitals name the same model.
     single_text = {"amplicon": {"dada2": {"learn_errors": {"accept_unconverged": " r2:7EBE3BED "}}}}
     stop, out, verdict, log = run_check(tmp_path / "text", converged_part("R1:0a55be94"),
                                         flat_part("R2:7ebe3bed"), config=single_text)
@@ -207,18 +207,19 @@ def test_a_low_cap_comes_first_and_has_no_flat_rounds_sentence(tmp_path):
     text = str(stop.code)
     paragraphs = text.split("\n\n")
     assert paragraphs[1].startswith("Your limit of 10 rounds")
-    words = flat(text)
+    words = normalised(text)
     assert "used all 10 rounds it is allowed" in words
     assert "by 0.00302 in its last round, against 48.5 and 3.05 in rounds 1 and 2" in words
     assert "0.04 %" not in words
 
 
 def test_a_cap_of_one_round_has_its_own_wording(tmp_path):
-    # max_consist: 1, the forced stop of the validation: one round, so "the one round it
-    # is allowed" and "in its only round" (no round 2 to compare with).
+    # max_consist: 1 ends every learning run after one round (the quickest way to see
+    # this stop in a real run): "the one round it is allowed" and "in its only round"
+    # (no round 2 to compare with).
     stop, out, verdict, log = run_check(tmp_path, converged_part("R1:0a55be94"),
                                         cap_part("R2:1dd0b484", 1), max_consist=1)
-    words = flat(str(stop.code))
+    words = normalised(str(stop.code))
     assert "learnErrors used the one round it is allowed (amplicon.dada2.learn_errors.max_consist)" in words
     assert "the model was still changing: by 48.5 in its only round." in words
     assert words.count("Your limit of 1 round (amplicon.dada2.learn_errors.max_consist)") == 1
@@ -228,7 +229,7 @@ def test_a_cap_of_one_round_has_its_own_wording(tmp_path):
 def test_a_cap_of_two_rounds_names_both_rounds(tmp_path):
     stop, out, verdict, log = run_check(tmp_path, converged_part("R1:0a55be94"),
                                         cap_part("R2:a5dd15a5", 2), max_consist=2)
-    words = flat(str(stop.code))
+    words = normalised(str(stop.code))
     assert "learnErrors used all 2 rounds it is allowed" in words
     assert "by 3.05 in its last round, round 2, against 48.5 in round 1." in words
     assert "Your limit of 2 rounds" in words
@@ -240,13 +241,13 @@ def test_a_flat_stop_with_a_window_of_one_round_says_the_last_round(tmp_path):
     part = flat_part("R2:7ebe3bed")
     stop, out, verdict, log = run_check(tmp_path, converged_part("R1:0a55be94"), part,
                                         max_flat_rounds=1)
-    words = flat(str(stop.code))
+    words = normalised(str(stop.code))
     assert "(amplicon.dada2.learn_errors.max_flat_rounds: 1)" in words
     assert "fell by less than 10 % over the last round." in words
     assert "last 1 rounds" not in words
     # With the default window the number is given.
     stop = run_check(tmp_path / "default", converged_part("R1:0a55be94"), part)[0]
-    assert "fell by less than 10 % over the last 20 rounds." in flat(str(stop.code))
+    assert "fell by less than 10 % over the last 20 rounds." in normalised(str(stop.code))
 
 
 def test_both_directions_unaccepted_need_both_codes(tmp_path):
@@ -264,7 +265,7 @@ def test_the_orientation_line_appears_under_mixed_only(tmp_path):
     mixed_stop = run_check(tmp_path / "mixed", converged_part("R1:0a55be94"),
                            flat_part("R2:7ebe3bed"), orientation="mixed")[0]
     assert "/stats/orientation/" not in str(fixed_stop.code)
-    assert "/stats/orientation/ how many pairs each pass kept" in flat(str(mixed_stop.code))
+    assert "/stats/orientation/ how many pairs each pass kept" in normalised(str(mixed_stop.code))
 
 
 def test_a_config_without_the_key_accepts_nothing(tmp_path):
@@ -275,11 +276,11 @@ def test_a_config_without_the_key_accepts_nothing(tmp_path):
 
 
 def test_the_verdict_is_byte_identical_between_two_runs(tmp_path):
-    first = run_check(tmp_path / "a", converged_part("R1:0a55be94"),
-                      flat_part("R2:7ebe3bed"), accepted=["R2:7ebe3bed"])[2].read_bytes()
-    second = run_check(tmp_path / "b", converged_part("R1:0a55be94"),
-                       flat_part("R2:7ebe3bed"), accepted=["R2:7ebe3bed"])[2].read_bytes()
-    assert first == second
+    stop_a, out_a, verdict_a, log_a = run_check(tmp_path / "a", converged_part("R1:0a55be94"),
+                                                flat_part("R2:7ebe3bed"), accepted=["R2:7ebe3bed"])
+    stop_b, out_b, verdict_b, log_b = run_check(tmp_path / "b", converged_part("R1:0a55be94"),
+                                                flat_part("R2:7ebe3bed"), accepted=["R2:7ebe3bed"])
+    assert verdict_a.read_bytes() == verdict_b.read_bytes()
 
 
 def test_the_warnings_of_the_report_become_a_note(tmp_path, capsys):

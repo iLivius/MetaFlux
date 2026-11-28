@@ -8,10 +8,11 @@
 #                    probe_exclude_second_site): products that still hold a second
 #                    full-length forward-primer site are left out of the statistics,
 #                    because their start is not the real forward-primer site (see
-#                    40a_amplicon_probe.py). How many that are depends on the primers:
-#                    on SILVA 144, 6.3 % of the 16S products with 341F/805R (p95 582
-#                    -> 429 bp), 0.69 % with 799F/1175R (V5-V7) and 0.15 % with
-#                    515F/806R (V4); 17 % of the rpoB products.
+#                    40a_amplicon_probe.py). The share left out depends on the primers:
+#                    on SILVA 144, 6.3 % of the 16S products with 341F/805R (with
+#                    them the 95th percentile of the product lengths is 582 bp,
+#                    without them 429 bp), 0.69 % with 799F/1175R (V5-V7) and 0.15 %
+#                    with 515F/806R (V4); on FROGS, 17 % of the rpoB products.
 #
 # direct mode (ITS, gyrB): measure lengths directly from a reference that is
 #                    ALREADY amplicon-length — UNITE UCHIME's pre-extracted

@@ -6,8 +6,9 @@
 # What it does: nothing of its own. It hands DADA2's transition counts to DADA2's default
 # error function, loessErrfun, and returns that table unchanged. A run with
 # error_model: custom and this function therefore learns the same error models as a run
-# with error_model: loess (same model codes, same ASV tables), which is how the hook was
-# checked. A function of your own replaces the body with your own fit.
+# with error_model: loess (same model codes, same ASV tables), which is how
+# error_model: custom was checked. A function of your own replaces the body with your
+# own fit.
 #
 # The contract is DADA2's errorEstimationFunction, so the same function works in plain
 # DADA2: learnErrors(files, errorEstimationFunction = loess_wrapper).

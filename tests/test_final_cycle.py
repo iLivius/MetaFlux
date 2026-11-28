@@ -64,7 +64,7 @@ PROGRAM = SCRIPTS / "amplicon" / "30a_final_cycle.py"
 PREPROCESS_SMK = WORKFLOW / "rules" / "amplicon" / "30_preprocess.smk"
 
 program = load_functions(PROGRAM, [
-    "SCAN_READS", "FINAL_CYCLE_LENGTHS", "SETTINGS", "TRUNCATION_STATES",
+    "SCAN_READS", "FINAL_CYCLE_LENGTHS", "TRUNCATION_STATES",
     "open_fastq", "longest_read_length", "decide",
 ])
 checks = load_functions(COMMON_SMK, ["_trim_final_cycle_setting", "_as_in_a_config_file",
@@ -258,7 +258,7 @@ def test_a_mistyped_truncation_word_or_a_missing_word_stops_the_program(tmp_path
                             capture_output=True, text=True)
     assert result.returncode != 0
     assert result.stdout == ""
-    assert "usage: 30a_final_cycle.py" in result.stderr
+    assert "[trim_primers] 30a_final_cycle.py takes four words, got 3:" in result.stderr
 
 
 # ── The start-up check ────────────────────────────────────────────────────────

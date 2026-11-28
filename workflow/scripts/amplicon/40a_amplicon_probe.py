@@ -120,8 +120,9 @@ ref_tag     = str(p.ref_tag)
 # Mitochondria and Eukaryota: organelle and eukaryote SSU amplified in silico by
 # bacterial primers are often much longer (insertions), and SILVA 144 carries
 # about eight times more of them than 138.2 — enough to move p95 from 385 to 390 bp
-# for 799F/1175R (386 to 397 bp without pass 3), and with it truncLen, although these are exactly the sequences
-# the taxonomy filter removes later. The amplicons FASTA still contains them.
+# for 799F/1175R (386 to 397 bp without pass 3), and with it truncLen, although
+# these are exactly the sequences the taxonomy filter removes later. The amplicons
+# FASTA still contains them.
 exclude_taxa = {str(t) for t in (p.exclude_taxa or [])}
 # Whether pass 3 runs: leave out of the statistics every product that holds a second
 # full-length forward-primer site (marker pack field probe_exclude_second_site; true
@@ -234,7 +235,7 @@ def pct(sorted_lengths: list[int], p: float) -> int:
 
 
 # ── The stop text when the PCR-mode probe has no length left to measure ──
-def no_lengths_message(n_products: int, n_second_site: int, n_excluded: int,
+def no_lengths_message(n_all_products: int, n_second_site: int, n_excluded: int,
                        excluded_taxa: list[str]) -> str:
     """The ERROR text of the PCR-mode probe when no product is left for the statistics.
 
@@ -246,16 +247,16 @@ def no_lengths_message(n_products: int, n_second_site: int, n_excluded: int,
         Mitochondria), some perhaps after pass 3. This case used to get the first
         text, which sent the user to check primers and orientation for a probe that
         had in fact found products.
-    n_products counts every in-silico product; n_second_site and n_excluded are those
-    that pass 3 and the lineage list removed; excluded_taxa is the list itself.
+    n_all_products counts every in-silico product; n_second_site and n_excluded are
+    those that pass 3 and the lineage list removed; excluded_taxa is the list itself.
     The first two texts are word for word those of earlier versions.
     """
-    if n_products == 0:
+    if n_all_products == 0:
         return ("[amplicon_probe] ERROR: no reference sequences had both primers. "
                 "Check primer sequences against the reference DB orientation and "
                 "primer error tolerance.")
-    if n_second_site == n_products:
-        return (f"[amplicon_probe] ERROR: each of the {n_products} in-silico "
+    if n_second_site == n_all_products:
+        return (f"[amplicon_probe] ERROR: each of the {n_all_products} in-silico "
                 "products holds a second full-length forward-primer site, so none is "
                 "left to measure the amplicon length from. Set amplicon.expected_length "
                 "to a number, and length_filter.mode: manual with a range, for these "
@@ -264,7 +265,7 @@ def no_lengths_message(n_products: int, n_second_site: int, n_excluded: int,
                f"statistics (probe_exclude_taxa: {', '.join(sorted(excluded_taxa))})")
     if n_second_site:
         reasons += f", and {n_second_site} hold a second full-length forward-primer site"
-    return (f"[amplicon_probe] ERROR: the primers gave {n_products} in-silico products, "
+    return (f"[amplicon_probe] ERROR: the primers gave {n_all_products} in-silico products, "
             f"but none is left to measure the amplicon length from: {reasons}. Check that "
             "the primers target the marker's own organisms, or set "
             "amplicon.expected_length to a number, and length_filter.mode: manual with a "
@@ -370,7 +371,9 @@ if probe_mode == "pcr":
         # the statistics read (kept or left out by the lineage list). No product left:
         # the text says which of the three reasons applies (no_lengths_message).
         n_all_products = n_second_site + len(lengths) + n_excluded
-        log.write(f"\n{no_lengths_message(n_all_products, n_second_site, n_excluded, sorted(exclude_taxa))}\n")
+        stop_text = no_lengths_message(n_all_products, n_second_site, n_excluded,
+                                       sorted(exclude_taxa))
+        log.write(f"\n{stop_text}\n")
         log.close()
         sys.exit(2)
 

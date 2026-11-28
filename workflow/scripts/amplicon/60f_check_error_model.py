@@ -51,8 +51,9 @@ import json
 import sys
 from pathlib import Path
 
-# MetaFlux's default cap on rounds (config/config.yaml); a cap below it gets its own
-# first paragraph in the stop text, because raising it is then the likely fix.
+# MetaFlux's default cap on rounds (config/config.yaml). When a model that was not
+# accepted stopped at a cap below it, the stop text gives that a paragraph of its own,
+# right after the opening one, because raising the cap is then the likely fix.
 DEFAULT_MAX_CONSIST = 200
 
 
@@ -224,8 +225,8 @@ def stop_text(record, status, accepted, out, log_path, orientation):
 
     Returns
     -------
-    str: the paragraphs, separated by blank lines; the first and the last line each
-    say where the text is kept, so that either one, read alone, leads to the log.
+    str: the paragraphs, separated by blank lines; the first paragraph and the last line
+    each say where the text is kept, so that either one, read alone, leads to the log.
     """
     unaccepted = [d for d in ("R1", "R2") if status[d] == "unaccepted"]
     unaccepted_codes = [record[d]["model_code"] for d in unaccepted]
@@ -327,9 +328,10 @@ def stop_text(record, status, accepted, out, log_path, orientation):
         f"    accept_unconverged: [{codes_list}]\n"
         "It belongs under amplicon: -> dada2: -> learn_errors:. Put it inside the amplicon: "
         "block your\nrun config already has (replace an accept_unconverged line that is "
-        "already there); do not paste a\nsecond amplicon: block, because YAML keeps only "
-        "the last of two blocks with the same name, and your\nother amplicon settings would "
-        "be lost. In a run config that has none of these blocks yet:\n"
+        "already there); do not paste a\nsecond amplicon: block: YAML keeps only the last of "
+        "two blocks with the same name, and your other\namplicon settings would be lost "
+        "(MetaFlux stops at start-up when it finds one). In a run config\nthat has none of "
+        "these blocks yet:\n"
         "    amplicon:\n"
         "      dada2:\n"
         "        learn_errors:\n"
@@ -363,6 +365,8 @@ def report_warnings_note(report_path, out):
     str or None: the note, naming how many warnings there are and the first one; a
     note that the file could not be read; or None when the report has no warnings.
     """
+    # OSError: the file cannot be read; ValueError: it is not JSON; AttributeError: it
+    # is JSON but not an object of named fields (a list, for example), so .get() fails.
     try:
         warnings = json.loads(Path(report_path).read_text()).get("warnings") or []
     except (OSError, ValueError, AttributeError) as error:

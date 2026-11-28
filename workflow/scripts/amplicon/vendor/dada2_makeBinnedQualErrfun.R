@@ -21,7 +21,8 @@
 #
 # Who uses it: workflow/scripts/amplicon/60_error_functions.R, the list of the error
 # functions MetaFlux can learn with, wraps it as the function called "binned". The
-# wrapper (binned_anchors_with_data there) hands it only given values that hold bases in
+# wrapper (the fit of the binned entry there, which picks the values with
+# binned_anchors_with_data) hands it only given values that hold bases in
 # the counts, because a given value without bases makes it skip the straight lines on
 # both sides of that value. The skipped stretch then gets missing rates (DADA2 fails on
 # them) when fitted lines lie on both sides of it, and otherwise a flat copy of the
@@ -29,11 +30,13 @@
 # 60d_learn_errors.R (rule learn_errors) and 60e_error_model_report.R (rule
 # error_model_report) source this file first, then 60_error_functions.R.
 #
-# Why the file is here: MetaFlux pins dada2 1.34.0 (workflow/envs/dada2.yaml), and this
-# function first appeared in dada2 1.36.0. It is self-contained base R (it calls no
-# other DADA2 code), so it is copied here instead of moving MetaFlux to a newer DADA2:
-# keeping 1.34.0 keeps both DADA2 environments (dada2.yaml and taxonomy.yaml) and every
-# number of a run on continuous quality values (MiSeq) as it was.
+# Why the file is here: MetaFlux pins dada2 1.34.0 (in the pin file of dada2.yaml,
+# workflow/envs/dada2.linux-64.pin.txt), and this function first appeared in dada2
+# 1.36.0. It is self-contained base R (it calls no other DADA2 code), so it is copied
+# here instead of moving MetaFlux to a newer DADA2: keeping 1.34.0 leaves dada2.yaml and
+# taxonomy.yaml unchanged, and every number of a run on continuous quality values
+# (MiSeq) as it was; dada2_custom.yaml, the environment for an error function of the
+# user's own, holds the same dada2 build in its own pin file.
 #
 # Source: dada2 1.38.0 from Bioconductor 3.22
 #   https://bioconductor.org/packages/3.22/bioc/src/contrib/dada2_1.38.0.tar.gz

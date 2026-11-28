@@ -20,8 +20,13 @@
 #   - for shotgun mode: which profiler turns the cleaned reads into taxon tables
 #     (shotgun.profiler: kraken2, sylph or both), the Kraken2/Bracken settings, the
 #     sylph databases and lineage tables, and the PhiX/host decontamination toggles
-#   - for sylph: sample names it cannot use, and out_dirs that already hold another
-#     profiler's results (both checked right after sample discovery)
+#   - sample names that R or pandas would read back as numbers, missing values or
+#     true/false (a stop in amplicon mode and with sylph, a warning with profiler:
+#     kraken2), and, in shotgun mode, out_dirs that already hold another profiler's
+#     results (both checked right after sample discovery)
+#   - a key written twice in a run config, the settings of DADA2's error learning
+#     except nbases (amplicon.dada2.learn_errors), and a second-read file (_R2 or _2)
+#     for every sample found in fastq_dir, all checked before any job
 #   - whether the keep/discard taxon-filter tokens can match the tables this run
 #     writes (amplicon; shotgun when Kraken2 runs), checked before any job
 #   - which rule files the Snakefile leaves out of this run (SKIP_RULE_FILES)
@@ -136,10 +141,12 @@ update_config(config, _as_in_a_config_file(dict(_config_settings.config or {})))
 # workflow.overwrite_configfiles) is read once more, before any setting is used, with
 # the same loader plus one check: it stops at the first key written twice in one block.
 # The run then stops with the file, the key and the two lines. The template
-# config/config.yaml is not read here: it is MetaFlux's own file, and a test checks
-# that it has no repeated key. A file this loader cannot read is left alone, because
-# Snakemake has read it already (a JSON file indented with tabs, for one: JSON allows
-# tabs, YAML does not).
+# config/config.yaml, loaded by the configfile: line of the Snakefile, is not on that
+# list, so it is read here only when it is also given with --configfile (as the quick
+# start does after editing it in place). As shipped it needs no check: it is
+# MetaFlux's own file, and a test checks that it has no repeated key. A file this
+# loader cannot read is left alone, because Snakemake has read it already (a JSON file
+# indented with tabs, for one: JSON allows tabs, YAML does not).
 class _RepeatedKey(Exception):
     """A key written twice in one block of a YAML file: the key and its two lines."""
 
@@ -216,7 +223,7 @@ _check_no_repeated_keys(workflow.overwrite_configfiles)
 # primers.orientation, taxonomy.method).
 _mode_value = config["mode"]
 if not isinstance(_mode_value, str) or _mode_value.lower() not in ("amplicon", "shotgun"):
-    sys.exit(f"config.mode must be 'amplicon' or 'shotgun' (got: {_mode_value!r})")
+    sys.exit(f"[MetaFlux] config.mode must be 'amplicon' or 'shotgun' (got: {_mode_value!r})")
 MODE = _mode_value.lower()
 
 # Rule files the Snakefile leaves out of this run (see the include loop there). It
@@ -1180,9 +1187,12 @@ def _trim_final_cycle_setting(value):
     What it is for: an Illumina run sequences one cycle more than the read length it is
     set up for (2 x 151, 2 x 251, 2 x 301 cycles), and the base calls of that extra last
     cycle are poor. Rule trim_primers (30_preprocess.smk) can remove the last base of
-    every read before Cutadapt looks for the primers: with auto (the default) when the
-    longest read of a sample's R1 or R2 file is 76, 101, 151, 251 or 301 bp, with true
-    always, with false never, as up to v2.6.1. That decision is made per file when the
+    every read before Cutadapt looks for the primers: with auto (the default), per
+    sample and read direction, when DADA2 does not cut that direction to a fixed
+    length (ITS; the other markers only with trunc_len.mode: manual and a cut of 0;
+    see _read_direction_truncation below) and the longest of the first 10,000 reads
+    of its R1 or R2 file is 76, 101, 151, 251 or 301 bp; with true always; with
+    false never, as up to v2.6.1. That decision is made per file when the
     rule runs (workflow/scripts/amplicon/30a_final_cycle.py); here the value is checked.
     Input: the value as YAML read it from the config. YAML reads true and false (and
     yes and no) as booleans; the inline --config conversion at the top of this file
@@ -1222,8 +1232,10 @@ def _read_direction_truncation(amplicon_type, trunc_cfg, direction):
     Output: "untruncated" for ITS, whose truncLen 60b_dada_filter.R always sets to 0, 0,
     and, on the other markers, for trunc_len.mode: manual with a cut of 0 for that
     direction (0 means no cut in DADA2); "truncated" for every other case: a cut chosen
-    by pick_trunclen (mode auto) or a manual cut above 0. A manual cut that is missing or
-    is not a whole number counts as truncated: pick_trunclen stops the run on it.
+    by pick_trunclen (mode auto) or a manual cut above 0. A manual cut that is missing,
+    or text that is not a whole number, counts as truncated: pick_trunclen stops the
+    run on it. A decimal number is cut down by int(), here as in pick_trunclen
+    (250.5 -> 250, 0.5 -> 0).
     The mode and the manual cut are read the way pick_trunclen reads them (the exact
     word "manual"; int() of the cut), so the two always agree.
     """
@@ -1306,11 +1318,12 @@ def _max_consist_setting(value):
     """Check amplicon.dada2.learn_errors.max_consist and return it as an int >= 1.
 
     What it is for: the most rounds learnErrors may run per read direction (DADA2's
-    MAX_CONSIST). Rule learn_errors passes it to the script (60d_learn_errors.R), which
-    used to read it with as.integer(), and that went wrong without a word: 0 or less
-    makes DADA2 hand back its rough starting estimate as the model, a fraction is cut
-    down (2.5 becomes 2), and Inf or text becomes a missing value, which fails at the
-    end of the first round. So the value is checked here instead.
+    MAX_CONSIST). Rule learn_errors passes it to its script (60d_learn_errors.R), which
+    reads it with as.integer(), as rule dada_seqtab did up to v2.6.1. Unchecked, that
+    goes wrong without a word: 0 or less makes DADA2 hand back its rough starting
+    estimate as the model, a fraction is cut down (2.5 becomes 2), and Inf or text
+    becomes a missing value, which fails at the end of the first round. So the value is
+    checked here first.
     Input: the value as YAML read it from the config.
     Output: the int; the amplicon block stores it in LEARN_ERRORS_MAX_CONSIST.
     Accepted and refused: as in _whole_number above, with a smallest value of 1.
@@ -1403,8 +1416,8 @@ def _accept_unconverged_setting(value):
     direction digit, a colon, then 8 lower-case characters from 0-9 and a-f
     ("r2:0A55BE94" -> "R2:0a55be94"); the amplicon block stores it in
     ACCEPT_UNCONVERGED and writes it back into the config, where the check reads it.
-    Refused, with a message that says what is allowed: true or false (an older draft
-    of this setting was an on/off switch, which would accept any model, however
+    Refused, with a message that says what is allowed: true or false (a natural guess
+    for a setting named accept_..., but an on/off switch would accept any model, however
     often the data change); a block, a number, or a list item that is not a code
     (R3:..., 7 characters, a dash instead of the colon, a number).
     """
@@ -1680,11 +1693,11 @@ def _learn_errors_block(amp_cfg):
     as empty (null, None in Python), and the merge then replaces the template's whole
     block with that None. Every value of the template under it is lost: nbases, which
     rule learn_errors reads directly, and for an empty dada2: block also max_ee, trunc_q
-    and the other values rule params read. MetaFlux used to fail a few lines later with a
-    bare Python error ('NoneType' object has no attribute 'get'). The stop text of
-    check_error_model tells users to create a learn_errors: block holding only
-    accept_unconverged, and commenting that one line out later is a natural edit, hence
-    a message that says what happened and what to do.
+    and the other values rule params read. Without this check MetaFlux would fail a few
+    lines later with a bare Python error ('NoneType' object has no attribute 'get').
+    The stop text of check_error_model tells users to create a learn_errors: block
+    holding only accept_unconverged, and commenting that one line out later is a
+    natural edit, hence a message that says what happened and what to do.
     Input: amp_cfg, config["amplicon"] after the merge (a dict).
     Output: the learn_errors dict, the very one stored in the config (so that what the
     amplicon block writes into it reaches every job that reads the config); stops the
@@ -1956,7 +1969,7 @@ if MODE == "amplicon":
     _req_type = amp_cfg["type"]
     # Not text (empty, a number such as 16, a list): no marker can match, same message.
     if not isinstance(_req_type, str) or _req_type.upper() not in _marker_by_ci:
-        sys.exit(f"amplicon.type must be one of {sorted(MARKERS)} (got: {_req_type!r})")
+        sys.exit(f"[MetaFlux] amplicon.type must be one of {sorted(MARKERS)} (got: {_req_type!r})")
     AMPLICON_TYPE = _marker_by_ci[_req_type.upper()]
 
     # its_region is read for every marker but only ITS uses it. Text is upper-cased; a
@@ -1968,7 +1981,7 @@ if MODE == "amplicon":
     else:
         ITS_REGION = _its_region_value
     if AMPLICON_TYPE == "ITS" and ITS_REGION not in ("ITS1", "ITS2"):
-        sys.exit(f"amplicon.its_region must be 'ITS1' or 'ITS2' (got: {ITS_REGION!r})")
+        sys.exit(f"[MetaFlux] amplicon.its_region must be 'ITS1' or 'ITS2' (got: {ITS_REGION!r})")
 
     # The active marker's profile — the single source for every dispatch below.
     PROFILE = MARKERS[AMPLICON_TYPE]
@@ -1996,7 +2009,7 @@ if MODE == "amplicon":
     else:
         ORIENTATION = _orientation_value
     if ORIENTATION not in ("fixed", "mixed"):
-        sys.exit(f"amplicon.primers.orientation must be 'fixed' or 'mixed' (got: {ORIENTATION!r})")
+        sys.exit(f"[MetaFlux] amplicon.primers.orientation must be 'fixed' or 'mixed' (got: {ORIENTATION!r})")
 
     # ── The extra last sequencing cycle (amplicon.cutadapt.trim_final_cycle) ──
     # Whether rule trim_primers removes the last base of every read before it looks for
@@ -2448,7 +2461,7 @@ if MODE == "amplicon":
         TAXONOMY_METHOD = _method_value
     if TAXONOMY_METHOD not in ("rdp", "sintax"):
         sys.exit(
-            f"amplicon.taxonomy.method must be 'rdp' or 'sintax' "
+            f"[MetaFlux] amplicon.taxonomy.method must be 'rdp' or 'sintax' "
             f"(got: {_method_value!r})"
         )
     # A marker with no SINTAX reference (gyrB, rpoB) can only be classified by rdp.
@@ -3084,7 +3097,8 @@ else:  # MODE == "shotgun"
     # section and still be run in shotgun mode, where that section is never read). ──
     # Only primer fields that name a file of the user's own count: an empty field, or
     # the template's /path/to/ placeholder, gets no note (_primer_fields_set_by_user,
-    # above the amplicon globals, says why). The text of the note is unchanged.
+    # above the amplicon globals, says why). Keep the text of the note word for word:
+    # docs/getting-started/choosing-a-mode.md quotes it.
     if _primer_fields_set_by_user(config.get("amplicon")):
         sys.stderr.write(
             "[MetaFlux] warning: mode=shotgun but amplicon.primers fields are set — they will be ignored\n"
@@ -4004,9 +4018,10 @@ for _s in SAMPLES:
 # The number test mirrors pandas, not Python's float(): float() also accepts
 # underscores ('12_3' -> 123.0), but pandas keeps '12_3', '2019_05' or '1_000' as text,
 # so those names are fine. pandas is not pinned by sylph-tax, so the test errs on the
-# safe side (every name that pandas 3 reads as a number is refused, even when it would
-# survive the round trip, like '1'). SRA run accessions (SRR10043840) always pass: they
-# start with letters.
+# safe side: every name that pandas 3 reads as a number is caught (a stop in amplicon
+# mode and with sylph, a warning with profiler: kraken2), even when it would survive
+# the round trip, like '1'. SRA run accessions (SRR10043840) always pass: they start
+# with letters.
 
 # pandas' default missing-value words (read_csv na_values). Several contain
 # characters BAD_CHARS already refuses; they are kept so the list stays complete.
@@ -4051,8 +4066,9 @@ if MODE == "shotgun" and RUN_SYLPH:
         sys.exit(f"[MetaFlux] shotgun.profiler: {PROFILER} cannot use these sample names: {_bad_names}. "
                  f"sylph-tax reads sample names with pandas, which rewrites names that look like numbers "
                  f"or missing values (tested: '001' becomes '1', samples '01' and '1' end up summed in one "
-                 f"file, 'NA' is dropped). Rename the FASTQ files so each name contains a letter (e.g. "
-                 f"001_R1.fastq.gz -> S001_R1.fastq.gz), or use profiler: kraken2.")
+                 f"file, 'NA' is dropped). Rename the FASTQ files so that each name starts with a letter "
+                 f"and is not a word such as NA, None, nan, inf or true (e.g. 001_R1.fastq.gz -> "
+                 f"S001_R1.fastq.gz), or use profiler: kraken2.")
 
 if MODE == "amplicon":
     _bad_names = _names_read_as_numbers(SAMPLES)
@@ -4061,8 +4077,9 @@ if MODE == "amplicon":
                  f"R and pandas read names that look like numbers or missing values back as numbers "
                  f"or missing values, MetaFlux's own rdp taxonomy step included (tested: '002' becomes "
                  f"2, and samples '01' and '1' become one name), so the samples would no longer match "
-                 f"their reads or their metadata. Rename the FASTQ files so each name contains a "
-                 f"letter (e.g. 001_R1.fastq.gz -> S001_R1.fastq.gz).")
+                 f"their reads or their metadata. Rename the FASTQ files so that each name starts with a "
+                 f"letter and is not a word such as NA, None, nan, inf or true (e.g. 001_R1.fastq.gz -> "
+                 f"S001_R1.fastq.gz).")
 
 if MODE == "shotgun" and PROFILER == "kraken2":
     _bad_names = _names_read_as_numbers(SAMPLES)
@@ -4071,8 +4088,9 @@ if MODE == "shotgun" and PROFILER == "kraken2":
                          f"{_bad_names}. MetaFlux keeps them as given, but pandas and R read them back as "
                          f"numbers or missing values when they load the tables ('01' and '1' both become 1, "
                          f"'NA' a missing value), so the samples may no longer match their metadata. "
-                         f"Renaming the FASTQ files so each name contains a letter avoids this (e.g. "
-                         f"001_R1.fastq.gz -> S001_R1.fastq.gz).\n")
+                         f"Renaming the FASTQ files so that each name starts with a letter and is not a word "
+                         f"such as NA, None, nan, inf or true avoids this (e.g. 001_R1.fastq.gz -> "
+                         f"S001_R1.fastq.gz).\n")
 
 # ── Output folders that already hold results of another profiler ──
 # Snakemake decides what to run from the files in out_dir. The trimmed reads both

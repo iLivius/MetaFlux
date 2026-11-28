@@ -79,7 +79,9 @@
 #     written for MetaFlux and is under MetaFlux's MIT license.
 #
 # R packages: none beyond base R. Nothing here draws random numbers, so the same counts
-# always give the same table, as DADA2 needs to see a round repeat.
+# always give the same table. That matters twice: DADA2 counts the learning as converged
+# only when a round gives back a table it has seen before, and MetaFlux's report refits
+# the function on the counts behind the saved model and expects the same table back.
 
 
 # ---- makeBinnedQualErrfun, DADA2 1.38.0 (LGPL; see "Source and license" above) ----

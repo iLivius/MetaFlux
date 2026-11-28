@@ -26,9 +26,10 @@ do; the CI uses `pip install snakemake==9.23.1`):
 bash .test/run_dry_runs.sh
 ```
 
-One line per config says PASS or FAIL with the number of jobs planned or the stop
-message; the full Snakemake output of each config is kept under `.test/out/dry_run_logs/`
-(git-ignored). The exit code is the number of failures. To dry-run one config by hand:
+One line per config says PASS or FAIL with the number of jobs planned, the stop message
+or the warning; the full Snakemake output of each config is kept under
+`.test/out/dry_run_logs/` (git-ignored). The exit code is the number of failures. To
+dry-run one config by hand:
 
 ```bash
 snakemake -n --cores 1 --configfile .test/config/16S_rdp_silva144.yaml
@@ -48,15 +49,16 @@ snakemake -n --cores 1 --configfile .test/config/16S_rdp_silva144.yaml
 | `stubs/sylph/`, `stubs/sylph_taxonomy/` | Stand-in sylph database files and sylph-tax lineage tables (see below). |
 | `stubs/host/host_standin.fa.gz` | A made-up 300 bp "host genome", so that the host-removal rules appear in one shotgun plan. |
 | `custom_error_functions/loess_wrapper.R` | A minimal error function of your own (experimental `error_model: custom`): it hands DADA2's transition counts to `loessErrfun` and returns its table unchanged. Used by `16S_custom_error_function` and shown as the example on the documentation page of the error model. |
-| `custom_error_functions/binned_from_counts.R` | An error function of your own with a fit of its own: DADA2's binned fit, with every quality score of the counts at which all four true bases have bases as a bin. It carries an unchanged copy of `makeBinnedQualErrfun` (DADA2 1.38.0, under DADA2's license), which DADA2 1.34.0 lacks. Shown as an example on the documentation page of the error model; no test or dry run uses it. |
+| `custom_error_functions/binned_from_counts.R` | An error function of your own that takes its bins from the counts: DADA2's binned fit, `makeBinnedQualErrfun`, with a bin at every quality score at which all four true bases have bases, plus the lowest and the highest score with any bases. It carries an unchanged copy of `makeBinnedQualErrfun` (DADA2 1.38.0, under DADA2's license), which DADA2 1.34.0 lacks. Shown as an example on the documentation page of the error model; no test or dry run uses it. |
 | `custom_error_functions/monotone_gam.R` | An error function of your own built on a monotone GAM (R package scam): per kind of misread, an error rate that may only fall as the quality score rises, with fall-backs for thin counts. Needs scam (`workflow/envs/dada2_custom.yaml`). Shown as an example on the documentation page of the error model; no test or dry run uses it. |
-| `custom_error_functions/custom_function_checks.R` | The R checks of `error_model: custom` on made-up tables (base R only): each broken table must stop with its reason, attributes are dropped, a rate below 1e-7 warns, the random-number state and kind are put back, and the round keeper writes each warning once. Run by `tests/test_custom_error_function_r.py` when `METAFLUX_RSCRIPT` names an Rscript; not part of the dry runs. |
-| `r_checks/error_model_checks.R` | R checks of the error-model scripts on made-up input: `learn_errors` sorts the filtered files in the same order in every locale, `dada_seqtab` pairs each R1 file with the R2 file of the same name and stops when one is missing (this case needs the R packages pacman and dada2), and the texts of the flat-rounds log line, of the binned fit's stop on quality scores outside its anchors and of the report's titles with many anchors. Run by `tests/test_error_model_r.py` when `METAFLUX_RSCRIPT` names an Rscript; not part of the dry runs. |
+| `custom_error_functions/custom_function_checks.R` | The R checks of `error_model: custom` on made-up tables (base R only): each broken table must stop with its reason, attributes are dropped, a rate below 1e-7 warns, the random-number state and kind are put back, a file that defines only a name starting with a dot lists that name in the stop, and the round keeper (the part of `60d_learn_errors.R` that sits between DADA2 and the error function) writes each distinct warning once. Run by `tests/test_custom_error_function_r.py` when `METAFLUX_RSCRIPT` names an Rscript; not part of the dry runs. |
+| `r_checks/error_model_checks.R` | R checks of the error-model scripts on made-up input: `learn_errors` sorts the filtered files in the same order in every locale; `dada_seqtab` pairs each R1 file with the R2 file of the same name, and stops when one is missing (this case needs the R packages pacman, dada2 and jsonlite); three texts are worded as expected: the flat-rounds line of the learning log, the binned fit's stop on quality scores outside its anchors (the quality scores at which it counts the error rates and between which it draws straight lines), and the report's figure titles and MultiQC summary with more than ten anchors; and `dada_filter`, run whole on a made-up read pair, writes `filter_stats.json` in its v2.6.1 layout and `quality_values.json` (this case needs pacman, dada2, jsonlite and ShortRead). Run by `tests/test_error_model_r.py` when `METAFLUX_RSCRIPT` names an Rscript; not part of the dry runs. |
 | `run_dry_runs.sh` | The runner the CI calls; its header says exactly what it does. |
 
 ## The matrix
 
-Amplicon, one config per marker, method and SILVA release that MetaFlux offers:
+Amplicon, one config per marker, method and SILVA release that MetaFlux offers, and two
+for the settings of DADA2's error learning:
 
 | Config | Marker | Method | SILVA release | Also covers |
 |---|---|---|---|---|
@@ -69,7 +71,7 @@ Amplicon, one config per marker, method and SILVA release that MetaFlux offers:
 | `gyrB_rdp` | gyrB | rdp | – | fixed amplicon length, manual truncation and length window |
 | `rpoB_rdp` | rpoB | rdp | – | the FROGS archive download and conversion |
 | `COI_sintax` | COI | sintax | – | the downloads of MIDORI2 and of the bacterial COI homologues, the MIDORI2 conversion, the COI screens, `orientation: mixed` |
-| `16S_error_model_settings` | 16S | sintax | 144 | the settings of DADA2's error learning written as text, in capitals or as a single code (`max_consist: "200"`, `max_flat_rounds: 0`, `error_model: " LOESS "`, `accept_unconverged: "R2:0A55BE94"`), which the start-up checks accept and normalise |
+| `16S_error_model_settings` | 16S | sintax | 144 | the settings of DADA2's error learning written the way a user might type them: as text (`max_consist: "200"`), in capitals with spaces (`error_model: " LOESS "`) or as a single code instead of a list (`accept_unconverged: "R2:0A55BE94"`), which the start-up checks accept and normalise; and the early stop switched off (`max_flat_rounds: 0`) |
 | `16S_custom_error_function` | 16S | sintax | 144 | the experimental `error_model: custom` with `custom_error_function` naming `custom_error_functions/loess_wrapper.R` by a relative path: the start-up check accepts the block, and the plan is built (that the file is an input of `learn_errors` and `error_model_report`, and that both run in `workflow/envs/dada2_custom.yaml`, is checked on the rule text by `tests/test_error_model_settings.py`) |
 
 gyrB and rpoB have no SINTAX reference, so `method: sintax` is refused for them at
@@ -117,7 +119,7 @@ Settings typed inline with `--config` (after the three groups above, in `run_dry
 | Check | What is typed inline | What must happen |
 |---|---|---|
 | `phylogeny_off`, `phylogeny_on` | `amplicon={phylogeny: {enabled: false}}` over a config that turns the phylogeny on, and `true` over one that leaves it off | the plan holds no phylogeny job, and phylogeny jobs, as the same values written in a config file would give |
-| `accept_code` | `amplicon={dada2: {learn_errors: {accept_unconverged: [R2:0a55be94]}}}` | the dry run plans the run: a model code typed inline is accepted at start-up (how a code is normalised is checked by `tests/test_error_model_settings.py`, and how inline text becomes a list by `tests/test_inline_config.py`) |
+| `accept_code` | `amplicon={dada2: {learn_errors: {accept_unconverged: [R2:0a55be94]}}}` | the dry run plans the run: a model code typed inline is accepted at start-up (how a code is normalised is checked by `tests/test_error_model_settings.py`, and how the values of a block typed inline, inside lists too, are read as in a config file by `tests/test_inline_config.py`) |
 | `max_consist_zero` | `amplicon={dada2: {learn_errors: {max_consist: 0}}}` | the run stops at start-up with `max_consist must be a whole number of at least 1`, as in a config file |
 
 ## The stand-in databases
@@ -161,6 +163,6 @@ Copy the closest config, change its header comment, `out_dir` and the keys the c
 needs, and run `bash .test/run_dry_runs.sh`. For a case that must stop at start-up,
 put it under `config/expected_stop/` with a `# EXPECT:` line quoting a fragment of
 the stop message, as the ones there do; for a case that must pass with a warning, the
-same under `config/expected_warning/`, quoting a fragment of the warning. Keep the data as it is: a few hundred read
-pairs per sample are enough for Snakemake to find the samples, and the repository
-should stay small.
+same under `config/expected_warning/`, quoting a fragment of the warning. Keep the
+data as it is: a few hundred read pairs per sample are enough for Snakemake to find
+the samples, and the repository should stay small.

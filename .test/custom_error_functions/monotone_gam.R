@@ -73,10 +73,10 @@
 # for counts much thinner than that.
 #
 # Reproducibility: nothing here draws random numbers, so the same counts always give the
-# same table. DADA2 ends the learning only when a round gives back a table it has seen
-# before, and MetaFlux's report refits the function on the counts behind the saved model
-# and expects the same table back. For the same reason the function returns a plain
-# table, with no attributes of its own.
+# same table. DADA2 counts the learning as converged only when a round gives back a
+# table it has seen before, and MetaFlux's report refits the function on the counts
+# behind the saved model and expects the same table back. For the same reason the
+# function returns a plain table, with no attributes of its own.
 #
 # R packages: scam (it loads mgcv, on which it is built, and nlme), and base R's stats.
 # MetaFlux runs your function in workflow/envs/dada2_custom.yaml, which holds them

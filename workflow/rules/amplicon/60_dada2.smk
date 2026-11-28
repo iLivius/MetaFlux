@@ -5,15 +5,17 @@
 #
 # dada_quality_plots  : plotQualityProfile on stripped reads (aggregate diagnostic
 #                       only — does not feed any decision; pick_trunclen decides
-#                       truncLen separately, from falco's tables, in 50_trunclen.smk).
+#                       truncLen separately, in 50_trunclen.smk, from falco's tables
+#                       or, under trunc_len.method: simulate, from sampled read pairs).
 # dada_filter         : per-sample filterAndTrim using truncLen from trunclen.json;
 #                       also counts the quality values the filtered reads carry.
 # choose_error_model  : pools those counts and picks, per read direction, the error
 #                       function DADA2 learns with: loess for continuous quality
 #                       values (MiSeq), binned for binned ones (NovaSeq, NextSeq),
 #                       or the one set in the config. A local rule.
-# learn_errors        : learnErrors for R1, then R2, over ALL samples' filtered reads,
-#                       with the chosen functions (or, under the experimental
+# learn_errors        : learnErrors for R1, then R2, on the filtered reads of whole
+#                       samples taken in random order until learn_errors.nbases bases
+#                       are in, with the chosen functions (or, under the experimental
 #                       error_model: custom, the user's own): the two error models
 #                       (05.dada2/*.rds) and a record of how their learning ended
 #                       (stats/dada2/error_model.json).
@@ -100,8 +102,9 @@ rule dada_length_filter:
 # Plots the aggregate per-base quality profile (both directions, every sample
 # together) of the primer-trimmed reads in 03.stripped/. This is a picture for a
 # human to look at — it does NOT feed pick_trunclen's truncation decision, which
-# is computed separately and automatically from falco's per-sample quality
-# tables (50_trunclen.smk). Nothing downstream reads these plots either; they
+# is computed separately and automatically in 50_trunclen.smk, from falco's per-sample
+# quality tables or, under trunc_len.method: simulate, from read pairs sampled from the
+# same 03.stripped/ files. Nothing downstream reads these plots either; they
 # are a QC artifact bundled with the run's other outputs, not an input to
 # anything else in the pipeline.
 rule dada_quality_plots:
@@ -178,11 +181,11 @@ rule dada_filter:
 
 
 # choose_error_model and check_error_model run on the machine Snakemake itself runs
-# on, never as cluster jobs, for two reasons: each is a few lines of standard-library
-# Python that should not wait in a cluster queue behind heavy jobs, and each can stop
-# the run with a text meant for the user. A local job prints that text on the terminal
-# Snakemake runs in, also under a cluster profile, where the output of a cluster job
-# goes to the scheduler's log.
+# on, never as cluster jobs, for two reasons: each is a quick standard-library Python
+# job that reads only small JSON files and should not wait in a cluster queue behind
+# heavy jobs, and each can stop the run with a text meant for the user. A local job
+# prints that text on the terminal Snakemake runs in, also under a cluster profile,
+# where the output of a cluster job goes to the scheduler's log.
 localrules: choose_error_model, check_error_model
 
 
@@ -198,11 +201,15 @@ localrules: choose_error_model, check_error_model
 # per read direction from the number of distinct values above Q2 in the samples with
 # at least 1,000 filtered reads (3-10 values with gaps between them: binned; 20 or
 # more: continuous); loess or binned set in the config is used as set, with a warning
-# or a stop when it does not suit the reads. It stops the run, before any learning, when the
-# reads carry no usable quality information (fewer than 3 values, as in files
-# re-encoded by ENA), when one sample does, when samples from different instruments are
-# mixed, or when 11-19 values, or 3-10 that include neighbours (as MiSeq reads keep
-# under a trunc_q of 28 to 30), leave the kind open; each stop says how to go on. The
+# or a stop when it does not suit the reads. Whatever the setting, it stops the run,
+# before any learning, when the reads carry no usable quality information (fewer
+# than 3 values, as in files re-encoded by ENA) or one of the samples with at least
+# 1,000 filtered reads carries none. Under auto it also stops when samples from
+# different instruments are mixed, or when 11-19 values, or 3-10 that include
+# neighbours (as MiSeq reads keep under a trunc_q of 28 to 30), leave the kind open;
+# with a function set in the config these give a warning instead, except that binned
+# stops on continuous values (binned and continuous samples together count as
+# continuous). Each stop says how to go on. The
 # experimental error_model: custom picks the user's own function for both directions;
 # the stops about the data itself still apply. See 60c_choose_error_model.py for the
 # full rules.
@@ -253,8 +260,9 @@ rule choose_error_model:
         choice      = OUT / "stats" / "dada2" / "error_model_choice.json",
         quality_tsv = OUT / "stats" / "dada2" / "quality_values.tsv",
     params:
-        # Checked at start-up (00_common.smk): auto, a name of the registry, or custom
-        # (the user's own function, experimental).
+        # Checked at start-up (00_common.smk): auto, the name of a function in the
+        # registry (60_error_functions.R, the one file that lists every error function
+        # MetaFlux offers), or custom (the user's own function, experimental).
         error_model_requested = ERROR_MODEL_SETTING,
         trunc_q               = config["amplicon"]["dada2"]["trunc_q"],
     log:
@@ -281,8 +289,10 @@ rule choose_error_model:
 #     improving, and MetaFlux ends the loop early;
 #   - the cap of learn_errors.max_consist rounds.
 # Each direction is learned with the error function choose_error_model picked
-# (error_model_choice.json), looked up in the registry 60_error_functions.R; the binned
-# fit is anchored on the quality values of the voting samples' filtered reads. Under
+# (error_model_choice.json), looked up by name in the registry 60_error_functions.R. The
+# binned fit counts error rates only at the quality values found in the filtered reads
+# of the samples that decided the choice (those with at least 1,000 filtered reads, or
+# every sample when none has that many) and joins them with straight lines. Under
 # error_model: custom (EXPERIMENTAL) both directions are learned with the user's own
 # function, read from the R file named in amplicon.dada2.learn_errors.
 # custom_error_function, and every table it returns is checked before DADA2 uses it.
@@ -292,12 +302,12 @@ rule choose_error_model:
 # change per round, the stop, the model code; read by error_model_report and
 # check_error_model).
 # The step always finishes unless DADA2 or the error function itself fails, or the
-# script's own check of the rounds (stop text L7 in 60d_learn_errors.R) finds that its
-# record of the rounds does not match DADA2's tables; that check stops the job after
-# DADA2 has finished, without writing the models or the record, and the reason is in the
-# log. Otherwise the models and the record are on disk whatever the check after it
-# decides.
-# Conda environment: workflow/envs/dada2.yaml, like every other DADA2 step, except under
+# script's own check of the rounds (record_mismatch_text in 60d_learn_errors.R) finds
+# that its record of the rounds does not match DADA2's tables; that check stops the job
+# after DADA2 has finished, without writing the models or the record, and the reason is
+# in the log. Otherwise the models and the record are on disk whatever the check after
+# it decides.
+# Conda environment: workflow/envs/dada2.yaml, except under
 # error_model: custom. The models are then learned with the user's own function, which
 # may load the R packages mgcv or scam (a GAM fit: a smooth curve of error rate against
 # quality score), so the step runs in dada2_custom.yaml, the same environment with those
@@ -305,10 +315,12 @@ rule choose_error_model:
 # for Apple Silicon Macs or Linux on ARM: in dada2.yaml it would stop every amplicon run
 # there (the comments in dada2_custom.yaml say more). The choice is made when Snakemake
 # reads the workflow, from the setting checked at start-up (ERROR_MODEL_SETTING,
-# 00_common.smk), so a run that learns with loess or binned never builds
-# dada2_custom.yaml. Snakemake counts a change of environment as new software, but
+# 00_common.smk), so this step never needs dada2_custom.yaml when it learns with loess
+# or binned. Snakemake counts a change of environment as new software, but
 # switching error_model to or from custom makes this step run again anyway: the choice
-# file it reads changes.
+# file it reads changes. The run still builds dada2_custom.yaml whenever a function
+# of the user's own is named, even only for comparison, because error_model_report
+# below then runs in it.
 # Threads and memory: dada_seqtab's values unless the run config names
 # learn_errors under resources (see threads_for_or in 00_common.smk).
 rule learn_errors:
@@ -319,10 +331,12 @@ rule learn_errors:
         # setting error_model, so a changed setting changes this file and learning
         # runs again; no error_model param is needed.
         choice = OUT / "stats" / "dada2" / "error_model_choice.json",
-        # The registry of error functions and DADA2's vendored binned fit, which the
-        # script sources. As inputs, a change to either makes learning run again (a
-        # script is otherwise judged by its own date only, and these are not this
-        # rule's script). See the header of 60_error_functions.R for what that costs.
+        # The registry of error functions and DADA2's binned fit, which MetaFlux ships
+        # as an unchanged copy of DADA2's code ("vendored":
+        # vendor/dada2_makeBinnedQualErrfun.R); the script sources both. As inputs, a
+        # change to either makes learning run again (a script is otherwise judged by
+        # its own date only, and these are not this rule's script). See the header of
+        # 60_error_functions.R for what that costs.
         error_functions = workflow.basedir + "/scripts/amplicon/60_error_functions.R",
         vendored_binned = workflow.basedir + "/scripts/amplicon/vendor/dada2_makeBinnedQualErrfun.R",
         # The R file of the user's own error function (experimental), only under
@@ -361,9 +375,11 @@ rule learn_errors:
 
 
 # The report on the two error models learn_errors wrote, made in every amplicon run
-# (60e_error_model_report.R). For each read direction it rebuilds the transition counts
-# the model was fitted to (from the record), refits every error function of the
-# registry on them (the smoothing step only, not a new learning: the refit of the
+# (60e_error_model_report.R). For each read direction it rebuilds, from the record,
+# the transition counts the model was fitted to (DADA2's name for the counts, at
+# each quality score, of each true base read as A, C, G or T; not transitions as
+# opposed to transversions), refits every error function of the registry on them
+# (the smoothing step only, not a new learning: the refit of the
 # function used must give back the model exactly), and measures how closely each
 # fitted table follows the counted rates, separately at the quality values the reads
 # carry and at the averaged qualities of identical reads. It writes:
@@ -382,9 +398,11 @@ rule learn_errors:
 # run. The price of that link: a report drawn again (after a change of this rule's
 # script, for example) makes the check, dada_seqtab and every step after it run again
 # too, though the models stay the same (see the note on ancient() at the top of this
-# file). A figure or table that cannot be made becomes a placeholder and a warning,
-# never a failed job (a failed report would block the denoising); the job fails only
-# when the record or a model cannot be read. Its files are listed once, in
+# file). A figure that cannot be drawn becomes a placeholder, a table that cannot be
+# made for one read direction is left without that direction's rows, and each becomes
+# a warning, never a failed job (a failed report would block the denoising); the job
+# stops on purpose only when the record or a model cannot be read, or when a figure
+# cannot be copied into stats/dada2/multiqc/. Its files are listed once, in
 # ERROR_MODEL_REPORT (00_common.smk), and asked for as targets.
 # A function of the user's own (EXPERIMENTAL), named in amplicon.dada2.learn_errors.
 # custom_error_function, is refitted and drawn with the others whenever it is named,
@@ -429,6 +447,8 @@ rule error_model_report:
         # named, whatever error_model says (CUSTOM_ERROR_FUNCTION in 00_common.smk).
         custom_function_file = [CUSTOM_ERROR_FUNCTION["file"]] if CUSTOM_ERROR_FUNCTION else [],
     output:
+        # The report's 22 files, listed once in ERROR_MODEL_REPORT (00_common.smk): the
+        # two stars add each entry here as name = path, as if written out one by one.
         **ERROR_MODEL_REPORT,
     params:
         # The function's name in that file, and the path as written in the config (for
@@ -458,9 +478,14 @@ rule error_model_report:
 #   R1:0a55be94 converged; R2:7ebe3bed accepted (not converged: flat-rounds rule, round 42)
 # which dada_seqtab takes as an input and copies into its log, and repeats the
 # warnings of the report, if it has any, as a note.
+# A model's code is the read direction and the first 8 characters of the md5 sum of
+# the model's numbers, so a model learned again with any difference gets a new code
+# and needs a new acceptance.
 # Why a step of its own, before dada_seqtab: Snakemake deletes the outputs of a job
 # when the job starts, so a stop inside dada_seqtab would first remove the finished
-# 05.dada2 tables of an earlier run; a stop here deletes nothing.
+# 05.dada2 tables of an earlier run; a stop here deletes only the check's own
+# earlier verdict, and the missing verdict makes the next run check again (see
+# _amplicon_targets() in 00_common.smk).
 # accept_unconverged is read inside the job, from the config (00_common.smk says why),
 # so adding or removing a code makes no step run again.
 rule check_error_model:

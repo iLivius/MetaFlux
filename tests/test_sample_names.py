@@ -7,9 +7,12 @@ downstream readers of MetaFlux's tables). A name is refused when such a reader w
 turn it into a number, a missing value or true/false. Shotgun runs with Kraken2 only
 get a warning for the same names instead (nothing on the Kraken2 path reads them
 back). The function is loaded from 00_common.smk with load_functions (see helpers.py),
-together with the helpers and the constant it uses; which mode stops and which only
-warns is decided by three lines of 00_common.smk that the dry runs check
-(.test/config/expected_stop/ and expected_warning/), not these tests.
+together with the helpers and the constant it uses. Which mode stops and which only
+warns is decided by three blocks of 00_common.smk, not by this function. The dry runs
+check two of them: the amplicon stop
+(.test/config/expected_stop/16S_digit_sample_names.yaml) and the Kraken2 warning
+(.test/config/expected_warning/shotgun_kraken2_digit_sample_names.yaml). The sylph
+stop has no dry-run config, so no test reaches it.
 """
 from helpers import COMMON_SMK, load_functions
 

@@ -14,8 +14,9 @@
 #   - stats/dada2/error_model_choice.json (rule choose_error_model): per read direction
 #     the error function to learn with ("loess" for continuous quality values, "binned"
 #     for binned ones, or the one set in amplicon.dada2.learn_errors.error_model) and
-#     the quality values the voting samples' filtered reads carry, which are the
-#     anchors the binned fit may use;
+#     the quality values the voting samples' filtered reads carry (the voting samples
+#     are those with at least 1,000 filtered reads, or every sample when none has that
+#     many), which are the anchors the binned fit may use;
 #   - 60_error_functions.R, the registry of the error functions, shared with the report
 #     (60e_error_model_report.R), and vendor/dada2_makeBinnedQualErrfun.R, DADA2's
 #     binned fit, which the registry calls. Both are sourced below; the rule lists them
@@ -52,11 +53,11 @@
 #      example the binned fit finds bases at a quality value outside the anchors), the
 #      job stops with the fit's own reason, which DADA2 would hide behind "Error rates
 #      could not be estimated". The loop ends in one of three ways:
-#        - dada2_repeat: a round gives back a table that already went into an earlier
-#          round. This is DADA2's own stop; MetaFlux calls it "converged". The table
-#          can repeat the one that went into the same round, or one of a few rounds
-#          before (a cycle: a few reads keep switching between two ASVs, so the loop
-#          goes round in a circle).
+#        - dada2_repeat: a round gives back a table that already went into a round
+#          (this one or an earlier one). This is DADA2's own stop; MetaFlux calls it
+#          "converged". The table can repeat the one that went into the same round, or
+#          one of a few rounds before (a cycle: a few reads keep switching between two
+#          ASVs, so the loop goes round in a circle).
 #        - flat_rounds: the model has stopped improving (the rule is described above
 #          make_round_keeper). The keeper then hands DADA2 back the table that went
 #          into the round, which DADA2 sees as a repeat, so it ends the loop normally
@@ -90,9 +91,10 @@
 #
 # The script always finishes when DADA2 does, whatever the outcome, except when its own
 # check of the rounds fails (step 4: the record of the rounds does not match DADA2's
-# tables, stop text L7); it then stops without writing the models or the record, and the
-# reason is in the log. Otherwise the check is a later step, so the models and the record
-# stay on disk for the user to look at.
+# tables; the stop text is record_mismatch_text below); it then stops without writing
+# the models or the record, and the reason is in the log. Otherwise the convergence
+# check is a later step (rule check_error_model), so the models and the record stay on
+# disk for the user to look at.
 
 # ── Load packages and redirect output to the log file ───────────
 if (!requireNamespace("pacman", quietly = TRUE))
@@ -259,10 +261,10 @@ dropped_values_text <- function(direction, fit, trans, function_name) {
 check_table <- function(table, trans, function_name) {
   problem <- NULL
   if (!is.matrix(table) || !is.numeric(table) || nrow(table) != 16) {
-    problem <- "not 16 rows"
+    problem <- "not a numeric matrix of 16 rows"
   } else if (!identical(rownames(table), rownames(trans)) ||
              !identical(colnames(table), colnames(trans))) {
-    problem <- "columns differ from the counts"
+    problem <- "row or column names differ from those of the counts"
   } else if (!all(is.finite(table)) || any(table < 0) || any(table > 1)) {
     problem <- "a missing, infinite or out-of-range value"
   }
@@ -312,10 +314,17 @@ check_table <- function(table, trans, function_name) {
 #'   change and lowest (the change of each round and the lowest so far),
 #'   flat_stop_round, last_new (the last table handed over unchanged),
 #'   output_counts, output_anchors and output_dropped (the counts, the anchors and the
-#'   left-out quality values behind the table DADA2 ends with), failure and
-#'   record_mismatch (why the fit failed), fit_warnings).
+#'   left-out quality values behind the table DADA2 ends with), failure (the round and
+#'   reason of the first error inside a round), record_mismatch (TRUE when DADA2 called
+#'   again after a flat-rounds stop), fit_warnings).
 make_round_keeper <- function(direction, function_name, quality_values,
                               max_flat_rounds, max_consist) {
+  # What the keeper notes goes into an R environment (a store of named values that is
+  # changed in place, never copied), not into a list: keeper_step and errfun add to it
+  # in every round, from inside DADA2's loop, and the script reads it after learnErrors
+  # has returned (keeper$state, in describe_learning and direction_record). A list
+  # changed inside a function is changed only in that call's own copy, so each round's
+  # notes, the round counter among them, would be lost when the call ended.
   state <- new.env()
   state$calls           <- 0L
   state$tables_in       <- list()
@@ -403,11 +412,16 @@ make_round_keeper <- function(direction, function_name, quality_values,
       return(new_table)
     }
 
-    # The flat-rounds rule (see FLAT_DEPTH_FACTOR above). lowest[round - N] is the
-    # lowest change of the rounds up to N rounds ago.
-    if (max_flat_rounds > 0 && round > max_flat_rounds &&
-        change <= state$change[1] / FLAT_DEPTH_FACTOR &&
-        state$lowest[round] >= (1 - FLAT_MIN_GAIN) * state$lowest[round - max_flat_rounds]) {
+    # The flat-rounds rule (see FLAT_DEPTH_FACTOR above), in its two parts.
+    # (a) deep enough: this round's change is at most 1/FLAT_DEPTH_FACTOR of round 1's.
+    deep_enough <- change <= state$change[1] / FLAT_DEPTH_FACTOR
+    # (b) flat: the lowest change so far fell by less than FLAT_MIN_GAIN over the last N
+    # rounds. lowest[round - N] is the lowest change of the rounds up to N rounds ago,
+    # so the rule needs more than N rounds (N = 0 switches it off).
+    can_judge_flat <- max_flat_rounds > 0 && round > max_flat_rounds
+    flat <- can_judge_flat &&
+      state$lowest[round] >= (1 - FLAT_MIN_GAIN) * state$lowest[round - max_flat_rounds]
+    if (deep_enough && flat) {
       state$flat_stop_round <- round
       lowest_round <- which.min(state$change[seq_len(round)])
       # What DADA2 prints next. Its convergence line is described, not quoted: DADA2
@@ -472,6 +486,8 @@ make_round_keeper <- function(direction, function_name, quality_values,
           state$fit_warnings <- c(state$fit_warnings,
                                   sprintf("round %d: the %s fit warned: %s", round, function_name, text))
         }
+        # The warning is now in the log and the record; muffleWarning stops it here, so
+        # R neither prints it again nor passes it on (DADA2 would only hide it).
         invokeRestart("muffleWarning")
       })
   }
@@ -482,6 +498,9 @@ make_round_keeper <- function(direction, function_name, quality_values,
 
 #' Fill in the output folder and the read direction in a reason written by the
 #' registry (60_error_functions.R), which knows neither and writes {out} and {dir}.
+#'
+#' The output folder is the script's output_folder, set further down ("Read parameters
+#' from Snakemake").
 #'
 #' @param text The text with the placeholders.
 #' @param direction "R1" or "R2".
@@ -494,6 +513,9 @@ fill_placeholders <- function(text, direction) {
 
 
 #' Run learnErrors on one read direction, and stop the job with the reason if it fails.
+#'
+#' It also uses nbases, threads and max_consist, which the script reads from Snakemake
+#' further down.
 #'
 #' @param files Sorted filtered FASTQ files of one direction, named after the samples.
 #' @param keeper The round keeper of this direction (make_round_keeper).
@@ -521,7 +543,7 @@ learn_one_direction <- function(files, keeper, direction) {
 }
 
 
-#' The stop text (L7) for a record of the rounds that does not match DADA2's tables.
+#' The stop text for a record of the rounds that does not match DADA2's tables.
 #'
 #' @param direction "R1" or "R2".
 #' @param round The first round that differs.
@@ -529,7 +551,7 @@ learn_one_direction <- function(files, keeper, direction) {
 record_mismatch_text <- function(direction, round) {
   sprintf(paste0(
     "[learn_errors] STOP: MetaFlux's record of the %s rounds does not match DADA2's own ",
-    "tables (round %d). The early-stop rule may have acted on wrong numbers, so the model ",
+    "tables (round %d). The flat-rounds rule may have acted on wrong numbers, so the model ",
     "is not used. This should not happen with dada2 %s; please report it with ",
     "logs/learn_errors.log."), direction, round, as.character(packageVersion("dada2")))
 }
@@ -547,7 +569,7 @@ record_mismatch_text <- function(direction, round) {
 #'   - otherwise "cap", not converged.
 #' Before that, it checks that the keeper's record matches DADA2's tables, round by
 #' round; the flat-rounds rule acted on the keeper's numbers, so a mismatch stops the
-#' job (L7) rather than let a model through on wrong numbers.
+#' job (record_mismatch_text) rather than let a model through on wrong numbers.
 #'
 #' @param err What learnErrors returned.
 #' @param state The keeper's state of this direction.
@@ -565,6 +587,10 @@ describe_learning <- function(err, state, direction) {
       break
     }
   }
+  # Then the totals and the final table: the keeper must have seen as many rounds as
+  # DADA2 ran, and DADA2's final table must be the one the keeper expects: after a
+  # flat-rounds stop the table that went into the last round (the hand-back),
+  # otherwise the last table the keeper handed over unchanged.
   if (is.na(mismatch_round)) {
     final_table_expected <- if (!is.null(state$flat_stop_round)) state$tables_in[[rounds]] else state$last_new
     if (length(state$tables_in) != rounds || length(state$change) != rounds ||
@@ -640,7 +666,12 @@ model_code_of <- function(err_out, direction) {
 }
 
 
-#' Write the outcome of one direction to the log (the L3, L4 and L5 lines).
+#' Write the outcome of one direction to the log, in four lines: how the learning
+#' ended, the change per round, the distance of each round's starting table to the final
+#' one, and the model code.
+#'
+#' It also uses max_consist and max_flat_rounds, which the script reads from Snakemake
+#' further down.
 #'
 #' @param outcome From describe_learning.
 #' @param code From model_code_of.
@@ -807,7 +838,7 @@ custom_function_record <- function(custom) {
 }
 
 
-#' The log line (L1) that says which error function a direction is learned with, and
+#' The log line that says which error function a direction is learned with, and
 #' why, such as "[learn_errors] R1: loess fit (loessErrfun, DADA2's default), chosen by
 #' auto: 32 distinct quality values above Q2 (7-38)" or "[learn_errors] R2: binned fit
 #' (makeBinnedQualErrfun from dada2 1.38.0) on quality values 9, 20, 34, chosen by auto".
@@ -815,6 +846,9 @@ custom_function_record <- function(custom) {
 #' characters of the file's md5 sum, which tell two versions of the file apart:
 #' "[learn_errors] R1: custom error function gam_errfun (experimental), as set in
 #' amplicon.dada2.learn_errors.error_model, from /data/gam_errfun.R (md5 1a2b3c4d)".
+#'
+#' For the user's own function it also uses custom_function, which the script loads
+#' further down ("The user's own error function").
 #'
 #' @param direction "R1" or "R2".
 #' @param chosen This direction's part of error_model_choice.json.
@@ -882,8 +916,8 @@ names(filt_r2) <- sub("_R2_filt\\.fastq\\.gz$", "", basename(filt_r2))
 message("[learn_errors] ", length(sample_names), " sample(s): ", paste(sample_names, collapse = ", "))
 
 # ── Read parameters from Snakemake ───────────────────────────────
-# nbases arrives as text when the config writes 1e8 (YAML reads a number without a
-# decimal point as text), hence as.numeric(). max_consist and max_flat_rounds were
+# nbases arrives as text when the config writes 1e8 (YAML reads that exponent form
+# as text, not as a number), hence as.numeric(). max_consist and max_flat_rounds were
 # checked at start-up (00_common.smk): whole numbers, at least 1 and at least 0.
 nbases          <- as.numeric(snakemake@params[["nbases"]])
 max_consist     <- as.integer(snakemake@params[["max_consist"]])
@@ -973,8 +1007,9 @@ log_outcome(outcome_r1, code_r1, "R1")
 log_outcome(outcome_r2, code_r2, "R2")
 
 # ── Save the models and the record ───────────────────────────────
-# The models are saved exactly as learnErrors returned them, so dada() and
-# plotErrors() take them as they took the objects in memory before.
+# The models are saved exactly as learnErrors returned them, so dada_seqtab (dada()) and
+# error_model_report (plotErrors()) get back the same objects, as if they had been
+# learned in the same R session.
 dir.create(dirname(snakemake@output[["model_r1"]]), recursive = TRUE, showWarnings = FALSE)
 dir.create(dirname(snakemake@output[["record"]]), recursive = TRUE, showWarnings = FALSE)
 saveRDS(err_r1, snakemake@output[["model_r1"]])

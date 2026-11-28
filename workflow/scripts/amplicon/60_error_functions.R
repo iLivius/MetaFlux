@@ -26,13 +26,15 @@
 #
 # Who sources this file: 60d_learn_errors.R (rule learn_errors), which learns with the
 # chosen function, and 60e_error_model_report.R (rule error_model_report), which draws
-# the result. Both run in the dada2 environment (workflow/envs/dada2.yaml; or
-# dada2_custom.yaml, the same builds plus the R packages mgcv and scam, when a run names
-# an error function of the user's own), and both source
-# vendor/dada2_makeBinnedQualErrfun.R first, because the binned entry calls it. MetaFlux
-# scripts otherwise never share code (each carries its own copy of what it needs); this
-# file is the one exception, so that the learning and the report can never disagree on
-# what a function name means. Both rules list it as an input.
+# the result. Both run in the dada2 environment (workflow/envs/dada2.yaml), except with
+# an error function of the user's own: the report then runs in dada2_custom.yaml
+# (dada2.yaml plus the R packages mgcv and scam) whenever such a function is named, and
+# learn_errors only under error_model: custom (a function named only for comparison
+# leaves the learning in dada2.yaml). Both source vendor/dada2_makeBinnedQualErrfun.R
+# first, because the binned entry calls it. MetaFlux scripts otherwise never share code
+# (each carries its own copy of what it needs); this file is the one exception, so that
+# the learning and the report can never disagree on what a function name means. Both
+# rules list it as an input.
 #
 # The user's own error function (EXPERIMENTAL): a run config can name an R function of
 # the user's in amplicon.dada2.learn_errors.custom_error_function (file and name). It is
@@ -70,7 +72,10 @@
 #      of quality values it is made for, and what happens when it is set on the other
 #      kind: "warn" and go on, or "stop");
 #   4. write the tests and the documentation. tests/test_error_model_settings.py checks
-#      that the three lists of names agree.
+#      that the three lists of names agree; two of its tests also spell the names out
+#      themselves (test_the_three_lists_of_error_functions_agree, and
+#      test_error_model_refuses_everything_else, which quotes the start-up message), so
+#      the new name goes there too.
 # A function that needs a package the dada2 environment does not have, such as the
 # modified loess fits of the Ernakovich lab (loessErrfun_mod1 to mod4, which use dplyr),
 # needs that package added to workflow/envs/dada2.yaml first, and to dada2_custom.yaml,
@@ -87,7 +92,10 @@
 #           user's own function, which is made for no particular kind);
 #   fit   : function(trans, quality_values, extend_range = FALSE). trans is the matrix
 #           of transition counts; quality_values are the quality values the voting
-#           samples' filtered reads carry (stats/dada2/error_model_choice.json);
+#           samples' filtered reads carry (the voting samples are those with at least
+#           1,000 filtered reads, or every sample when none has that many; the choice in
+#           60c_choose_error_model.py rests on them alone), as written in
+#           stats/dada2/error_model_choice.json;
 #           extend_range is FALSE when learning, and TRUE only when the report refits a
 #           function that was not used, on the counts behind the model that was. It
 #           returns list(table = the fitted 16 x Q table, anchors = the quality values
@@ -434,9 +442,9 @@ custom_function_label <- function(name) {
 #' the report define different ones there, so such a function can behave differently in
 #' the two). The file sees R's own packages, those MetaFlux has loaded (dada2 among
 #' them) and those it loads itself with library().
-#' Reading the file draws no random number of MetaFlux's: the learning step reads it
-#' before it sets R's seed, and R's kind of random numbers is put back after reading,
-#' in case the file switched it (see the comment at the source() call).
+#' Reading the file cannot change the random numbers MetaFlux draws later: the learning
+#' step reads it before it sets R's seed, and R's kind of random numbers is put back
+#' after reading, in case the file switched it (see the comment at the source() call).
 #'
 #' @param file The R file, as an absolute path (resolved at start-up).
 #' @param name The function's name in that file.
@@ -459,6 +467,10 @@ load_custom_error_function <- function(file, name, file_as_configured = file) {
   }
 
   # Read the file into its own environment, noting the packages that reading it loads.
+  # state is an environment, not a list: call_custom_error_function adds to
+  # packages_loaded from inside its own call, and the learning step reads it at the end,
+  # for the record. A list would be copied in that call and the addition lost; an
+  # environment is changed in place.
   state <- new.env()
   namespaces_before <- loadedNamespaces()
   file_environment <- new.env(parent = globalenv())

@@ -191,10 +191,14 @@ def sequence_sha1(sequence_lines):
 
 
 def file_sha256(path):
-    """SHA-256 of a file's bytes, read in blocks of 1 MiB."""
+    """SHA-256 of a file's bytes, read 1 MiB at a time so a large file never sits
+    in memory whole."""
     digest = hashlib.sha256()
     with open(path, "rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
+        while True:
+            block = handle.read(1024 * 1024)
+            if not block:                  # an empty block: the end of the file
+                break
             digest.update(block)
     return digest.hexdigest()
 
@@ -206,10 +210,11 @@ with removal_path.open() as handle:
     columns = handle.readline().rstrip("\n").split("\t")
     for needed in ("record_id", "decision", "sequence_sha1"):
         if needed not in columns:
-            stop(f"{removal_path} has no column {needed!r}: it is a MIDORI2 list of the "
-                 f"set of bacterial COI homologues before gtdb-r232.v2, which removed records by name; "
-                 f"this MetaFlux removes them by sequence and needs the list of gtdb-r232.v2 "
-                 f"or later")
+            stop(f"{removal_path} has no column {needed!r}. MetaFlux removes MIDORI2 records "
+                 f"by sequence and needs the MIDORI2 list of the set of bacterial COI "
+                 f"homologues gtdb-r232.v2 or later, with the columns record_id, decision "
+                 f"and sequence_sha1 (the lists of earlier sets removed records by name and "
+                 f"have no sequence_sha1)")
     id_column = columns.index("record_id")
     decision_column = columns.index("decision")
     sha1_column = columns.index("sequence_sha1")
@@ -232,8 +237,17 @@ out_path.parent.mkdir(parents=True, exist_ok=True)
 
 
 def write_record(fo, line_no, header, sequence_lines):
-    """Leave out a record whose sequence the list removes; otherwise write it with
-    its header converted and its sequence lines unchanged."""
+    """Convert one MIDORI2 record and write it, or leave it out.
+
+    Input: fo, the open output file; line_no, the line of the header in the input
+    file (used in the stop messages); header, the header line; sequence_lines, the
+    record's sequence lines as read, line breaks included.
+    A record whose sequence SHA-1 is in removed_sequences (section 2) is left out, and
+    its SHA-1 is noted in seen_removed for the check after the loop. Any other record
+    is written with its header converted (see WHAT IT DOES) and its sequence lines
+    unchanged. A header it cannot convert stops the run (see WHAT IT REFUSES). Every
+    decision is counted in `counts`, which becomes the report.
+    """
     if ";tax=" not in header:
         stop(f"{in_path}, line {line_no}: no ';tax=' part: {header!r}")
     record_id, tax = header[1:].split(";tax=", 1)
@@ -316,15 +330,21 @@ with report_path.open("w") as handle:
 # --- 4. The log: the files and the main counts, for a human checking the reference
 # after the run (every count is in the report above); nothing downstream reads it.
 removed_count = counts["records left out: bacterial COI homologue under a eukaryote name"]
+# The log names the file the list was made from: this input file when the list
+# carries its SHA-256 (list_matches_file, above), another MIDORI2 file otherwise.
+if list_matches_file:
+    list_origin = "this MIDORI2 file"
+else:
+    list_origin = "another MIDORI2 file"
 log_path.parent.mkdir(parents=True, exist_ok=True)
 with log_path.open("w") as log:
     log.write(
         f"[midori2_to_metaflux_sintax] {counts['records read']} records read from {in_path}\n"
         f"[midori2_to_metaflux_sintax] {removed_count} left out as bacterial COI homologues "
         f"(list: {removal_path})\n"
-        f"[midori2_to_metaflux_sintax] the list was made from "
-        f"{'this MIDORI2 file' if list_matches_file else 'another MIDORI2 file'}; "
-        f"{len(missing)} of its {len(removed_sequences)} removed sequences are not in it\n"
+        f"[midori2_to_metaflux_sintax] the list was made from {list_origin}; "
+        f"{len(missing)} of its {len(removed_sequences)} removed sequences are not in "
+        f"{in_path.name}\n"
         f"[midori2_to_metaflux_sintax] {counts['records written']} records written to {out_path}\n"
         f"[midori2_to_metaflux_sintax] every count: {report_path}\n"
     )

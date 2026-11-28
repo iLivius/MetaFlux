@@ -16,9 +16,9 @@ on the kind of quality values the reads carry:
     recommends a binned fit for them (makeBinnedQualErrfun), which joins the rates
     counted at those values with straight lines.
 The values depend on the instrument, its control software and even its kit, so they
-are never taken from a table: dada_filter counted them in the first 100,000 filtered
-reads of every sample (the reads learnErrors learns from), and this script pools those
-counts and decides. The function names are those of the registry in
+are never taken from a table: dada_filter counted them in the first 100,000 reads of
+every sample's filtered files (the files learnErrors learns from), and this script pools
+those counts and decides. The function names are those of the registry in
 60_error_functions.R; SUITED_CLASS and ON_OTHER_CLASS below hold one entry per name.
 
 Inputs (see rule choose_error_model in 60_dada2.smk):
@@ -31,32 +31,45 @@ Inputs (see rule choose_error_model in 60_dada2.smk):
                    raised trunc_q removed the lower quality values.
 
 Decision, for R1 and R2 separately (decide_direction below):
+  The codes C2-C7 name the stops (there is no C1), W1-W3 three of the warnings and W4
+  the note on non-voters; the other warnings have no code. Where the tests in
+  tests/test_choose_error_model.py refer to a stop or a warning by a code, it is the
+  same code.
   1. Voters: samples with at least 1,000 reads scanned. A blank with a few dozen reads
      can lack values by chance, so smaller samples are listed but do not vote and
      never stop anything. If no sample has 1,000 reads, every sample votes (warning).
   2. The quality values of the run are the union of the voters' values, Q2 and below
-     included (they are the anchors the binned fit is handed); the class is read from
+     included (they are the anchors the binned fit is handed). The class is read from
      the number of distinct values above Q2 (Q0-Q2 are the no-call values of every
-     Illumina table, and trunc_q: 2 removes them): fewer than 3 = no usable quality
-     information; 3-10 = binned, when no two of them are neighbours (29 and 30, say);
-     3-10 that include neighbours, and 11-19 = undetermined (seen on no instrument: no
-     instrument table has neighbouring values, while MiSeq reads under a trunc_q of 28
-     to 30 keep only the 8 to 10 values above it, all neighbours); 20 or more =
-     continuous. Neighbours that only two binned tables make together (a NovaSeq X
-     writes 40 on some versions of its software and 41 on others) leave the run binned,
-     with two tables (C6 below).
-  3. Stops, in this order (the first that applies ends the decision of the direction):
-     one voter without quality information among voters that have it, or every voter
-     without it while their values together reach three (C3, any setting); no quality
-     information at all (C2, any setting); a function set in the config on the kind
-     of values where that stops, binned on continuous values (C7), checked before the
-     warnings that follow so that a run about to stop prints no "going on ... as set"
-     warning; voters of different classes (C5 under auto, a warning when a function is
-     set); binned voters with two different sets of values (C6 under auto, a warning
-     when set); an undetermined class (C4 under auto, a warning when set). So loess set
-     in the config turns C4-C6 into warnings and goes on; binned does the same for C4
-     and C6, but on binned and continuous voters together their values make the run
-     continuous, and binned stops with C7.
+     Illumina table, and trunc_q: 2 removes them):
+       fewer than 3                 none: no usable quality information
+       3-10, no two neighbours      binned (neighbours: one apart, such as 29 and 30)
+       3-10 with neighbours, 11-19  undetermined, seen on no instrument: no instrument
+                                    table has neighbouring values, while MiSeq reads
+                                    under a trunc_q of 28 to 30 keep only the 8 to 10
+                                    values above it, all neighbours
+       20 or more                   continuous
+     Neighbours that only two binned tables make together (a NovaSeq X writes 40 on
+     some versions of its software and 41 on others) leave the run binned, with two
+     tables (C6 below).
+  3. Stops, checked in this order; the first that applies ends the decision of the
+     direction:
+       C3  one or more voters without quality information among voters that have
+           it, or every voter without it while their values together reach three.
+           Any setting.
+       C2  no quality information at all. Any setting.
+       C7  binned set in the config on continuous values (ON_OTHER_CLASS: "stop").
+           Checked before the three below, so that a direction about to stop prints
+           no "going on ... as set" warning of its own.
+       C5  voters of different classes: a stop under auto, a warning when a function
+           is set.
+       C6  binned voters with two different sets of values: a stop under auto, a
+           warning (W3) when a function is set.
+       C4  an undetermined class: a stop under auto, a warning (W2) when a function
+           is set.
+     So loess set in the config turns C4-C6 into warnings and goes on; binned does the
+     same for C4 and C6, but binned and continuous voters together make the run
+     continuous, and binned then stops with C7.
   4. The function: auto takes loess for continuous and binned for binned values. A
      function set in the config is used; loess set on binned values warns and goes on
      (W1; it is the fit of v2.6.1 and earlier).
@@ -76,7 +89,9 @@ Both directions are decided before anything stops, so every stop text is printed
 once. Warnings and notes go to the log and the terminal as they come; a stop text goes
 to the log and then, once, to the terminal as the text of the SystemExit (Python
 prints it itself, so it is not printed before as well), and nothing is written, so
-learn_errors cannot start.
+learn_errors cannot start. When neither direction stops, one binned and one continuous
+direction give a warning (unusual for one sequencing run; check the input files), and
+each keeps its own function.
 
 Outputs:
   stats/dada2/error_model_choice.json : per read direction the class, the function,
@@ -84,8 +99,13 @@ Outputs:
       at each value summed over the voters, and who voted; the warnings; the values of
       every sample. Read by learn_errors (which function to learn with, on which
       values); error_model_report takes it as an input, so that the report is drawn
-      again when the choice changes. The same inputs give the same bytes, so a rerun
-      that changes nothing makes no later step run again.
+      again when the choice changes. The same inputs give the same bytes. That spares
+      none of the later steps when this step runs: Snakemake then runs learn_errors
+      and every step after it in the same run, whatever the file holds (see the
+      comment above rule choose_error_model in 60_dada2.smk). It spares only a later
+      run: Snakemake records a checksum (a fingerprint of the file's bytes) of each
+      input file of up to 1 MB, its default limit, so a choice rewritten unchanged by
+      a run that ended before learn_errors does not make the models be learned again.
   stats/dada2/quality_values.tsv : one row per sample and read direction, for people to
       read; nothing in the workflow reads it.
 """
@@ -613,6 +633,11 @@ def most_common_set(set_counts):
     -------
     tuple of int.
     """
+    # min() picks the set with the smallest key, the three-part value worked out for
+    # each set after "key=". Python compares the three parts in turn, looking at the
+    # next only on a tie: minus the number of voters (the set with the most voters
+    # wins), minus the size of the set (the larger set wins), then the sorted values
+    # from the first one on (9, 20, 34 wins over 11, 25, 37).
     return min(set_counts, key=lambda values: (-set_counts[values], -len(values), values))
 
 
@@ -695,8 +720,10 @@ def decide_direction(direction, samples, requested, trunc_q, out, log_path):
 
     # A function set in the config on the kind of values where that stops: binned on
     # continuous values (C7; ON_OTHER_CLASS says "stop"). Checked here, before the
-    # warnings below, because those say "going on with one ... model ..., as set": a run
-    # that is about to stop must not print them first. The case that needs this order is
+    # warnings below, because those say "going on with one ... model ..., as set": a
+    # direction that is about to stop must not print them first. (The other direction's
+    # warnings are printed all the same, whichever of the two stops: main() decides both
+    # directions before it stops the run.) The case that needs this order is
     # binned set on binned and continuous voters together: their values make the run
     # continuous, so it stops here, and C7 then describes the mix rather than "as a MiSeq
     # writes them" (only_together: not every voter carries continuous values on its own).
@@ -744,6 +771,7 @@ def decide_direction(direction, samples, requested, trunc_q, out, log_path):
                     other_sets.add(tuple(above_q2(part["values"])))
             sets_text = "; ".join([values_text(common)]
                                   + [values_text(values) for values in sorted(other_sets)])
+            # W3: the warning that replaces C6 when a function is set.
             if requested == "binned":
                 warnings.append(
                     f"[choose_error_model] WARNING: {direction}: the voting samples carry two "
@@ -950,7 +978,9 @@ def main():
                      f"a sample votes with at least {MIN_READS_TO_VOTE} reads scanned")
     voters = {}
     for direction in DIRECTIONS:
-        voters[direction], everyone_votes = voting_samples(direction, samples)
+        # Only the voters' names: decide_direction calls voting_samples again and gives
+        # the warning when every sample votes.
+        voters[direction] = voting_samples(direction, samples)[0]
         log_lines.extend(sample_table(direction, samples, voters[direction]))
 
     # Both directions are decided before anything stops, so all stop texts come at once.
@@ -968,6 +998,12 @@ def main():
     if all_stops:
         stop("\n\n".join(all_stops))
 
+    # R1 and R2 of one sequencing run come off the same instrument, so they should carry
+    # the same kind of quality values; one binned and one continuous direction is unusual
+    # and points to a problem with the input files. A warning, not a stop: each direction
+    # is learned on its own, with the function decided for it, so the mismatch makes
+    # neither model wrong. An undetermined direction is not compared: it has had its own
+    # stop (C4) or warning (W2).
     classes = (decisions["R1"]["quality_class"], decisions["R2"]["quality_class"])
     if classes[0] != classes[1] and set(classes) == {"binned", "continuous"}:
         warning = (f"[choose_error_model] WARNING: R1 carries {classes[0]} and R2 {classes[1]} "

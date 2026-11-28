@@ -322,9 +322,10 @@ rule revcomp_primers:
 # agrees with the base the other mate reads at the same place of the template in 60
 # to 86 % of the pairs, against 96 to 98 % one cycle earlier (30a_final_cycle.py has
 # the numbers). ITS reads are not truncated (truncLen 0, 0), so up to v2.6.1 that
-# base reached DADA2, survived denoising (it is wrong the same way in most reads of a
-# sequence) and made mergePairs, which allows no mismatch where the mates overlap,
-# reject the pairs. On the other markers truncLen decides: a cut below the read length
+# base reached DADA2 and survived denoising (it is wrong the same way in most reads
+# of a sequence); mergePairs, which by default allows no mismatch where the mates
+# overlap (amplicon.dada2.merge.max_mismatch: 0), then rejected those pairs. On the
+# other markers truncLen decides: a cut below the read length
 # removes the base anyway; a cut at the read-length limit keeps it, but removing it
 # there changes the read lengths pick_trunclen measures and can move the cut itself
 # (on the 18S test set R1 went from 271 to 274 bp, and 1.2 % fewer reads reached the

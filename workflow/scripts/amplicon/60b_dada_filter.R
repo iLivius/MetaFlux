@@ -65,11 +65,15 @@ sink(log_con, type = "message")
 #' text goes out with message() instead: once into the log (the sinks are still on),
 #' then, after the sinks are closed, once more onto the terminal (on a cluster, into
 #' the scheduler's log of the job). The short stop() line at the end makes the job
-#' fail, which is what stops Snakemake. (60d_learn_errors.R carries the same function;
-#' MetaFlux scripts share no code.)
+#' fail, which is what stops Snakemake. (60d_learn_errors.R and 60e_error_model_report.R
+#' keep their own copies, each naming its own log in the short line: a MetaFlux script
+#' carries its own copy of what it needs, and scripts share code only through the
+#' registry of error functions, 60_error_functions.R, and the vendored DADA2 function
+#' it calls.)
 #'
 #' @param text The full message, starting with "[dada_filter] STOP:".
-#' @param log_name The log of this job, for the short line, e.g. "logs/dada_filter/S1.log".
+#' @param log_name The log of this job, for the short line: the absolute path Snakemake
+#'   hands the job.
 #' @return Never returns.
 stop_with_message <- function(text, log_name) {
   message(text)                                       # full text into the log
@@ -196,7 +200,9 @@ message("[dada_filter] reads in=", reads_in, " out=", reads_out,
 if (!file.exists(filt_r1) || !file.exists(filt_r2)) {
   max_ee_text  <- paste0("[", paste(max_ee, collapse = ", "), "]")
   max_len_text <- if (is.infinite(max_len)) "null (no limit)" else as.character(max_len)
-  log_name <- file.path("logs", "dada_filter", paste0(sample, ".log"))
+  # This job's log, as Snakemake hands it over: an absolute path (00_common.smk makes
+  # the output folder absolute at start-up), so it can be opened from any folder.
+  log_name <- snakemake@log[[1]]
   stop_with_message(sprintf(paste0(
     "[dada_filter] STOP: filterAndTrim kept none of the %d read pairs of sample %s, so ",
     "it wrote no filtered files. The settings that remove reads: truncLen R1=%d, R2=%d ",

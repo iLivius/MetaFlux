@@ -66,7 +66,8 @@
 # Output (22 files under stats/dada2/; the list is _error_model_report_files() in
 # 00_common.smk, which is also the rule's output list):
 #   - error_model_fit.tsv:    one row per direction and error function, the measures of
-#                             step 3 (columns described at fit_table_columns below);
+#                             step 3 (columns listed at FIT_TABLE_COLUMNS and described at
+#                             fit_rows_of_direction() below);
 #   - error_model_rates.tsv:  one row per direction, kind of misread and quality score:
 #                             bases, errors, counted rate, nominal rate of the quality
 #                             score, the model's rate and each refit's rate;
@@ -95,13 +96,16 @@
 # report and to repeat its warnings; rule multiqc reads the six files in multiqc/;
 # nothing else reads any of them.
 #
-# Robustness: every figure and every table is made inside its own tryCatch. A figure
-# that cannot be drawn is replaced by a picture that states the error, and every such
-# failure becomes a warning in error_model_report.json, in the Warnings column of the
-# MultiQC summary and in the log (check_error_model repeats it as a note). The job fails
-# only when the record or a model cannot be read. The reason: the check waits for this
-# report, so a report that failed would block the denoising with no setting to get past
-# it.
+# Robustness: every figure, and the three tables of each direction (fit, rates,
+# rounds), is made inside its own tryCatch. A figure that cannot be drawn is replaced
+# by a picture that states the error, a table that cannot be made is left without rows
+# for that direction, and every such failure becomes a warning in
+# error_model_report.json, in the Warnings column of the MultiQC summary and in the log
+# (check_error_model's note gives their number and the first one). The job stops on
+# purpose in two cases only: the record or a model cannot be read, or a figure cannot be
+# copied into stats/dada2/multiqc/ (a full disk or a folder that cannot be written, for
+# example). The reason: the check waits for this report, so a report that failed would
+# block the denoising with no setting to get past it.
 #
 # Determinism: the TSV, JSON and PNG files hold no date, time or run time, so the same
 # models give byte-identical files and a rerun does not count as a change for a later
@@ -113,7 +117,8 @@ if (!requireNamespace("pacman", quietly = TRUE))
 suppressPackageStartupMessages(pacman::p_load(dada2, jsonlite, ggplot2))
 
 # sink() below redirects everything this script prints from here on into the rule's
-# log file instead of the console, so the log: file Snakemake tracks has the record.
+# log file instead of the console, so the log: file Snakemake tracks holds everything
+# the script printed.
 log_con <- file(snakemake@log[[1]], open = "wt")
 sink(log_con, type = "output")
 sink(log_con, type = "message")
@@ -124,8 +129,10 @@ options(warn = 1)
 
 #' Stop the job with a text the user can read in full, in the log and on the terminal.
 #'
-#' Used only when the record or a model cannot be read: everything else that goes wrong
-#' becomes a warning and a placeholder (see "Robustness" in the header). R's own stop()
+#' Used when the record or a model cannot be read, and when a figure cannot be copied
+#' into stats/dada2/multiqc/. Anything else the script expects to go wrong lets the job
+#' go on: a figure or a table that cannot be made becomes a placeholder picture or a
+#' table without rows, with a warning (see "Robustness" in the header). R's own stop()
 #' prints at most about 1,000 characters of its message, so the full text goes out with
 #' message(), once into the log and, after the sinks are closed, once onto the terminal.
 #'
@@ -232,12 +239,12 @@ POINT_AVERAGED   <- "counted rate at an averaged quality of identical reads"
 POINT_NO_ERROR   <- "no error counted"
 NOMINAL_LABEL    <- "nominal rate of the quality score"
 
-# Statement S: what the comparison of the error functions shows and what it cannot. The
-# same text is the description of the MultiQC section (parent_description in
-# workflow/multiqc_config.yaml) and is quoted in the documentation;
-# tests/test_error_model_settings.py keeps the copies equal (it reads the text between
-# the quotes below, with every run of spaces and line ends made one space, as the
-# script does).
+# The statement (REPORT_STATEMENT): what the comparison of the error functions shows and
+# what it cannot. The same text is the description of the "DADA2 error model" module of
+# the MultiQC report (parent_description in workflow/multiqc_config.yaml) and is quoted
+# in the documentation; tests/test_error_model_settings.py keeps the copies equal (it
+# reads the text between the quotes below, with every run of spaces and line ends made
+# one space, as the script does).
 REPORT_STATEMENT_TEXT <- "
   The comparison refits only the smoothing step: each error function MetaFlux offers is
   applied to the transition counts that the model used was fitted to (for a model ended
@@ -270,7 +277,8 @@ GOODNESS_OF_FIT_DESCRIPTION <- paste(
   "of those compared. Typical difference: how many times the curve is above or below the",
   "counted rates, on average weighted by bases (1.00x = on the counted rates). Averaged",
   "columns are consensus qualities of identical reads that no read carries itself; they",
-  "exist only with binned quality values, and the notes in stats/dada2/error_model_fit.tsv",
+  "hold many bases with binned quality values and few or none with continuous ones; for",
+  "binned values the notes in stats/dada2/error_model_fit.tsv",
   "give the share of the bases and of the misreads they hold. On the models MetaFlux was",
   "tested on, loess on continuous values (MiSeq) rose in 2 to 40 of 348 to 372 steps and",
   "sat 1.11x to 1.78x from the counted rates; loess on binned values (NextSeq 2000) rose in",
@@ -301,7 +309,7 @@ GOODNESS_OF_FIT_COLUMN_DESCRIPTIONS <- c(
   "Rising steps"                                    = "Neighbouring quality scores where the curve rises by more than 10 %, out of those compared (12 kinds of misread).",
   "Substitution types with a rise"                  = "Of the 12 kinds of misread, how many have at least one rising step.",
   "Typical difference at the reads' quality values" = "How many times the curve typically lies above or below the counted rates at the quality values the reads carry, weighted by bases (1.00x = on them).",
-  "Typical difference at averaged columns"          = "The same at the averaged qualities of identical reads (binned data only).",
+  "Typical difference at averaged columns"          = "The same at the averaged qualities of identical reads: many with binned quality values, few or none with continuous ones (- when none of them holds a counted misread).",
   "Note"                                            = "Where the numbers of this row mislead.")
 # Shorter titles for the long column names of the goodness-of-fit table, so that the
 # Note column keeps some width on the page; the descriptions above say the rest.
@@ -338,6 +346,10 @@ ROUNDS_TABLE_COLUMNS <- c(
 # for a figure of both directions). The texts go into error_model_report.json, which
 # check_error_model reads to print a note, and into the Warnings column of the MultiQC
 # summary; each is also written to the log when it happens.
+# report_state is an R environment: a container of named values that functions change
+# in place. add_warning() adds to it from inside other functions; with plain vectors and
+# ordinary assignment (<-), each function would change only its own copy, and the
+# warning would be lost when the function returns.
 report_state <- new.env()
 report_state$warning_texts      <- character(0)
 report_state$warning_directions <- character(0)
@@ -375,9 +387,11 @@ format_fold <- function(x) if (is.na(x)) "-" else sprintf("%.2fx", x)
 #' "1 round" or "200 rounds".
 rounds_text <- function(count) if (count == 1) "1 round" else paste(count, "rounds")
 
-#' How the figures, the MultiQC tables and the log name an error function: "loess fit"
-#' and "binned fit" for MetaFlux's own, "custom (<name>)" for the user's own function
-#' (the name as set in amplicon.dada2.learn_errors.custom_error_function).
+#' How the figures and the log name an error function: "loess fit" and "binned fit" for
+#' MetaFlux's own, "custom (<name>)" for the user's own function (the name as set in
+#' amplicon.dada2.learn_errors.custom_error_function). The two MultiQC tables use it
+#' only for the user's own function and name MetaFlux's own by their registry name
+#' ("loess", "binned").
 #'
 #' @param function_name The registry name ("loess", "binned" or "custom").
 #' @return The text.
@@ -428,7 +442,9 @@ cell_text <- function(text) {
 }
 
 #' Fill in the output folder and the read direction in a sentence of the registry,
-#' which knows neither and writes the placeholders {out} and {dir}.
+#' which knows neither and writes the placeholders {out} and {dir}. The folder is
+#' output_folder, set in the main part at the end of the script (from the path of the
+#' report JSON) before any refit runs.
 fill_placeholders <- function(text, direction) {
   text <- gsub("{out}", output_folder, text, fixed = TRUE)
   gsub("{dir}", direction, text, fixed = TRUE)
@@ -586,8 +602,9 @@ same_counts <- function(counts, trans) {
 #' What kind of quality value each column of the counts is.
 #'
 #' "read_value": a quality value the reads carry (the voting samples' values in the
-#' record); "averaged": a column that holds bases at a value no read carries, a
-#' consensus quality of identical reads (binned data only); "no_data": no bases.
+#' record); "averaged": a column that holds bases at a value the voting samples' reads
+#' do not carry, mostly a consensus quality of identical reads (many with binned values;
+#' rare on continuous ones, such as Q13 in the gyrB R1 test set); "no_data": no bases.
 #'
 #' @param counts The counts (columns "0", "1", ...).
 #' @param read_values The quality values the reads carry.
@@ -1026,6 +1043,8 @@ rounds_of_direction <- function(direction, part, max_flat_rounds) {
   } else {
     event[rounds] <- "cap"
   }
+  # depth_limit, the depth the flat-rounds rule needs: 1000 is FLAT_DEPTH_FACTOR of
+  # 60d_learn_errors.R, so a change of the factor there means changing it here too.
   data.frame(read_direction = direction, round = seq_len(rounds), change = change,
              lowest_change_so_far = cummin(change), distance_to_final = distance,
              depth_limit = change[1] / 1000, in_flat_window = in_flat_window,
@@ -1075,7 +1094,8 @@ analyse_direction <- function(direction, part, err, max_flat_rounds) {
   # counts of the round before, which DADA2 does not keep, so there is nothing to compare.
   if (part$stopped_by != "flat_rounds" && !same_counts(counts, err$trans)) {
     add_warning(paste("the counts in error_model.json differ from those in the model's .rds",
-                      "file; the comparison below uses those of error_model.json"), direction)
+                      "file; the comparison of the error functions uses those of",
+                      "error_model.json"), direction)
   }
 
   # The quality values the reads carry: the voting samples' values, which
@@ -1105,8 +1125,8 @@ analyse_direction <- function(direction, part, err, max_flat_rounds) {
   analysis$refit_reproduces_model <- !is.null(used_table) && identical(used_table, err$err_out)
   if (!analysis$refit_reproduces_model) {
     add_warning(sprintf(paste("the refit of the %s fit on the counts behind the model does not",
-                              "give back the model exactly (%s), so the comparison may not",
-                              "describe the model used"),
+                              "give back the model exactly (refit status: %s), so the",
+                              "comparison may not describe the model used"),
                         part$error_function, analysis$refits[[part$error_function]]$status), direction)
   }
 
@@ -1257,8 +1277,8 @@ fit_figure <- function(direction, analysis, part, max_consist) {
   no_error$substitution <- factor(no_error$substitution, levels = SUBSTITUTIONS)
   curves$substitution   <- factor(curves$substitution, levels = SUBSTITUTIONS)
 
-  # The point legend shows only the kinds this figure has (no averaged qualities in
-  # continuous data, for example), each in the ink it is drawn in.
+  # The point legend shows only the kinds this figure has (usually no averaged
+  # qualities in continuous data, for example), each in the ink it is drawn in.
   point_kinds <- c(POINT_READ_VALUE, POINT_AVERAGED, POINT_NO_ERROR)
   point_shapes <- setNames(c(16, 1, 6), point_kinds)
   point_inks <- setNames(c(INK_SECONDARY, INK_SECONDARY, INK_MUTED), point_kinds)
@@ -1469,6 +1489,9 @@ convergence_figure <- function(analyses, record) {
       geom_text(data = bands, aes(x = (xmin + xmax) / 2, y = y_limits[2], label = label),
                 vjust = 1.4, size = 3, colour = INK_SECONDARY)
   }
+  # "1/1000" in this label and in the subtitle below is FLAT_DEPTH_FACTOR of
+  # 60d_learn_errors.R; the convergence description in workflow/multiqc_config.yaml
+  # says it too, so a change of the factor means changing these texts as well.
   plot <- plot +
     geom_hline(data = depths, aes(yintercept = depth), colour = INK_MUTED, linetype = "dashed", linewidth = 0.4) +
     geom_text(data = depths, aes(x = 1, y = depth, label = "1/1000 of round 1"),
@@ -1502,6 +1525,12 @@ convergence_figure <- function(analyses, record) {
     scale_colour_manual(name = NULL, values = series_colours) +
     scale_linetype_manual(name = NULL, values = series_types) +
     scale_y_log10(limits = y_limits) +
+    # Ticks on whole rounds, from round 1 on. ggplot2 gives this function the axis range
+    # with its small margin on each side, and pretty() picks round-number steps across
+    # it, which can fall on half rounds in a short run (0.5, 1, 1.5, ... for 3 rounds)
+    # or start below round 1 in a longer one (-10, 0, 10, ... for 42 rounds); round()
+    # and pmax(1, ...) move them onto whole rounds from 1, and unique() drops the
+    # repeats this makes.
     scale_x_continuous(breaks = function(limits) unique(pmax(1, round(pretty(limits))))) +
     guides(colour = guide_legend(order = 1), linetype = guide_legend(order = 1),
            shape = guide_legend(order = 2)) +
@@ -1528,8 +1557,9 @@ convergence_figure <- function(analyses, record) {
 #' (choose_error_model's bases_per_value). The axis is logarithmic, so a bar's length
 #' would mean nothing: the point carries the value, the stem only leads the eye. Values
 #' at or below Q2 (no-call values) are muted. With ten values or fewer, each is labelled
-#' with its share of the bases. The panel label gives the number of values above Q2, the
-#' kind of quality values they make, and the error function chosen, for example
+#' with its share of the bases. The panel label gives the number of values above Q2 and
+#' which they are (their range when there are more than ten), the error function chosen,
+#' and how it was chosen (auto or setting), for example
 #' "R1: 3 values above Q2 (9, 20, 34) -> binned (auto)".
 #'
 #' @param choice error_model_choice.json, read.
@@ -1608,9 +1638,11 @@ placeholder_figure <- function(what, problem) {
   text <- paste0(
     wrap_text(first_line, 80), "\n\n",
     wrap_text(ascii_text(problem), 80), "\n\n",
-    wrap_text(paste("The numbers are in error_model_fit.tsv, error_model_rates.tsv and",
-                    "error_model_rounds.tsv in stats/dada2/, and the reason is also in",
-                    "logs/error_model_report.log."), 80))
+    wrap_text(paste("The numbers are in stats/dada2/: the measures of fit, the error",
+                    "rates and the rounds in error_model_fit.tsv, error_model_rates.tsv",
+                    "and error_model_rounds.tsv; the bases per quality value in",
+                    "error_model_choice.json and the <sample>.quality_values.json",
+                    "files. The reason is also in logs/error_model_report.log."), 80))
   ggplot() +
     annotate("text", x = 0.5, y = 0.5, label = text, colour = INK_PRIMARY, size = 4.5) +
     scale_x_continuous(limits = c(0, 1)) +
@@ -1859,7 +1891,8 @@ zero_if_tiny <- function(x) ifelse(!is.na(x) & abs(x) < 1e-6, 0, x)
 
 # ── Read the record, the models and the choice ────────────────────
 # The record and the two models are what the report is about: when one cannot be read,
-# the job stops (the only reason it ever does).
+# the job stops (the only other stop is a figure that cannot be copied into multiqc/, at
+# the end).
 read_or_stop <- function(read, path, what) {
   tryCatch(read(path), error = function(e) {
     stop_with_message(sprintf("[error_model_report] STOP: %s (%s) could not be read: %s",
@@ -1892,7 +1925,7 @@ if (!is.null(custom_function)) {
 # OUT is an absolute path), to fill in the paths of a refit's reason.
 output_folder <- dirname(dirname(dirname(snakemake@output[["report_json"]])))
 max_consist <- record$max_consist
-max_flat_rounds <- if (is.null(record$max_flat_rounds)) 0 else record$max_flat_rounds
+max_flat_rounds <- record$max_flat_rounds   # N of the flat-rounds rule as learn_errors ran it (0 = off)
 
 dir.create(dirname(snakemake@output[["report_json"]]), recursive = TRUE, showWarnings = FALSE)
 dir.create(dirname(snakemake@output[["mqc_summary"]]), recursive = TRUE, showWarnings = FALSE)
@@ -1994,6 +2027,9 @@ for (direction in c("R1", "R2")) {
     share_substitutions_at_averaged_columns = signif(analyses[[direction]]$share_substitutions_at_averaged_columns, 6),
     fit                                     = direction_rows)
 }
+# I() keeps the warnings a JSON list even when there is only one: auto_unbox (below)
+# writes a vector of one value as a plain value, and check_error_model counts the items
+# of the list and prints the first.
 report$warnings <- I(report_state$warning_texts)
 write_json(report, output[["report_json"]], auto_unbox = TRUE, pretty = TRUE, digits = NA, na = "null")
 

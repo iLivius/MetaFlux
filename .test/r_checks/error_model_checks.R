@@ -13,10 +13,10 @@
 # there; without it, a temporary folder is used).
 #
 # What it needs: base R for every case but two. The case that runs dada_seqtab's script
-# up to its stop for a missing R2 file loads the script's packages (pacman and dada2),
-# and the case that runs dada_filter's script whole loads its own (pacman, dada2,
-# jsonlite and ShortRead), all in MetaFlux's DADA2 environment; without them a case
-# prints SKIP.
+# up to its stop for a missing R2 file loads the script's packages (pacman, dada2 and
+# jsonlite), and the case that runs dada_filter's script whole loads its own (pacman,
+# dada2, jsonlite and ShortRead), all in MetaFlux's DADA2 environment; without them a
+# case prints SKIP.
 #
 # What it loads. Sourcing 60_error_functions.R only defines functions. The other three
 # scripts read the snakemake object of a running job, so they are parsed (read as R code
@@ -79,6 +79,16 @@ load_definitions(file.path(scripts_folder, "60g_dada_seqtab.R"))
 # names mix capitals, small letters, "-" and "_", so R's default sort orders them
 # differently in the two. That is checked below: where the default sort gives one order
 # in both, the case is skipped, so it cannot pass by accident.
+# 60d's sort statements read the file lists from snakemake@input. snakemake is the
+# object Snakemake hands an R script; its parts (input, output, params, ...) are read
+# with @. setClass() defines a stand-in with the input part only, and
+# SnakemakeStandIn(...) makes one; cases 2 and 6 define fuller ones the same way.
+# run_sort_statements(samples) fills a stand-in with the 04.filtered/ paths of these
+# samples, the R2 paths in the reverse order of the R1 paths (so the two lists do not
+# arrive in the same order), stores it as the global snakemake (<<- writes outside the
+# function, into the global environment, where the statements look for it), runs the
+# five statements there as 60d does, and returns the two sorted lists of paths, each
+# named by sample: list(r1, r2).
 SnakemakeStandIn <- setClass("SnakemakeStandIn", representation(input = "list"))
 sort_statements <- statements_starting_with(
   file.path(scripts_folder, "60d_learn_errors.R"),
@@ -167,9 +177,11 @@ report("seqtab_missing_partner_is_na",
 
 # The stop itself: 60g run whole, as Snakemake runs it, with the R2 file of sample B
 # missing from its inputs. It must stop before reading any file, with its text in the
-# log. Needs the packages 60g loads; it would try to install pacman otherwise.
-if (!requireNamespace("pacman", quietly = TRUE) || !requireNamespace("dada2", quietly = TRUE)) {
-  report("seqtab_stops_without_partner", "SKIP: the R packages pacman and dada2 are needed")
+# log. Needs the packages 60g loads (pacman, dada2 and jsonlite); without them 60g
+# would try to install them.
+if (!requireNamespace("pacman", quietly = TRUE) || !requireNamespace("dada2", quietly = TRUE) ||
+    !requireNamespace("jsonlite", quietly = TRUE)) {
+  report("seqtab_stops_without_partner", "SKIP: the R packages pacman, dada2 and jsonlite are needed")
 } else {
   Snakemake <- setClass("Snakemake", representation(input = "list", output = "list", params = "list",
                                                      log = "list", threads = "numeric"))
@@ -201,7 +213,7 @@ if (!requireNamespace("pacman", quietly = TRUE) || !requireNamespace("dada2", qu
 }
 
 
-# ── 3. The flat-rounds line of the learning log (L2b) ──
+# ── 3. The flat-rounds line of the learning log ──
 # The round keeper of 60d with a made-up fit whose tables are set by hand: round 1
 # changes the table by 4.92 (the four "read correctly" rows go from 1 to 0.97), every
 # later round by 1e-4, which is below 1/1000 of round 1's. The rule then ends the
@@ -216,6 +228,16 @@ for (round in 2:4) {
   next_table[round, 1] <- next_table[round, 1] + 1e-4       # a change of 1e-4
   tables[[round + 1]] <- next_table
 }
+# One learning through 60d's round keeper with the hand-made tables above, a flat-rounds
+# window of max_flat_rounds and a cap of 10 rounds. The keeper looks its fit up in the
+# registry by name, so a fit called handmade is added there (<<- writes into the global
+# registry); the fit returns the next table of `tables` at each call. The quality values,
+# integer(0), are used by the binned fit only. The keeper is called max_flat_rounds + 3
+# times: round 0, then rounds 1 to max_flat_rounds + 2, the round in which the rule must
+# end the learning (the keeper refuses a call after its stop). Its log lines are R
+# messages; withCallingHandlers collects them instead of printing them.
+# Returns list(line = the flat-rounds line(s) of the log, round = the round in which the
+# rule ended the learning).
 flat_line <- function(max_flat_rounds) {
   calls <- new.env()
   calls$count <- 0
@@ -240,6 +262,13 @@ for (window in 1:2) {
   found <- flat_line(window)
   stop_round <- window + 2
   window_text <- if (window == 1) "over the last round (it is" else "over the last 2 rounds (it is"
+  # The case passes when the log holds exactly one flat-rounds line; the rule ended the
+  # learning in the expected round (window + 2); the line names its window ("over the
+  # last round" for one round, "over the last 2 rounds" for two, never "the last 1
+  # rounds"); it says after how many rounds DADA2 reports convergence; and it describes
+  # DADA2's convergence line instead of quoting it (no "Convergence after"), because
+  # DADA2 writes that line with two spaces around the number, so a quote with single
+  # spaces would not be found by a search of the log (see the keeper in 60d).
   good <- length(found$line) == 1 && identical(as.integer(found$round), as.integer(stop_round)) &&
     grepl(window_text, found$line, fixed = TRUE) &&
     grepl(sprintf("so DADA2 ends the loop and reports convergence after %d rounds;", stop_round), found$line, fixed = TRUE) &&
@@ -281,7 +310,9 @@ check_text("extended_note_names_both_sides", binned_extended_note(c(7:19, 31:38)
 # ── 5. The report's titles and MultiQC summary with many anchors ──
 # A binned fit on 16 anchors: the list is shortened to "16 values (7-22)", so the title
 # keeps the outcome and the model code, and stays within the about 133 characters the
-# fit figure shows. Three or ten anchors are listed in full, as before.
+# fit figure shows. Three or ten anchors are listed in full.
+# The record's entry of one read direction, with the fields plot_title() and
+# summary_rows() read: a binned fit on `anchors` that ran into the cap of 3 rounds.
 binned_part <- function(anchors) {
   list(error_function = "binned", anchors_used = as.list(anchors), stopped_by = "cap",
        model_code = "R1:4be06c1d", rounds = 3, converged = FALSE, cycle_length = NA,
@@ -297,6 +328,10 @@ check_text("title_lists_three_anchors", plot_title("R1", binned_part(c(9, 20, 34
            "R1 error model: binned fit on 9, 20, 34 - NOT converged: cap of 3 rounds (code R1:4be06c1d)")
 check_text("title_lists_ten_anchors", plot_title("R1", binned_part(11:20), 3),
            "R1 error model: binned fit on 11, 12, 13, 14, 15, 16, 17, 18, 19, 20 - NOT converged: cap of 3 rounds (code R1:4be06c1d)")
+# summary_rows() also reads two objects that 60e creates at its top level, which
+# load_definitions() did not run: report_state, the report's own warnings (none here),
+# and custom_function_file_input, the file of a user's own error function (none here,
+# so the summary has no "Custom error function" column).
 report_state <- new.env()
 report_state$warning_texts <- character(0)
 report_state$warning_directions <- character(0)
@@ -304,9 +339,12 @@ custom_function_file_input <- character(0)
 loess_part <- binned_part(integer(0))
 loess_part$error_function <- "loess"
 loess_part$anchors_used <- NULL
-summary_table <- summary_rows(list(max_consist = 3, R1 = binned_part(7:22), R2 = loess_part), NULL)
+# choice = NULL: no error_model_choice.json, as when it cannot be read.
+summary_table <- summary_rows(list(max_consist = 3, R1 = binned_part(7:22), R2 = loess_part), choice = NULL)
 check_text("summary_shortens_more_than_ten_anchors", summary_table[["Error function"]],
            c("binned on 16 values (7-22)", "loess"))
+# The goodness-of-fit table names the anchors with anchors_text(): in full up to ten,
+# as their number and range above ten, like the titles.
 check_text("goodness_of_fit_anchors_unchanged", c(anchors_text("9, 20, 34"), anchors_text(paste(7:38, collapse = ", "))),
            c("9, 20, 34", "32 values (7-38)"))
 

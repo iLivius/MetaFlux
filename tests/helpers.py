@@ -9,11 +9,15 @@ HOW TO RUN THE TESTS
   Two files need R: tests/test_custom_error_function_r.py runs the R checks of the
   experimental error_model: custom (.test/custom_error_functions/custom_function_checks.R,
   base R only), and tests/test_error_model_r.py runs .test/r_checks/error_model_checks.R
-  (how learn_errors sorts and dada_seqtab pairs the filtered files, and texts of the
-  learning log, the registry of error functions and the report; base R, except one case
-  that needs the R packages pacman and dada2 and is skipped without them). Both are
-  skipped unless the environment variable METAFLUX_RSCRIPT names an Rscript, for example
-  that of MetaFlux's DADA2 environment:
+  (how learn_errors sorts and dada_seqtab pairs the filtered files; texts of the
+  learning log, the registry of error functions and the report; and the two files
+  dada_filter writes: the read counts, and the quality values that choose_error_model
+  then reads). That script needs only base R, except for two cases that are skipped
+  without their R packages: the stop of dada_seqtab for a missing R2 file (pacman,
+  dada2 and jsonlite) and the run of dada_filter (pacman, dada2, jsonlite and
+  ShortRead), all in MetaFlux's DADA2 environment. Both files are skipped unless the
+  environment variable METAFLUX_RSCRIPT names an Rscript, for example that of
+  MetaFlux's DADA2 environment:
       METAFLUX_RSCRIPT=/path/to/the/dada2/env/bin/Rscript pytest tests
   The CI does not set it, so the CI runs no R.
 
@@ -26,12 +30,16 @@ WHAT IS TESTED, AND HOW THE TESTS REACH THE CODE
 
   load_functions()  pulls named functions, classes and constants out of a file by
                     parsing it (Python's ast module reads the file as code without
-                    running it) and runs only those definitions. Used for the start-up
-                    checks (the YAML loader that refuses a key written twice is a class),
-                    the k-mer floor setting, the settings of DADA2's error learning
-                    and the target lists of 00_common.smk, which is plain Python, for
-                    the parsers inside the read-tracking scripts, and for the
-                    measurements of the COI screens (80d_coi_screens.py).
+                    running it) and runs only those definitions. Used for the plain
+                    Python of 00_common.smk (the start-up checks, among them the
+                    YAML loader that refuses a key written twice, which is a class;
+                    the k-mer floor setting; the settings of DADA2's error learning;
+                    the raw-read paths and the target lists), and for single
+                    functions and constants of scripts: the parsers of the
+                    read-tracking scripts, the stop texts of the amplicon probe (40a),
+                    the final-cycle program (30a), the classification of the
+                    error-model choice (60c) and the measurements of the COI screens
+                    (80d_coi_screens.py).
   run_script()      runs a whole script with a stand-in `snakemake` object that
                     carries the input, output, params, log and config a rule would
                     pass. The script then does exactly what it does in a run, on the

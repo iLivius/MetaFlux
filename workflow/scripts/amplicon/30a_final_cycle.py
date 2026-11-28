@@ -9,8 +9,9 @@ hands its answer back to that command, which passes it on to Cutadapt.
 
 Why the last base
 -----------------
-An Illumina run sequences one cycle more than the read length it is set up for: 2 x 151,
-2 x 251 or 2 x 301 cycles for reads of 150, 250 or 300 bases (76 and 101 for 75 and 100).
+An Illumina run is usually set up with one cycle more than the read length it is meant
+for: 2 x 151, 2 x 251 or 2 x 301 cycles for reads of 150, 250 or 300 bases (76 and 101
+for 75 and 100).
 The instrument corrects the signal of each cycle for phasing (molecules of a cluster that
 fall one cycle behind, or run one ahead) with the help of the cycle after it. The extra
 cycle is there for that correction of the cycle before it; its own calls get none, and
@@ -84,13 +85,15 @@ SCAN_READS = 10_000
 # one before it, so keeping it there costs nothing.
 FINAL_CYCLE_LENGTHS = (76, 101, 151, 251, 301)
 
-# The words the setting can take, checked again here so that a call with a mistyped word
-# stops instead of keeping the base without a word.
+# The words the setting can take, checked again here so that a mistyped word stops the
+# run: decide() reads every word other than true and false as auto, so a typo would
+# silently get auto's decision.
 SETTINGS = ("auto", "true", "false")
 
 # Whether DADA2 cuts the read direction to a fixed length (truncLen), as 00_common.smk
 # passes it: "untruncated" for ITS (truncLen 0, 0) and for a manual cut of 0, "truncated"
-# otherwise. Checked here too, for the same reason as the setting.
+# otherwise. Checked here too: decide() reads every word other than "truncated" as
+# untruncated, so a typo could silently remove the base.
 TRUNCATION_STATES = ("truncated", "untruncated")
 
 
@@ -186,8 +189,8 @@ def explanation(direction, file_name, setting, longest, reads_read, remove, trun
 def main(arguments):
     """Read the four command-line words, decide, print the word and the log line."""
     if len(arguments) != 4:
-        sys.exit("usage: 30a_final_cycle.py <auto|true|false> <fastq file> <R1|R2> "
-                 "<truncated|untruncated>")
+        sys.exit(f"[trim_primers] 30a_final_cycle.py takes four words, got {len(arguments)}: "
+                 "<auto|true|false> <fastq file> <R1|R2> <truncated|untruncated>")
     setting, fastq_path, direction, truncation = arguments
     if setting not in SETTINGS:
         sys.exit(f"[trim_primers] trim_final_cycle must be auto, true or false, got {setting!r}")

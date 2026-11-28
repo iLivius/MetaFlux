@@ -208,8 +208,12 @@ warning_file <- write_function_file(c(
   "  table",
   "}"))
 loaded <- load_custom_error_function(warning_file, "two_warnings")
+# The keeper takes its fit from the registry by name, so the user's function goes in
+# under "custom", as the learning step puts it there under error_model: custom. No
+# quality values: only the binned fit uses them.
 error_function_registry[["custom"]] <- custom_registry_entry(loaded)
-keeper <- make_round_keeper("R1", "custom", integer(0), max_flat_rounds = 20L, max_consist = 200L)
+keeper <- make_round_keeper("R1", "custom", quality_values = integer(0), max_flat_rounds = 20L,
+                            max_consist = 200L)
 suppressMessages(for (call in 1:3) keeper$errfun(trans))     # the keeper's log lines are messages
 report("keeper_warnings", sprintf("%d call(s), %d warning(s) recorded: %s", keeper$state$calls,
                                   length(keeper$state$fit_warnings),

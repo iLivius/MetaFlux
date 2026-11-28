@@ -124,9 +124,12 @@ seqs_sub   <- seqs_vec[shared_ids]
 message("[assign_taxonomy] Seqtab: ", ncol(seqtab_sub), " ASVs shared with FASTA")
 
 # ── Taxonomy assignment ───────────────────────────────────────────────────────
-# ITSx extraction can produce identical sequences for distinct ASVs (same ITS
-# region recovered from different full-length inputs). Run assignTaxonomy on the
-# unique sequences only, then expand back so every ASV ID gets its own row.
+# assignTaxonomy runs on the unique sequences, and each ASV ID then gets the row of
+# its sequence ("Expand back" below). Every ASV should have a sequence of its own
+# here: DADA2's ASVs differ by definition, and the extraction step merges ASVs that
+# come out of ITSx or Metaxa2 with the same sequence. So this is a safeguard only;
+# two ASVs that still share a sequence and pass the taxonomy filter stop the script
+# at output (b), asv_table_seqs.txt.
 refdb_path <- snakemake@input[["refdb"]]
 message("[assign_taxonomy] assignTaxonomy against ", refdb_path)
 unique_seqs <- unique(unname(seqs_sub))
@@ -345,7 +348,7 @@ if (length(species_db_list) > 0L) {
   taxa_unique <- cbind(taxa_unique, Species = with_species[, "Species"])
 }
 
-# Expand back: index by each ASV's sequence so identical-sequence ASVs share rows
+# Expand back: one row per ASV ID, looked up by its sequence
 taxa <- taxa_unique[unname(seqs_sub), , drop = FALSE]
 taxa_df <- as.data.frame(taxa, stringsAsFactors = FALSE)
 rownames(taxa_df) <- names(seqs_sub)

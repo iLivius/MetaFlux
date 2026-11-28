@@ -6,9 +6,10 @@
 # comment in the Snakefile itself. That ordering matters because the two
 # functions below (_multiqc_inputs / _multiqc_scan_dirs) branch on MODE and
 # list the exact stats/log files the ACTIVE mode's rules produce (falco,
-# cutadapt, bowtie2 for amplicon; fastp, kraken2, bracken, BBDuk/BBMap for
-# shotgun) — those rules need to already exist in the DAG for Snakemake to
-# know how to build their outputs, which is only guaranteed once this file
+# cutadapt, bowtie2 and the DADA2 error-model section for amplicon; fastp,
+# kraken2, bracken, sylph, BBDuk/BBMap for shotgun) — those rules need to
+# already exist in the DAG for Snakemake to know how to build their
+# outputs, which is only guaranteed once this file
 # comes after them. Separately, at RUN time, the MultiQC tool itself also
 # walks the directories named in scan_dirs looking for anything else it
 # recognizes: inputs[] is what tells Snakemake's dependency graph which files

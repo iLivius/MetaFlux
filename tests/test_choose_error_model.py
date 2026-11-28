@@ -136,6 +136,17 @@ def stop_text(folder, paths, requested="auto", trunc_q=2):
     return str(stop.value)
 
 
+def warnings_with(choice, phrases):
+    """The warnings of error_model_choice.json (`choice`, as run_choose returns it) that
+    hold every phrase of the list `phrases`. An empty list, which an assert reads as
+    false, when no warning holds them all."""
+    found = []
+    for warning in choice["warnings"]:
+        if all(phrase in warning for phrase in phrases):
+            found.append(warning)
+    return found
+
+
 # ── classify ──────────────────────────────────────────────────────────────────────
 
 CLASSIFY = load_functions(CHOOSE_SCRIPT, [
@@ -180,7 +191,7 @@ def test_every_instrument_table_is_binned(table):
 
 # ── The function auto takes ───────────────────────────────────────────────────────
 
-def test_1_continuous_values_get_loess(tmp_path):
+def test_continuous_values_get_loess(tmp_path):
     paths = [quality_scan(tmp_path, "S1", CONTINUOUS), quality_scan(tmp_path, "S2", CONTINUOUS)]
     choice, tsv, log = run_choose(tmp_path, paths)
     for direction in ("R1", "R2"):
@@ -194,7 +205,7 @@ def test_1_continuous_values_get_loess(tmp_path):
     assert choice["requested"] == "auto"
 
 
-def test_2_binned_values_get_the_binned_fit_on_those_values(tmp_path):
+def test_binned_values_get_the_binned_fit_on_those_values(tmp_path):
     paths = [quality_scan(tmp_path, "S1", BINNED), quality_scan(tmp_path, "S2", BINNED)]
     choice, tsv, log = run_choose(tmp_path, paths)
     part = choice["R1"]
@@ -205,7 +216,7 @@ def test_2_binned_values_get_the_binned_fit_on_those_values(tmp_path):
     assert part["bases_per_value"] == {"9": 200, "20": 200, "34": 20000}
 
 
-def test_3_q2_that_survives_the_filtering_is_handed_to_learning(tmp_path):
+def test_q2_that_survives_the_filtering_is_handed_to_learning(tmp_path):
     # trunc_q 0 keeps Q2 bases: Q2 is declared (an anchor) but does not count for the class.
     paths = [quality_scan(tmp_path, "S1", [2] + BINNED)]
     choice, tsv, log = run_choose(tmp_path, paths, trunc_q=0)
@@ -220,7 +231,7 @@ def test_3_q2_that_survives_the_filtering_is_handed_to_learning(tmp_path):
 # ── The stops ─────────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("requested", ["auto", "loess", "binned"])
-def test_4_one_quality_value_stops_in_every_mode(tmp_path, requested):
+def test_one_quality_value_stops_in_every_mode(tmp_path, requested):
     paths = [quality_scan(tmp_path, "S1", [30]), quality_scan(tmp_path, "S2", [30])]
     text = stop_text(tmp_path, paths, requested)
     assert "fewer than three distinct quality values above Q2" in text
@@ -232,14 +243,14 @@ def test_4_one_quality_value_stops_in_every_mode(tmp_path, requested):
     assert f"{tmp_path}/out/stats/falco/<sample>_R1_filtered/fastqc_report.html" in text
 
 
-def test_4_a_raised_trunc_q_is_named_before_the_ena_sentence(tmp_path):
+def test_a_raised_trunc_q_is_named_before_the_ena_sentence(tmp_path):
     paths = [quality_scan(tmp_path, "S1", [30])]
     text = stop_text(tmp_path, paths, trunc_q=20)
     assert "amplicon.dada2.trunc_q is 20" in text
     assert text.index("amplicon.dada2.trunc_q is 20") < text.index("Reads downloaded from ENA")
 
 
-def test_5_fifteen_values_stop_under_auto_and_warn_when_set(tmp_path):
+def test_fifteen_values_stop_under_auto_and_warn_when_set(tmp_path):
     fifteen = list(range(20, 35))
     paths = [quality_scan(tmp_path, "S1", fifteen)]
     text = stop_text(tmp_path, paths)
@@ -252,19 +263,21 @@ def test_5_fifteen_values_stop_under_auto_and_warn_when_set(tmp_path):
     assert choice["R1"]["error_function"] == "loess"
     assert choice["R1"]["quality_class"] == "undetermined"
     assert choice["R1"]["decided_by"] == "setting"
-    assert any("15 distinct quality values above Q2, neither binned nor continuous" in warning
-               and "Going on with loess, as set." in warning for warning in choice["warnings"])
+    assert warnings_with(choice, [
+        "15 distinct quality values above Q2, neither binned nor continuous",
+        "Going on with loess, as set."])
 
 
-def test_6_binned_and_continuous_voters_stop_under_auto_and_warn_under_loess(tmp_path):
+def test_binned_and_continuous_voters_stop_under_auto_and_warn_under_loess(tmp_path):
     paths = [quality_scan(tmp_path, "NOVA", BINNED), quality_scan(tmp_path, "MISEQ", CONTINUOUS)]
     text = stop_text(tmp_path, paths)
     assert "do not share one kind of quality values" in text
     # One sample of each kind: the verbs are singular.
     assert "1 sample carries binned values (9, 20, 34) and 1 carries continuous ones (32 values, 7-38)" in text
     assert "MISEQ" in text and "NOVA" in text           # the per-sample table
-    # Only loess is offered (binned set on this mix stops with C7, see test_6b), with
-    # where the line goes and the Falco reports of the filtered reads.
+    # Only loess is offered (binned set on this mix stops with C7, see
+    # test_binned_set_on_binned_and_continuous_voters_stops_with_c7_only), with where the
+    # line goes and the Falco reports of the filtered reads.
     assert "add error_model: loess under amplicon: -> dada2: -> learn_errors:" in text
     assert "error_model: binned" not in text
     assert "inside the amplicon: block it already has (do not add a second amplicon: block" in text
@@ -275,14 +288,14 @@ def test_6_binned_and_continuous_voters_stop_under_auto_and_warn_under_loess(tmp
                for warning in choice["warnings"])
 
 
-def test_6_with_several_samples_of_a_kind_the_verbs_are_plural(tmp_path):
+def test_c5_with_several_samples_of_a_kind_the_verbs_are_plural(tmp_path):
     paths = [quality_scan(tmp_path, f"NOVA{number}", BINNED) for number in (1, 2, 3)]
     paths += [quality_scan(tmp_path, f"MISEQ{number}", CONTINUOUS) for number in (1, 2)]
     text = stop_text(tmp_path, paths)
     assert "3 samples carry binned values (9, 20, 34) and 2 carry continuous ones (32 values, 7-38)" in text
 
 
-def test_6b_binned_set_on_binned_and_continuous_voters_stops_with_c7_only(tmp_path, capsys):
+def test_binned_set_on_binned_and_continuous_voters_stops_with_c7_only(tmp_path, capsys):
     # The union of the two samples' values has 32 values above Q2, so the run is
     # continuous and binned cannot pass. The stop (C7) comes before the warning that
     # would say "going on with one binned model ..., as set", which must not appear, and
@@ -301,7 +314,7 @@ def test_6b_binned_set_on_binned_and_continuous_voters_stops_with_c7_only(tmp_pa
     assert "WARNING" not in log
 
 
-def test_7_two_binned_tables_stop_under_auto_and_warn_under_binned(tmp_path):
+def test_two_binned_tables_stop_under_auto_and_warn_under_binned(tmp_path):
     paths = [quality_scan(tmp_path, f"A{number}", [11, 25, 37]) for number in (1, 2, 3)]
     paths.append(quality_scan(tmp_path, "B1", [9, 25, 37]))
     text = stop_text(tmp_path, paths)
@@ -318,16 +331,17 @@ def test_7_two_binned_tables_stop_under_auto_and_warn_under_binned(tmp_path):
     assert "the values of a group it does not draw are fitted on averaged qualities" in warning
 
 
-def test_7_with_two_samples_named_the_verb_is_plural(tmp_path):
+def test_c6_with_two_samples_named_the_verb_is_plural(tmp_path):
     paths = [quality_scan(tmp_path, f"A{number}", [11, 25, 37]) for number in (1, 2, 3)]
     paths += [quality_scan(tmp_path, f"B{number}", [9, 25, 37]) for number in (1, 2)]
     text = stop_text(tmp_path, paths)
     assert "most carry 11, 25, 37, but B1, B2 also carry 9" in text
 
 
-def test_7b_loess_set_on_two_binned_tables_warns_twice_and_goes_on(tmp_path):
-    # The general warning on two binned tables (W3, second variant) and the warning on
-    # loess set on binned values (W1); the run goes on with loess.
+def test_loess_set_on_two_binned_tables_warns_twice_and_goes_on(tmp_path):
+    # The warning on two binned tables, in its form for a function other than binned
+    # (the warning that replaces C6 when a function is set), and the warning on loess
+    # set on binned values (W1); the run goes on with loess.
     paths = [quality_scan(tmp_path, f"A{number}", [11, 25, 37]) for number in (1, 2, 3)]
     paths.append(quality_scan(tmp_path, "B1", [9, 25, 37]))
     choice, tsv, log = run_choose(tmp_path, paths, requested="loess")
@@ -340,7 +354,7 @@ def test_7b_loess_set_on_two_binned_tables_warns_twice_and_goes_on(tmp_path):
     assert "error_model is loess, but the filtered reads carry binned quality values (9, 11, 25, 37)" in r1_warnings[1]
 
 
-def test_8_a_voter_lacking_a_value_does_not_stop(tmp_path):
+def test_a_voter_lacking_a_value_does_not_stop(tmp_path):
     # NextSeq 500/550 table (2, 14, 21, 27, 32, 36): a voter without 14 still carries 4
     # values above Q2, a subset of the common set, which is fine.
     nextseq_500 = [2, 14, 21, 27, 32, 36]
@@ -352,7 +366,7 @@ def test_8_a_voter_lacking_a_value_does_not_stop(tmp_path):
     assert choice["warnings"] == []
 
 
-def test_8b_on_a_three_value_table_a_voter_lacking_a_value_stops(tmp_path):
+def test_on_a_three_value_table_a_voter_lacking_a_value_stops(tmp_path):
     # With only 9, 20, 34 a voter lacking 9 carries 2 values above Q2, fewer than three:
     # step 3 (C3) stops it, as it stops a rewritten file. A sample with 1,000 reads or
     # more carries every bin in practice, so this stop is not expected on real data.
@@ -362,7 +376,7 @@ def test_8b_on_a_three_value_table_a_voter_lacking_a_value_stops(tmp_path):
     assert "sample S3 (100,000 R1 reads scanned) carries fewer than three" in text
 
 
-def test_9_one_voter_without_quality_information_stops(tmp_path):
+def test_one_voter_without_quality_information_stops(tmp_path):
     paths = [quality_scan(tmp_path, "S1", BINNED), quality_scan(tmp_path, "S2", BINNED),
              quality_scan(tmp_path, "ENA1", [3, 30])]
     text = stop_text(tmp_path, paths)
@@ -372,7 +386,7 @@ def test_9_one_voter_without_quality_information_stops(tmp_path):
 
 
 @pytest.mark.parametrize("requested", ["auto", "loess", "binned", "custom"])
-def test_9b_no_voter_with_quality_information_stops_without_naming_other_samples(tmp_path, requested):
+def test_no_voter_with_quality_information_stops_without_naming_other_samples(tmp_path, requested):
     # Two files rewritten with different made-up values: each carries two values above
     # Q2, but together they carry three, so the run is classed binned and C2 does not
     # apply. The stop must not compare them with "the other voting samples (none)".
@@ -385,7 +399,7 @@ def test_9b_no_voter_with_quality_information_stops_without_naming_other_samples
     assert f"{tmp_path}/out/stats/falco/<sample>_R1_filtered/fastqc_report.html" in text
 
 
-def test_9c_a_table_cut_short_names_the_log_with_its_absolute_path(tmp_path):
+def test_a_table_cut_short_names_the_log_with_its_absolute_path(tmp_path):
     # 25 samples with 15 values each stop with C4, whose table shows 20 rows and says
     # where the other 5 are: the absolute path of the log, as every path of the stop
     # texts (a relative one would be read against the MetaFlux folder).
@@ -496,7 +510,7 @@ def test_neighbours_between_two_binned_tables_keep_the_run_binned(tmp_path, case
 
 # ── Small samples ─────────────────────────────────────────────────────────────────
 
-def test_10_a_small_sample_with_an_extra_value_gets_a_note(tmp_path):
+def test_a_small_sample_with_an_extra_value_gets_a_note(tmp_path):
     paths = [quality_scan(tmp_path, "S1", BINNED), quality_scan(tmp_path, "S2", BINNED),
              quality_scan(tmp_path, "blank1", BINNED + [37], reads=500)]
     choice, tsv, log = run_choose(tmp_path, paths)
@@ -508,7 +522,7 @@ def test_10_a_small_sample_with_an_extra_value_gets_a_note(tmp_path):
     assert "blank1\tR1\t500\tno\t" in tsv
 
 
-def test_11_when_no_sample_has_1000_reads_every_sample_votes(tmp_path):
+def test_when_no_sample_has_1000_reads_every_sample_votes(tmp_path):
     paths = [quality_scan(tmp_path, "S1", BINNED, reads=400),
              quality_scan(tmp_path, "S2", BINNED, reads=600)]
     choice, tsv, log = run_choose(tmp_path, paths)
@@ -517,7 +531,7 @@ def test_11_when_no_sample_has_1000_reads_every_sample_votes(tmp_path):
                for warning in choice["warnings"])
 
 
-def test_17_a_small_continuous_sample_among_binned_voters_is_ignored(tmp_path):
+def test_a_small_continuous_sample_among_binned_voters_is_ignored(tmp_path):
     paths = [quality_scan(tmp_path, "S1", BINNED), quality_scan(tmp_path, "S2", BINNED),
              quality_scan(tmp_path, "tiny", CONTINUOUS, reads=500)]
     choice, tsv, log = run_choose(tmp_path, paths)
@@ -526,7 +540,7 @@ def test_17_a_small_continuous_sample_among_binned_voters_is_ignored(tmp_path):
     assert any("NOTE: tiny" in warning for warning in choice["warnings"])
 
 
-def test_18_a_small_sample_with_rewritten_values_is_ignored(tmp_path):
+def test_a_small_sample_with_rewritten_values_is_ignored(tmp_path):
     paths = [quality_scan(tmp_path, "S1", BINNED), quality_scan(tmp_path, "S2", BINNED),
              quality_scan(tmp_path, "ena_blank", [3, 30], reads=500)]
     choice, tsv, log = run_choose(tmp_path, paths)
@@ -535,7 +549,7 @@ def test_18_a_small_sample_with_rewritten_values_is_ignored(tmp_path):
     assert "(3, 30)" in note
 
 
-def test_19_non_voters_never_stop_anything(tmp_path):
+def test_non_voters_never_stop_anything(tmp_path):
     paths = [quality_scan(tmp_path, "S1", BINNED), quality_scan(tmp_path, "S2", BINNED),
              quality_scan(tmp_path, "odd", list(range(20, 35)), reads=500)]
     choice, tsv, log = run_choose(tmp_path, paths)
@@ -545,7 +559,7 @@ def test_19_non_voters_never_stop_anything(tmp_path):
 
 # ── A function set in the config ──────────────────────────────────────────────────
 
-def test_12_binned_set_on_continuous_values_stops(tmp_path):
+def test_binned_set_on_continuous_values_stops(tmp_path):
     paths = [quality_scan(tmp_path, "S1", CONTINUOUS)]
     text = stop_text(tmp_path, paths, requested="binned")
     assert "error_model is binned, but the filtered R1 reads carry continuous quality values" in text
@@ -553,19 +567,19 @@ def test_12_binned_set_on_continuous_values_stops(tmp_path):
     assert "Set error_model to auto or loess" in text
 
 
-def test_13_loess_set_on_binned_values_warns_and_goes_on(tmp_path):
+def test_loess_set_on_binned_values_warns_and_goes_on(tmp_path):
     paths = [quality_scan(tmp_path, "S1", BINNED)]
     choice, tsv, log = run_choose(tmp_path, paths, requested="loess")
     assert choice["R1"]["error_function"] == "loess"
     assert choice["R1"]["decided_by"] == "setting"
-    assert any("error_model is loess, but the filtered reads carry binned quality values (9, 20, 34)"
-               in warning and "the fit MetaFlux used up to v2.6.1" in warning
-               for warning in choice["warnings"])
+    assert warnings_with(choice, [
+        "error_model is loess, but the filtered reads carry binned quality values (9, 20, 34)",
+        "the fit MetaFlux used up to v2.6.1"])
 
 
 # ── Mixed directions, reproducibility, output channels ────────────────────────
 
-def test_15_r1_binned_and_r2_continuous_warn(tmp_path):
+def test_r1_binned_and_r2_continuous_warn(tmp_path):
     paths = [quality_scan(tmp_path, "S1", BINNED, r2=CONTINUOUS)]
     choice, tsv, log = run_choose(tmp_path, paths)
     assert choice["R1"]["error_function"] == "binned"
@@ -574,7 +588,7 @@ def test_15_r1_binned_and_r2_continuous_warn(tmp_path):
                for warning in choice["warnings"])
 
 
-def test_16_two_runs_give_byte_identical_outputs(tmp_path):
+def test_two_runs_give_byte_identical_outputs(tmp_path):
     paths = [quality_scan(tmp_path, "S2", BINNED), quality_scan(tmp_path, "S1", BINNED),
              quality_scan(tmp_path, "blank", BINNED + [37], reads=500)]
     first = run_choose(tmp_path, paths)
@@ -588,7 +602,7 @@ def test_16_two_runs_give_byte_identical_outputs(tmp_path):
     assert first_bytes.endswith(b"}\n")
 
 
-def test_20_a_stop_text_appears_once(tmp_path, capsys):
+def test_a_stop_text_appears_once(tmp_path, capsys):
     paths = [quality_scan(tmp_path, "S1", [30])]
     text = stop_text(tmp_path, paths)
     captured = capsys.readouterr()
@@ -669,8 +683,9 @@ def test_custom_turns_the_stops_of_auto_into_warnings(tmp_path):
     folder = tmp_path / "fifteen"
     paths = [quality_scan(folder, "S1", list(range(20, 35)))]
     choice, tsv, log = run_choose(folder, paths, requested="custom")
-    assert any("15 distinct quality values above Q2, neither binned nor continuous" in warning
-               and "Going on with custom, as set." in warning for warning in choice["warnings"])
+    assert warnings_with(choice, [
+        "15 distinct quality values above Q2, neither binned nor continuous",
+        "Going on with custom, as set."])
 
 
 def test_custom_leaves_out_the_note_on_small_samples(tmp_path):
@@ -684,7 +699,9 @@ def test_custom_leaves_out_the_note_on_small_samples(tmp_path):
 
 
 def test_custom_keeps_the_warning_on_r1_and_r2_of_different_kinds(tmp_path):
-    # W6 describes the input files, whatever function learns from them.
+    # The warning on R1 and R2 of different kinds (written by main() in
+    # 60c_choose_error_model.py) describes the input files, whatever function learns
+    # from them.
     paths = [quality_scan(tmp_path, "S1", BINNED, r2=CONTINUOUS)]
     choice, tsv, log = run_choose(tmp_path, paths, requested="custom")
     assert choice["R1"]["error_function"] == choice["R2"]["error_function"] == "custom"

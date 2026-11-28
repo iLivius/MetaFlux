@@ -36,12 +36,16 @@
 #     primer-trimmed file), what q_threshold means on them, and whether each cut came
 #     from quality or from the read-length limit.
 #
-# trunc_len.method: simulate replaces steps 1-3 by a simulation of filterAndTrim on
-# read pairs sampled over each whole file: for each read, the longest cut at which it
-# still passes trunc_q, maxN and max_ee; then the R1/R2 cut pair that keeps the most
-# pairs while leaving expected length + min_overlap + simulate_extra_overlap bases.
-# The quality rule's cut is still computed and logged next to it. That is why the
-# primer-trimmed reads and the filter settings of amplicon.dada2 are inputs here.
+# trunc_len.method: simulate (auto mode only; not used for ITS, whose truncLen is 0)
+# replaces the cut of steps 1-3 by a simulation of filterAndTrim on up to 20,000 read
+# pairs per sample, spread over each whole file: for each read, the longest cut at
+# which it still passes trunc_q, maxN (0) and max_ee; then, among the R1/R2 cut pairs
+# whose lengths add up to at least expected length + min_overlap +
+# simulate_extra_overlap and that keep nearly as many pairs as the best of them
+# (within 0.5 percentage points), the one with the longest R1 + R2. The quality rule's
+# cut is still computed and logged next to it. That is why the primer-trimmed reads
+# are inputs here (their first reads also give the quality values above) and the
+# filter settings of amplicon.dada2 are params.
 
 rule pick_trunclen:
     input:

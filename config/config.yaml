@@ -30,7 +30,7 @@ mode: amplicon # amplicon | shotgun
 # ─────────────────────── Input [shared] ─────────────────────────
 input:
   # Local FASTQ dir.
-  # Amplicon: filenames must match {sample}_R1.fastq.gz / {sample}_R2.fastq.gz.
+  # Amplicon: filenames must match {sample}_R1.<extension> / {sample}_R2.<extension>.
   # Shotgun:  {sample}_R1/_R2 OR {sample}_1/_2 (SRA-style) — auto-detected.
   # Extension fastq.gz, fq.gz, fastq or fq: one for all files, R1 and R2.
   fastq_dir: /path/to/fastq_dir
@@ -253,16 +253,21 @@ amplicon:
                                               # simulate = replay filterAndTrim (trunc_q, maxN,
                                               # max_ee of amplicon.dada2) on 20,000 read pairs
                                               # per sample, spread over each whole file, and take
-                                              # the R1/R2 cuts that keep the most pairs while the
-                                              # pairs still merge; also works on binned quality
-                                              # scores. The quality rule's cut is logged next to it.
+                                              # the R1/R2 cut pair with the longest R1 + R2 of
+                                              # those that reach expected length + min_overlap +
+                                              # simulate_extra_overlap together and keep within
+                                              # 0.5 percentage points of the most pairs; also
+                                              # works on binned quality scores. The quality
+                                              # rule's cut is logged next to it.
     simulate_extra_overlap: 20                # simulate only: bp of overlap required on top of
                                               # expected length + min_overlap, so that amplicons
                                               # a little longer than expected still merge.
                                               # 0 keeps the most pairs; higher is safer.
     # In auto mode, reads shorter than half the expected amplicon length are left out
     # of min_read_coverage_pct (a short off-target product must not set the limit).
-    # 16S, 18S, gyrB, rpoB and COI all use the same Q-based picker + overlap constraint.
+    # 16S, 18S, gyrB, rpoB and COI all use the same picker (quality or simulate, set by
+    # method above), and its cuts must leave the pairs enough overlap to merge (expected
+    # length + min_overlap; simulate adds simulate_extra_overlap).
     # ITS is the one exception: truncLen is overridden to (0, 0) in filterAndTrim —
     # no hard cut is applied; quality is controlled by maxEE and min_len only.
 
@@ -270,7 +275,7 @@ amplicon:
   # filtered distribution is directly comparable to the probe distribution.
   # Auto window: [probe_q1 − window_margin, probe_p95 + window_margin].
   # ITS with extraction on: [probe_min, probe_p95 + window_margin]. The floor is the
-  # shortest ITS region in the UNITE reference (38 bp ITS2, 17 bp ITS1), without the
+  # shortest record in the UNITE reference (38 bp ITS2, 17 bp ITS1), without the
   # margin: ITSx has cut each ASV at the 5.8S boundary, so a short region is a short
   # ITS (yeasts with a 63-78 bp ITS2), not a fragment; q1 − 50 would be 125 bp on ITS2.
   length_filter:
@@ -411,20 +416,24 @@ amplicon:
       # to set it, an early-stopped model changed at most 0.04 % of the reads with the
       # loess fit and at most 0.02 % with the binned fit.
       max_flat_rounds: 20
-      # The error function the models are learned with. auto: MetaFlux reads the
-      # quality values of the filtered reads and takes, per read direction, loess
-      # (DADA2's default smooth fit) for continuous values such as a MiSeq writes (20 or
-      # more distinct values), and binned (DADA2's makeBinnedQualErrfun) for binned
-      # values such as NovaSeq and NextSeq write (3 to 10, with gaps between them).
-      # loess or binned: use that function; loess on binned values warns and goes on (it
-      # is the fit of every run up to v2.6.1), binned on continuous values stops. The run
-      # stops before learning when the reads carry fewer than three quality values above
-      # Q2, and under auto also when samples from different instruments are mixed, or
-      # when 11 to 19 values, or 3 to 10 that include neighbours (as MiSeq reads keep
-      # under a trunc_q of 28 to 30), leave the kind open; each stop says how to go on.
-      # See stats/dada2/quality_values.tsv for what each sample carries. custom
-      # (EXPERIMENTAL): learn both models with your own function, named in
-      # custom_error_function below.
+      # The error function the models are learned with:
+      #   auto           MetaFlux reads the quality values of the filtered reads and
+      #                  takes, per read direction, loess (DADA2's default smooth fit)
+      #                  for continuous values such as a MiSeq writes (20 or more
+      #                  distinct values above Q2), and binned (DADA2's
+      #                  makeBinnedQualErrfun) for binned values such as NovaSeq and
+      #                  NextSeq write (3 to 10, with gaps between them).
+      #   loess, binned  use that function: loess on binned values warns and goes on
+      #                  (it is the fit of every run up to v2.6.1), binned on
+      #                  continuous values stops.
+      #   custom         (EXPERIMENTAL) learn both models with your own function,
+      #                  named in custom_error_function below.
+      # Whatever the setting, the run stops before learning when the reads carry fewer
+      # than three quality values above Q2. Under auto it also stops when samples from
+      # different instruments are mixed, or when the values leave the kind open: 11 to
+      # 19 of them, or 3 to 10 that include neighbours (what MiSeq reads keep after a
+      # trunc_q of 28 to 30). Each stop says how to go on. What each sample carries is
+      # in stats/dada2/quality_values.tsv.
       error_model: auto
       # EXPERIMENTAL: your own error function, written as DADA2's learnErrors takes it
       # (errorEstimationFunction): it receives DADA2's table of transition counts (16

@@ -78,7 +78,13 @@ def removal_rows(rows, made_from):
 
 def convert(tmp_path, removal_text, midori2=MIDORI2):
     """Run the converter on the tiny MIDORI2 file. removal_text is the list, or a
-    function that gets the SHA-256 of the MIDORI2 file and returns the list."""
+    function that gets the SHA-256 of the MIDORI2 file and returns the list.
+
+    Why a function: a list "made from this MIDORI2 file" must carry the SHA-256 of the
+    gzipped file, which is known only once it is written below (gzip stores the time
+    of writing in the file, so its bytes change from run to run). The tests pass
+    `lambda file_sha256: removal_rows(..., file_sha256)`, a one-line function that
+    takes that SHA-256 and returns the list."""
     fasta = tmp_path / "midori2.fasta.gz"
     with gzip.open(fasta, "wt") as handle:
         handle.write(midori2)
@@ -107,7 +113,7 @@ def test_conversion(tmp_path):
     assert log_lines[0].startswith("[midori2_to_metaflux_sintax] 4 records read from ")
     assert log_lines[1].startswith("[midori2_to_metaflux_sintax] 1 left out as bacterial COI homologues ")
     assert log_lines[2] == ("[midori2_to_metaflux_sintax] the list was made from this MIDORI2 file; "
-                            "0 of its 1 removed sequences are not in it")
+                            "0 of its 1 removed sequences are not in midori2.fasta.gz")
     assert log_lines[3].startswith("[midori2_to_metaflux_sintax] 3 records written to ")
     assert headers == [
         ">A1.1.<1.>658;tax=d:Eukaryota,k:Metazoa,p:Arthropoda,c:Insecta,o:Diptera,f:Muscidae,g:Musca,s:Musca_domestica;",
@@ -143,7 +149,7 @@ def test_kept_records_keep_their_sequence_lines(tmp_path):
     assert sequences == ["ACGTACGT", "ACGTACGA", "TTTT"]
 
 
-def test_list_before_v2_stops(tmp_path):
+def test_a_list_without_sequence_sha1_stops(tmp_path):
     with pytest.raises(SystemExit) as stop:
         convert(tmp_path, "record_id\tdecision\nB1.1.<1.>658\tremoved\n")
     assert "has no column 'sequence_sha1'" in str(stop.value)
@@ -168,7 +174,7 @@ def test_list_of_another_file_counts_missing_sequences_and_goes_on(tmp_path):
     assert counts["removed sequences of the list not in this MIDORI2 file"] == "1"
     log_lines = (tmp_path / "logs" / "prepare_midori2_coi_sintax.log").read_text().splitlines()
     assert log_lines[2] == ("[midori2_to_metaflux_sintax] the list was made from another MIDORI2 file; "
-                            "1 of its 2 removed sequences are not in it")
+                            "1 of its 2 removed sequences are not in midori2.fasta.gz")
 
 
 def test_screen_measurements():

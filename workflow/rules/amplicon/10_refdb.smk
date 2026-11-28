@@ -424,9 +424,10 @@ rule fetch_bacterial_cox1:
     shell:
         r"""
         if [ -z "{params.url_fasta}" ] || [ -z "{params.sha256_fasta}" ]; then
-            echo "COI.yaml names no Zenodo URL or SHA-256 for the set of bacterial COI homologues yet;" \
-                 "place the release files at the paths of COI.yaml (or set" \
-                 "references.bacterial_cox1.* in the run config)." > {log}
+            echo "[fetch_bacterial_cox1] COI.yaml names no Zenodo URL or SHA-256 for the set of" \
+                 "bacterial COI homologues (the shipped workflow/markers/COI.yaml names both; a" \
+                 "COI.yaml of your own in config/markers/ replaces it); place the release files at" \
+                 "the paths of COI.yaml (or set references.bacterial_cox1.* in the run config)." > {log}
             exit 1
         fi
         mkdir -p $(dirname {output.fasta})

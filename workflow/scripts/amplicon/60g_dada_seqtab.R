@@ -149,8 +149,9 @@ message("[dada_seqtab] ", length(sample_names), " sample(s): ", paste(sample_nam
 
 # ── Read parameters from Snakemake ───────────────────────────────
 # No seed here: nothing in this script draws random numbers (dada() is
-# deterministic). The one random step of DADA2, the draw of the samples
-# learnErrors learns from, is in learn_errors, which sets amplicon.seed itself.
+# deterministic). The one random step of the denoising chain, the draw of the samples
+# learnErrors learns from, is in learn_errors, which sets amplicon.seed itself
+# (assign_taxonomy uses it again later, for the bootstrap of the taxonomy classifier).
 pool          <- snakemake@params[["pool"]]
 omega_a       <- as.numeric(snakemake@params[["omega_a"]])
 min_overlap   <- as.integer(snakemake@params[["merge_min_overlap"]])

@@ -115,7 +115,9 @@ def merge_seqtab_columns(in_path: Path, representative_of: dict[str, str],
                 if len(members) == 1:
                     out_row.append(cols[i])        # a group of one: the count as written
                 else:
-                    out_row.append(str(sum(int(cols[j]) for j in members)))
+                    # a merged group: the counts of all its members added up
+                    group_total = sum(int(cols[j]) for j in members)
+                    out_row.append(str(group_total))
             fh.write("\t".join(out_row) + "\n")
 
     n_columns = len(header_clean) - 1
@@ -186,8 +188,9 @@ if not extraction_fasta.exists():
     sys.exit(1)
 
 # Read Metaxa2's extraction FASTA: one record per extracted ASV. Metaxa2 writes each
-# header as the ASV ID immediately followed by "|<rRNA subunit tag>", then a space
-# and a free-text description, e.g.
+# header as the ASV ID immediately followed by "|" and one letter, its preliminary
+# origin guess (B for bacterial, M for mitochondrial, ...; not used here, see the
+# origin section below), then a space and a free-text description, e.g.
 # ">ASV_12|B Predicted Bacterial  rRNA (253 bp) From domain V4l to V4r on main strand".
 # Taking the first whitespace token gives "ASV_12|B"; splitting that on "|"
 # isolates the plain ASV ID — this is what has to match the seqtab column
@@ -307,7 +310,7 @@ merge_seqtab_columns(seqtab_names_in, representative_of, seqtab_names_out, log)
 # .archaea.fasta, .eukaryota.fasta, .uncertain.fasta. That second, alignment-
 # based call is the one used here. The single letter in the extraction headers
 # above ("ASV_1|M ...") is only Metaxa2's preliminary HMM guess, which calls far
-# too many sequences mitochondrial (see "Metaxa2 reports origin twice" in
+# too many sequences mitochondrial (see "Metaxa2's two origin calls" in
 # docs/amplicon/markers/16S.md), so it is not used.
 #
 # The per-origin headers look like ">ASV_101 Mitochondrial SSU rRNA"; the first

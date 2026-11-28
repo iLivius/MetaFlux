@@ -14,7 +14,7 @@ What is tested, and why it matters:
     swapped under LANG/LC_ALL=C: DADA2 stops with an error when the two samples have
     different read counts, and merges the wrong reads without one when the counts are
     equal. A missing R2 file stops the job with a text in its log (this case needs the R
-    packages pacman and dada2, and is skipped without them).
+    packages pacman, dada2 and jsonlite, and is skipped without them).
   - The flat-rounds line of the learning log says "over the last round" for a window of
     one round, and describes DADA2's convergence line instead of quoting it (DADA2 writes
     it with two spaces around the number, so a quote would not be found in the log).
@@ -25,7 +25,7 @@ What is tested, and why it matters:
   - The report's figure titles and MultiQC summary shorten a list of more than ten anchors
     to "16 values (7-22)", so that the outcome and the model code at the end of a title are
     not cut off at the right edge of the picture; three or ten anchors are listed in full,
-    as before, and the goodness-of-fit table is unchanged.
+    and the goodness-of-fit table names the anchors the same way.
   - dada_filter, run whole on a made-up read pair with binned quality values (9, 20,
     34), writes two files: filter_stats.json with the read counts, byte for byte in the
     layout of v2.6.1 (dada_seqtab reads it for the read tracking), and
