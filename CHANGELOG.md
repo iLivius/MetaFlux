@@ -545,7 +545,10 @@ the 16S error model was redrawn from the final code.
 The whole manual and the code new in this version were read once more for accuracy and
 clarity. Pages that had not caught up with 2.7.0 (the quick start, the rationale, the
 introduction of the ITS page) and many smaller passages were corrected; the gyrB page no
-longer says that any gyrB primer pair works; the DOIs of the citation page are now links.
+longer says that any gyrB primer pair works; the DOIs of the citation page are now links,
+and the page lists the papers of the COI primers used for validation. Pages of the
+documentation site now open without reloading the whole page (`site_url` is set, which
+the instant navigation of the theme needs).
 In the code, comments and docstrings that no longer matched it were corrected, and some
 stop and log texts are clearer: five start-up stops now begin with `[MetaFlux]`; the
 advice for sample names that look like numbers says to start each name with a letter and

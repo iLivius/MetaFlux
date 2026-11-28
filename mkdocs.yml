@@ -1,6 +1,10 @@
 site_name: MetaFlux
 site_description: Unified short-read multi-marker amplicon and shotgun taxonomic profiling workflow
 site_author: Livio Antonielli
+# The address of the published site. Material's instant navigation (theme features,
+# below) needs it, and every page gets its canonical address from it. `mkdocs serve`
+# then previews the site under /MetaFlux/, as on GitHub Pages.
+site_url: https://iLivius.github.io/MetaFlux/
 repo_url: https://github.com/iLivius/MetaFlux
 repo_name: iLivius/MetaFlux
 edit_uri: edit/main/docs/

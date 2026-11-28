@@ -174,17 +174,24 @@ Cite these for a COI run, with the version of the set of bacterial COI homologue
 89. Leray, M., Knowlton, N. & Machida, R. J. (2022). MIDORI2: a collection of quality controlled, preformatted, and regularly updated reference databases for taxonomic assignment of eukaryotic mitochondrial sequences. *Environmental DNA* 4:894–907. https://doi.org/10.1002/edn3.303 (release GB273, UNIQ NUC_SP SINTAX file and taxonomy snapshot: https://doi.org/10.5281/zenodo.22685701)
 90. Antonielli, L. (2026). Bacterial and archaeal COI homologues from GTDB R232: a reference set for off-target screening (Version gtdb-r232.v2). *Zenodo*. https://doi.org/10.5281/zenodo.24189850 (the bacterial reference of the COI off-target guard, and the list of MIDORI2 records it matched, those judged bacterial being left out by the conversion; how it was built is on [Bacterial COI homologues (reference set)](../amplicon/markers/bacterial-cox1.md))
 91. Parks, D. H., Chaumeil, P.-A., Mussig, A. J., Rinke, C., Chuvochina, M. & Hugenholtz, P. (2026). GTDB release 10: a complete and systematic taxonomy for 715 230 bacterial and 17 245 archaeal genomes. *Nucleic Acids Research* 54(D1):D743–D754. https://doi.org/10.1093/nar/gkaf1040 (the paper of GTDB release 10, R226; GTDB is the source of the set of bacterial COI homologues, which is built from release R232)
-92. Elbrecht, V., et al. (2019). Validation of COI metabarcoding primers for terrestrial arthropods. *PeerJ* 7:e7745. https://doi.org/10.7717/peerj.7745 (the insect mock used to validate COI; see [Test datasets](test-datasets.md))
+92. Elbrecht, V., et al. (2019). Validation of COI metabarcoding primers for terrestrial arthropods. *PeerJ* 7:e7745. https://doi.org/10.7717/peerj.7745 (the insect mock used to validate COI, and the COI primer BF3; see [Test datasets](test-datasets.md))
+
+The primers of the three validation libraries; cite the ones your run used (MetaFlux ships no COI primers):
+
+93. Elbrecht, V. & Leese, F. (2017). Validation and development of COI metabarcoding primers for freshwater macroinvertebrate bioassessment. *Frontiers in Environmental Science* 5:11. https://doi.org/10.3389/fenvs.2017.00011 (COI primer BR2, used with BF3, ref. 92)
+94. Wangensteen, O. S., Palacín, C., Guardiola, M. & Turon, X. (2018). DNA metabarcoding of littoral hard-bottom communities: high diversity and database gaps revealed by two molecular markers. *PeerJ* 6:e4705. https://doi.org/10.7717/peerj.4705 (COI primer mlCOIintF-XT, the forward primer of the Leray-XT pair)
+95. Geller, J., Meyer, C., Parker, M. & Hawk, H. (2013). Redesign of PCR primers for mitochondrial cytochrome c oxidase subunit I for marine invertebrates and application in all-taxa biotic surveys. *Molecular Ecology Resources* 13:851–861. https://doi.org/10.1111/1755-0998.12138 (COI primer jgHCO2198, the reverse primer of the Leray-XT pair)
+96. Vamos, E. E., Elbrecht, V. & Leese, F. (2017). Short COI markers for freshwater macroinvertebrate metabarcoding. *Metabarcoding and Metagenomics* 1:e14625. https://doi.org/10.3897/mbmg.1.14625 (COI primers fwhF2 / fwhR2n)
 
 Cited on the [COI](../amplicon/markers/coi.md) page; not a tool MetaFlux runs:
 
-93. Andújar, C., et al. (2021). Validated removal of nuclear pseudogenes and sequencing artefacts from mitochondrial metabarcode data. *Molecular Ecology Resources* 21:1772–1787. https://doi.org/10.1111/1755-0998.13337 (metaMATE, which judges NUMTs by abundance and phylogeny)
+97. Andújar, C., et al. (2021). Validated removal of nuclear pseudogenes and sequencing artefacts from mitochondrial metabarcode data. *Molecular Ecology Resources* 21:1772–1787. https://doi.org/10.1111/1755-0998.13337 (metaMATE, which judges NUMTs by abundance and phylogeny)
 
 ### Amplicon truncation
 
 Cited on the [Amplicon length and truncation](../amplicon/length-and-truncation.md) page; not a tool MetaFlux runs:
 
-94. Weinstein, M. M., Prem, A., Jin, M., Tang, S. & Bhasin, J. M. (2019). FIGARO: an efficient and objective tool for optimizing microbiome rRNA gene trimming parameters. *bioRxiv* 610394. https://doi.org/10.1101/610394 (the idea behind `trunc_len.method: simulate`)
+98. Weinstein, M. M., Prem, A., Jin, M., Tang, S. & Bhasin, J. M. (2019). FIGARO: an efficient and objective tool for optimizing microbiome rRNA gene trimming parameters. *bioRxiv* 610394. https://doi.org/10.1101/610394 (the idea behind `trunc_len.method: simulate`)
 
 ## License
 
