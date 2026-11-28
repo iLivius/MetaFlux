@@ -33,19 +33,21 @@
 #                       consistently for the whole run, not sample by sample.
 # dada_length_filter  : ASV length window applied AFTER target extraction (see 70_extract.smk).
 #
-# Why no input in this file is wrapped in ancient(). Three inputs here are files a step
-# only waits for: the Falco reports of the filtered reads (choose_error_model), the
-# error-model report (check_error_model) and the verdict of the check (dada_seqtab).
-# ancient() would say "the file must exist, but a newer copy is no reason to run this
-# step again", which would spare the denoising when only the report is drawn again. In
-# Snakemake 9 that is not safe. Once a job has to run, Snakemake stops checking the
-# jobs after it for reasons of their own (a changed script, setting or environment)
-# and runs them only because they read that job's output (update_needrun in
-# Snakemake's dag.py; checked with Snakemake 9.23.1). An ancient() input cuts that
-# chain, so a step further down with a reason of its own, such as a new taxonomy
-# script, would be left out of that run without a word and run only on the next one.
-# So these are normal inputs, and the price is said where they are declared: a step
-# made again makes every step after it run again.
+# What a rerun costs, and why no input in this file is wrapped in ancient(). Snakemake
+# runs a step again when one of its inputs was made again, or when its script, a
+# setting or its conda environment changed. Once a step has to run, Snakemake stops
+# checking the steps after it for reasons of their own and runs them only because they
+# read that step's output. So a step made again makes every step after it run again,
+# in the same run and whatever its new output holds; the rules below only name the
+# steps this concerns.
+# Three inputs here are files a step only waits for: the Falco reports of the filtered
+# reads (choose_error_model), the error-model report (check_error_model) and the
+# verdict of the check (dada_seqtab). ancient() would say "the file must exist, but a
+# newer copy is no reason to run this step again", which would spare the denoising
+# when only the report is drawn again. In Snakemake 9 that is not safe: an ancient()
+# input cuts the chain described above, so a step further down with a reason of its
+# own, such as a new taxonomy script, would be left out of that run without a word and
+# run only on the next one. So these are normal inputs.
 
 
 # Applies a final length window to the ASVs coming out of DADA2 (and, if
@@ -231,28 +233,24 @@ rule choose_error_model:
         # folder made before these files existed they are missing, so dada_filter runs
         # again there for every sample, whatever --rerun-triggers says.
         quality_values = expand(OUT / "stats" / "dada2" / "{sample}.quality_values.json", sample=SAMPLES),
-        # The Falco report of each sample's filtered R1 and R2 reads (rule falco,
-        # stage "filtered", 20_qc.smk). The stop messages of this step, and the
-        # out-of-range stop of learn_errors after it, point to these reports, so they
-        # must exist when this step runs. Without this input, Snakemake can run this
-        # quick step before some of those Falco jobs have started, and a stop here then
-        # ends the run without them (unless Snakemake runs with --keep-going): the
-        # order in which Snakemake starts jobs that are ready at the same time is not
-        # fixed.
-        # What it costs: this is a normal input (not ancient(), see the note at the top
-        # of this file), so deleting a sample's filtered-stage Falco folder
-        # (stats/falco/<sample>_R1_filtered/, a target of the run) makes Falco run again
-        # for that sample, then this step, the learning of the error models and every
-        # DADA2 step after it. Deleting one file inside the folder changes nothing at
-        # first: Snakemake looks for the missing outputs of a step that is not a target
-        # only when a step after it has to run anyway (update_needrun in Snakemake's
-        # dag.py; checked with Snakemake 9.23.1). The file is made again when a step that
-        # reads it runs for another reason (MultiQC reads fastqc_data.txt of every stage),
-        # and then the learning and every DADA2 step after it run too. The stripped stage
-        # behaves the same way through pick_trunclen (50_trunclen.smk). A new Falco
-        # version costs nothing more than before: Falco then runs again at every stage,
-        # and its stripped-stage reports already lead to pick_trunclen, dada_filter and
-        # the learning.
+        # The Falco report of each sample's filtered R1 and R2 reads (rule falco, stage
+        # "filtered", 20_qc.smk), which the stop messages of this step and the
+        # out-of-range stop of learn_errors after it point to. Without this input,
+        # Snakemake could run this quick step before some of those Falco jobs (it starts
+        # jobs that are ready at the same time in no fixed order), and a stop here would
+        # end the run without them, unless Snakemake runs with --keep-going.
+        # What it costs (see the note at the top of this file): deleting a sample's
+        # filtered-stage Falco folder (stats/falco/<sample>_R1_filtered/, a target of
+        # the run) makes Falco run again for that sample, then this step, the learning
+        # of the error models and every DADA2 step after it. Deleting one file inside
+        # the folder changes nothing at first: Snakemake looks for a missing file that
+        # the run does not ask for only when a step that reads it has to run anyway. The
+        # file is made again when such a step runs for another reason (MultiQC reads
+        # fastqc_data.txt of every stage), and then the learning and every DADA2 step
+        # after it run too. The stripped stage behaves the same way through pick_trunclen
+        # (50_trunclen.smk). A new Falco version costs no more with this input: Falco
+        # then runs again at every stage, and its stripped-stage reports already lead to
+        # pick_trunclen, dada_filter and the learning.
         falco_filtered = expand(
             OUT / "stats" / "falco" / "{sample}_R{r}_filtered" / "fastqc_report.html",
             sample=SAMPLES, r=[1, 2]),
@@ -307,20 +305,15 @@ rule choose_error_model:
 # after DADA2 has finished, without writing the models or the record, and the reason is
 # in the log. Otherwise the models and the record are on disk whatever the check after
 # it decides.
-# Conda environment: workflow/envs/dada2.yaml, except under
-# error_model: custom. The models are then learned with the user's own function, which
-# may load the R packages mgcv or scam (a GAM fit: a smooth curve of error rate against
-# quality score), so the step runs in dada2_custom.yaml, the same environment with those
-# two packages added. They are kept out of dada2.yaml because conda-forge has no r-scam
-# for Apple Silicon Macs or Linux on ARM: in dada2.yaml it would stop every amplicon run
-# there (the comments in dada2_custom.yaml say more). The choice is made when Snakemake
-# reads the workflow, from the setting checked at start-up (ERROR_MODEL_SETTING,
-# 00_common.smk), so this step never needs dada2_custom.yaml when it learns with loess
-# or binned. Snakemake counts a change of environment as new software, but
-# switching error_model to or from custom makes this step run again anyway: the choice
-# file it reads changes. The run still builds dada2_custom.yaml whenever a function
-# of the user's own is named, even only for comparison, because error_model_report
-# below then runs in it.
+# Conda environment: workflow/envs/dada2.yaml, except under error_model: custom: the
+# user's own function may then load the R packages mgcv or scam (a GAM fit: a smooth
+# curve of error rate against quality score), so the step runs in dada2_custom.yaml,
+# the same environment with those two packages added (chosen when Snakemake reads the
+# workflow, from ERROR_MODEL_SETTING in 00_common.smk). They are kept out of dada2.yaml
+# because conda-forge has no r-scam for Apple Silicon Macs or Linux on ARM, where it
+# would stop every amplicon run (the comments in dada2_custom.yaml say more). The run
+# still builds dada2_custom.yaml whenever a function of the user's own is named, even
+# only for comparison, because error_model_report below then runs in it.
 # Threads and memory: dada_seqtab's values unless the run config names
 # learn_errors under resources (see threads_for_or in 00_common.smk).
 rule learn_errors:
@@ -379,10 +372,10 @@ rule learn_errors:
 # the transition counts the model was fitted to (DADA2's name for the counts, at
 # each quality score, of each true base read as A, C, G or T; not transitions as
 # opposed to transversions), refits every error function of the registry on them
-# (the smoothing step only, not a new learning: the refit of the
-# function used must give back the model exactly), and measures how closely each
-# fitted table follows the counted rates, separately at the quality values the reads
-# carry and at the averaged qualities of identical reads. It writes:
+# (the smoothing step only, not a new learning: the refit of the function used must
+# give back the model exactly), and measures how closely each fitted table follows
+# the counted rates, separately at the quality values the reads carry and at the
+# averaged qualities of identical reads. It writes:
 #   - tables: error_model_fit.tsv (the measures per direction and function),
 #     error_model_rates.tsv (counted, nominal and fitted rates), error_model_rounds.tsv
 #     (the rounds of learning) and error_model_report.json (the same, plus how the
@@ -397,41 +390,36 @@ rule learn_errors:
 # report JSON as an input, so the report is on disk even when the check stops the
 # run. The price of that link: a report drawn again (after a change of this rule's
 # script, for example) makes the check, dada_seqtab and every step after it run again
-# too, though the models stay the same (see the note on ancient() at the top of this
-# file). A figure that cannot be drawn becomes a placeholder, a table that cannot be
-# made for one read direction is left without that direction's rows, and each becomes
-# a warning, never a failed job (a failed report would block the denoising); the job
+# too, though the models stay the same (see the note at the top of this file).
+# A figure that cannot be drawn becomes a placeholder, a table that cannot be made for
+# one read direction is left without that direction's rows, and each becomes a
+# warning, never a failed job (a failed report would block the denoising); the job
 # stops on purpose only when the record or a model cannot be read, or when a figure
 # cannot be copied into stats/dada2/multiqc/. Its files are listed once, in
 # ERROR_MODEL_REPORT (00_common.smk), and asked for as targets.
 # A function of the user's own (EXPERIMENTAL), named in amplicon.dada2.learn_errors.
 # custom_error_function, is refitted and drawn with the others whenever it is named,
 # labelled "custom (<name>)": as the model used under error_model: custom, as a
-# comparison under any other setting. Its file is then an input of this rule, so an edit
-# of it draws the report again; through the link described above, the check,
-# dada_seqtab and every step after it then run again too, with the same models.
+# comparison under any other setting. Its file is then an input of this rule, so an
+# edit of it draws the report again and, through the link above, makes the check,
+# dada_seqtab and every step after it run again.
 # Conda environment: dada2.yaml, or dada2_custom.yaml (dada2.yaml plus the R packages
 # mgcv and scam; see learn_errors above) whenever a function of the user's own is named,
-# because the report then calls that function too: as the model used under
-# error_model: custom, as a comparison under any other error_model. Chosen when
-# Snakemake reads the workflow, from CUSTOM_ERROR_FUNCTION (00_common.smk). With a
-# function named only for comparison, the models are learned in dada2.yaml and refitted
-# here in dada2_custom.yaml. On Linux (x86-64) that changes nothing: both environments
-# are installed from pin files that hold the same builds of R, dada2 and the maths
-# libraries, so the refit of the function used gives back the model bit for bit
-# (refit_reproduces_model; checked for loess on the 16S test set). On machines without
-# pin files, conda solves the two environments separately and may pick other builds;
-# the report may then warn that the refit does not give back the model, while the
-# models themselves stay as learned. Naming or removing a function makes this step run
-# again anyway, because the function's file is then an input of it or no longer one.
+# because the report then calls that function too. Chosen when Snakemake reads the
+# workflow, from CUSTOM_ERROR_FUNCTION (00_common.smk). With a function named only for
+# comparison, the models are learned in dada2.yaml and refitted here in
+# dada2_custom.yaml. On Linux (x86-64) both are installed from pin files with the same
+# builds of R, dada2 and the maths libraries, so the refit of the function used gives
+# back the model bit for bit (refit_reproduces_model; checked for loess on the 16S test
+# set). Without pin files conda may pick other builds for the two, and the report may
+# then warn that the refit does not give back the model; the models stay as learned.
 # Threads and memory: 1 thread and the memory of dada_quality_plots, the other DADA2
 # step that only draws figures (4000 MB in the template), unless the run config names
-# error_model_report under resources (see threads_for_or and mem_mb_for_or in
-# 00_common.smk). The report draws figures and refits a few curves in one thread,
-# whatever it is given (10 to 15 seconds on the runs checked, and about 1 GB of memory
-# at its peak). dada_seqtab's 8 threads and 16 GB would hold eight cores of a
-# workstation for that one-thread job and, on a cluster, make it wait for an 8-core,
-# 16-GB slot before the check after it could print a stop.
+# error_model_report under resources (threads_for_or, mem_mb_for_or in 00_common.smk).
+# The report works in one thread whatever it is given (10 to 15 seconds and about 1 GB
+# of memory at its peak, on the runs checked); dada_seqtab's 8 threads and 16 GB would
+# hold eight cores for a one-thread job and, on a cluster, make the check's stop wait
+# for an 8-core, 16-GB slot.
 rule error_model_report:
     input:
         record   = OUT / "stats" / "dada2" / "error_model.json",
@@ -494,9 +482,9 @@ rule check_error_model:
         # The report must exist before the check can stop the run, because it is
         # what the stop text sends the user to; the check also reads its list of
         # warnings, for a note. One file stands for the whole report: Snakemake fails a
-        # job that does not write all of its outputs. A normal input (not ancient(),
-        # see the note at the top of this file): a report made again makes the check
-        # run again, and with it dada_seqtab and every step after it.
+        # job that does not write all of its outputs. A report made again makes the
+        # check run again, and with it dada_seqtab and every step after it (see the
+        # note at the top of this file).
         report = ERROR_MODEL_REPORT["report_json"],
     output:
         verdict = OUT / "stats" / "dada2" / "error_model_check.txt",
@@ -544,9 +532,8 @@ rule dada_seqtab:
         # The verdict of check_error_model: it must exist (the check let the run go
         # on); dada_seqtab only copies it into its log. A verdict that does not exist
         # yet, as after a stop followed by an acceptance, makes the check run and then
-        # this step. A normal input (not ancient(), see the note at the top of this
-        # file): a check that runs again, even on the same models, makes this step and
-        # every step after it run again.
+        # this step. A check that runs again, even on the same models, makes this step
+        # and every step after it run again (see the note at the top of this file).
         verdict      = OUT / "stats" / "dada2" / "error_model_check.txt",
     output:
         seqtab_seqs     = OUT / "05.dada2" / "seqtab_head_seqs.txt",
