@@ -485,11 +485,14 @@ Each marker has its own page with the databases it uses and its quirks:
     taxonomy methods are reproducible with this seed at any thread count (for `sintax`
     from v2.5.0 on, which runs VSEARCH 2.32), except that `assignTaxonomy` breaks exact
     ties between equally good reference lineages with its own random number, which can
-    move a bootstrap value by a point. Up to v2.3.1, read order escaped the seed:
-    multithreaded bowtie2 phiX removal emitted the surviving pairs in a run-dependent
-    order, so ASVs with equal total abundance could swap IDs. Since v2.4.0 bowtie2 runs
-    with `--reorder`, so the reads and ASVs come out the same in every run. See
-    [Troubleshooting](../troubleshooting.md).
+    change a bootstrap value and, now and then, an ASV's whole lineage. Up to v2.3.1,
+    read order escaped the seed: multithreaded bowtie2 phiX removal emitted the
+    surviving pairs in a run-dependent order, so ASVs with equal total abundance could
+    swap IDs. Since v2.4.0 bowtie2 runs with `--reorder`, so runs started from shells
+    with the same language setting give the same reads and ASVs; between an `LC_ALL=C`
+    and a UTF-8 shell, the order of the samples and the IDs of ASVs with equal counts
+    can differ. See
+    [Troubleshooting](../troubleshooting.md#amplicon-asv-counts-or-taxonomy-calls-differ-between-identical-re-runs).
 
 ### PhiX removal
 

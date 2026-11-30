@@ -242,8 +242,10 @@ silently.
     fraction, so check the composition before suspecting the primers.
 
 If a keep/discard combination removes every ASV, `assign_taxonomy` stops with an error
-instead of writing a header-only table, since that is nearly always a marker/config
-mismatch.
+instead of writing a header-only table. Tokens that can never match gyrB's strings stop
+the run at start-up already, so the usual cause is a misspelt name or a taxon the
+samples do not hold (see
+[when the filter empties the table](../taxon-filter.md#when-the-filter-empties-the-table)).
 
 !!! warning "GTDB splits genera, and the filter matches whole segments exactly"
 

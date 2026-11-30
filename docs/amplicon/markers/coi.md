@@ -132,8 +132,8 @@ and after conversion
 - **Placeholder ranks are left out.** Where NCBI has no name at a rank, MIDORI2 fills the
   slot with a name built from the ranks below (`genus_Lepismatidae sp. …`). SINTAX would
   report such a name as a taxon. In the NUC_SP variant, half of the records added over NUC
-  carry a placeholder genus (in GB273, 287,117 distinct placeholder genus names against
-  58,627 real ones).
+  carry a placeholder genus (in GB273, 280,990 distinct placeholder genera against
+  64,754 real ones).
 - **Interim species names are left out of the species rank** ("Sarcophaga sp. BIOUG…",
   "cf.", "aff."), so that a species column holds only formal binomials. The record keeps
   its genus and higher ranks.

@@ -235,7 +235,10 @@ repair.sh in1=<sample>_R1.fastq.gz in2=<sample>_R2.fastq.gz \
 ```
 
 It re-syncs the two files on read name and writes the leftover single-ended reads to
-`outs=`. Point `input.fastq_dir` at the `repaired/` folder and run again.
+`outs=`. The repaired files keep the names of the originals, because MetaFlux takes the
+sample name from the file name. Copy the files of the samples that needed no repair into
+`repaired/` as well, so that no sample drops out of the run, then point
+`input.fastq_dir` at that folder and run again.
 
 Where the raw, untrimmed reads are still available they are the better starting
 point — they are properly paired, and MetaFlux trims with fastp anyway, so

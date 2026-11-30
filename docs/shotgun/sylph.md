@@ -279,9 +279,9 @@ after QC (with the one exception under [Reading the numbers](#reading-the-number
 
 - **Sample names must not look like numbers.** sylph-tax reads sample names with pandas,
   which turns `001` into `1`, merges `01` with `1` and drops `NA`. MetaFlux stops at
-  start-up on such names; rename the files so that each name starts with a letter and is
-  not a word such as `NA`, `None`, `nan`, `inf` or `true` (`S001`).
-  Names such as `12_3` are fine.
+  start-up on such names. Renaming the files so that each name starts with a letter and
+  is not a word such as `NA`, `None`, `nan`, `inf` or `true` (`S001`) always works;
+  names such as `12_3`, which pandas keeps as text, pass as well.
 - **A sample with no read pairs left after QC stops the run**, because sylph cannot
   sketch an empty file. Remove it from `fastq_dir`, or profile it with Kraken2.
 - **Adding sylph to a finished Kraken2 run** needs a new `out_dir`, with `profiler: sylph`.

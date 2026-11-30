@@ -326,7 +326,10 @@ rank-prefixed name as it appears in the `taxonomy` column of `asv_table.txt`. Se
     point for rpoB. `enabled: false` switches the filter off and ignores whatever the
     lists hold; their tokens are still checked at start-up. On rpoB both keep every ASV.
     If a filter ever removes *all* of them, `assign_taxonomy` stops with an error instead
-    of writing a header-only table, since that is nearly always a marker/config mismatch.
+    of writing a header-only table. Tokens that can never match rpoB's strings (a `k__`
+    token, a domain other than `d__Bacteria`) stop the run at start-up already, so the
+    usual cause is a misspelt name or a taxon the samples do not hold (see
+    [when the filter empties the table](../taxon-filter.md#when-the-filter-empties-the-table)).
 
 ## No region extractor
 

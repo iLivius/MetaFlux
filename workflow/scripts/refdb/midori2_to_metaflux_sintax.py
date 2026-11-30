@@ -25,7 +25,7 @@ Five things in the file do not fit how MetaFlux classifies and reports:
      sp. ..., phylum_class_order_family_genus_Amoebozoa sp._1892891. A placeholder
      is not a taxon, but SINTAX would report it as one, and in the NUC_SP variant
      MetaFlux uses, half of the records added over NUC carry a placeholder genus
-     (287,117 pseudo-genera against 58,627 real genera in GB273).
+     (280,990 pseudo-genera against 64,754 real genera in GB273).
   4. The NUC_SP variant includes records whose species is an INTERIM name
      ("Sarcophaga sp. BIOUG12345-A01", "cf.", "aff.", BOLD codes). Reported as a
      species, such a name would look like an identification it is not.
