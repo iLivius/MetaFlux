@@ -1,6 +1,10 @@
 site_name: MetaFlux
 site_description: Unified short-read multi-marker amplicon and shotgun taxonomic profiling workflow
 site_author: Livio Antonielli
+# The address of the published site. Material's instant navigation (theme features,
+# below) needs it, and every page gets its canonical address from it. `mkdocs serve`
+# then previews the site under /MetaFlux/, as on GitHub Pages.
+site_url: https://iLivius.github.io/MetaFlux/
 repo_url: https://github.com/iLivius/MetaFlux
 repo_name: iLivius/MetaFlux
 edit_uri: edit/main/docs/
@@ -55,6 +59,7 @@ markdown_extensions:
   - pymdownx.highlight:
       anchor_linenums: true
   - pymdownx.inlinehilite
+  - pymdownx.magiclink         # bare URLs (the DOIs of the citation page) become links
   - pymdownx.snippets
   - pymdownx.superfences       # nested code blocks, diagrams
   - pymdownx.tabbed:
@@ -92,7 +97,7 @@ nav:
       - Quick start: getting-started/quick-start.md
       - Choosing a mode: getting-started/choosing-a-mode.md
   - Amplicon mode:
-      - Overview: amplicon/overview.md
+      - Amplicon overview: amplicon/overview.md
       - Markers:
           - amplicon/markers/index.md
           - 16S rRNA: amplicon/markers/16S.md
@@ -103,10 +108,11 @@ nav:
           - COI: amplicon/markers/coi.md
           - Bacterial COI homologues (reference set): amplicon/markers/bacterial-cox1.md
       - Amplicon length and truncation: amplicon/length-and-truncation.md
+      - DADA2 error model: amplicon/error-model.md
       - Keeping and discarding taxa: amplicon/taxon-filter.md
       - Phylogeny (16S): amplicon/phylogeny.md
   - Shotgun mode:
-      - Overview: shotgun/overview.md
+      - Shotgun overview: shotgun/overview.md
       - Reference databases: shotgun/databases.md
       - sylph (alternative profiler): shotgun/sylph.md
       - Decontamination: shotgun/decontamination.md

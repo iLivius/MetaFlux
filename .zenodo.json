@@ -8,6 +8,13 @@
       "affiliation": "AIT Austrian Institute of Technology"
     }
   ],
+  "contributors": [
+    {
+      "name": "Siani, Roberto",
+      "affiliation": "AIT Austrian Institute of Technology",
+      "type": "Researcher"
+    }
+  ],
   "keywords": [
     "metagenomics",
     "amplicon sequencing",

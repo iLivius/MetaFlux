@@ -6,7 +6,7 @@ amplicon.extraction.enabled is true. ITS (Internal Transcribed Spacer) is the
 standard fungal barcode marker: it sits between two conserved ribosomal genes
 in the arrangement SSU-ITS1-5.8S-ITS2-LSU, and unlike 16S it varies a lot in
 length between species, which is exactly why the ASV length filter downstream
-(60d_dada_length_filter.py) needs a wide window rather than one fixed cut.
+(60h_dada_length_filter.py) needs a wide window rather than one fixed cut.
 ITSx scans each input sequence against a library of HMM profiles — precomputed
 statistical models of what each conserved flanking gene (SSU, 5.8S, LSU) looks
 like, one profile per reference lineage — to find where those genes end and
@@ -35,7 +35,7 @@ abundance) and their per-sample counts are summed in the seqtab.
 Output: seqs_extracted.fasta (deduplicated extracted ITS1/ITS2 sequences),
 seqtab_extracted_head_names.txt (matching, summed read counts), and
 itsx_collapse_map.tsv (an audit trail of which original ASVs each output ASV
-represents) are read next by dada_length_filter (60d_dada_length_filter.py).
+represents) are read next by dada_length_filter (60h_dada_length_filter.py).
 ITSx's own raw output files are kept under the working prefix directory for QC.
 """
 import shutil
@@ -115,21 +115,35 @@ log_path = Path(sm.log[0])
 log_path.parent.mkdir(parents=True, exist_ok=True)
 log = log_path.open("w")
 
-Path(prefix).parent.mkdir(parents=True, exist_ok=True)
-
 # ── Run ITSx ────────────────────────────────────────────────────
+# ITSx runs inside the folder of its own outputs (prefix_dir), with only the last
+# part of the prefix ("seqs") as -o. Why: ITSx names its temporary folder
+# "ITSx_temp_directory__" followed by the -o value with every "/" turned into "-",
+# and creates it as ONE folder name in the folder it is started from. With the full
+# prefix as -o, that name grew with out_dir, and once it passed 255 bytes, the most
+# Linux file systems allow for one name (an out_dir longer than 210 bytes), the folder
+# could not be made: ITSx stopped without region files but exited 0, and the check
+# below then blamed the primers or the ITS region. Started in its output folder with
+# -o "seqs", the name is always "ITSx_temp_directory__seqs", whatever out_dir is, and
+# ITSx deletes the folder when it ends. The output files are the same as before
+# (<prefix>.ITS1.fasta and the others, read below through the full prefix). The input
+# path is made absolute so it still points to the file from inside prefix_dir.
+prefix_dir  = Path(prefix).parent      # <out_dir>/05.dada2/_itsx_tmp
+prefix_name = Path(prefix).name        # "seqs"
+prefix_dir.mkdir(parents=True, exist_ok=True)
+
 cmd = [
     "ITSx",
-    "-i", input_fasta,
-    "-o", prefix,
+    "-i", str(Path(input_fasta).absolute()),
+    "-o", prefix_name,
     "--only_full", "F",
     "-t", "all",
     "--cpu", str(threads),
 ]
-log.write(f"[itsx_extract] Running: {' '.join(cmd)}\n")
+log.write(f"[itsx_extract] Running in {prefix_dir}: {' '.join(cmd)}\n")
 log.write(f"[itsx_extract] Extracting region: {its_region}\n")
 log.flush()
-res = subprocess.run(cmd, stdout=log, stderr=log)
+res = subprocess.run(cmd, stdout=log, stderr=log, cwd=prefix_dir)
 if res.returncode != 0:
     log.write(f"[itsx_extract] ERROR: ITSx exited with code {res.returncode}\n")
     log.close()

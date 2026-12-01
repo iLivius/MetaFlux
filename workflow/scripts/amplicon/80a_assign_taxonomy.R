@@ -20,7 +20,7 @@
 #
 # Input: the length-filtered ASV FASTA (seqs_lenfilt.fasta) and its matching
 # ASV_#-keyed sequence table (seqtab_lenfilt_head_names.txt), both from rule
-# dada_length_filter (60d_dada_length_filter.py) — the FASTA after any
+# dada_length_filter (60h_dada_length_filter.py) — the FASTA after any
 # Metaxa2/ITSx region extraction and the post-extraction ASV length window,
 # i.e. this run's final ASV set. Also reads the marker's reference database
 # (refdb) and, for 16S only, the addSpecies reference (species_db) and
@@ -124,9 +124,12 @@ seqs_sub   <- seqs_vec[shared_ids]
 message("[assign_taxonomy] Seqtab: ", ncol(seqtab_sub), " ASVs shared with FASTA")
 
 # ── Taxonomy assignment ───────────────────────────────────────────────────────
-# ITSx extraction can produce identical sequences for distinct ASVs (same ITS
-# region recovered from different full-length inputs). Run assignTaxonomy on the
-# unique sequences only, then expand back so every ASV ID gets its own row.
+# assignTaxonomy runs on the unique sequences, and each ASV ID then gets the row of
+# its sequence ("Expand back" below). Every ASV should have a sequence of its own
+# here: DADA2's ASVs differ by definition, and the extraction step merges ASVs that
+# come out of ITSx or Metaxa2 with the same sequence. So this is a safeguard only;
+# two ASVs that still share a sequence and pass the taxonomy filter stop the script
+# at output (b), asv_table_seqs.txt.
 refdb_path <- snakemake@input[["refdb"]]
 message("[assign_taxonomy] assignTaxonomy against ", refdb_path)
 unique_seqs <- unique(unname(seqs_sub))
@@ -345,7 +348,7 @@ if (length(species_db_list) > 0L) {
   taxa_unique <- cbind(taxa_unique, Species = with_species[, "Species"])
 }
 
-# Expand back: index by each ASV's sequence so identical-sequence ASVs share rows
+# Expand back: one row per ASV ID, looked up by its sequence
 taxa <- taxa_unique[unname(seqs_sub), , drop = FALSE]
 taxa_df <- as.data.frame(taxa, stringsAsFactors = FALSE)
 rownames(taxa_df) <- names(seqs_sub)
@@ -603,20 +606,48 @@ if (isTRUE(filter_enabled) && n_before_filter > 0L && nrow(asv_table) == 0L) {
        organelle_note)
 }
 
+# ── How the four tables are written ──────────────────────────────────────────
+# Each table's row labels (the ASV IDs, or the sequences in asv_table_seqs.txt) go in
+# a first column of their own, NAMED in the header: "asv_id", or "sequence" in
+# asv_table_seqs.txt. The table is then written without R's row names
+# (row.names = FALSE). Written with row names (col.names = NA), as up to v2.6.1, the
+# header started with an empty cell (""), which some readers mistook for data (see
+# taxon_seq_table.txt below). The rows are written exactly as before: the label
+# quoted, counts as bare numbers, text quoted, a missing value a bare NA.
+# check.names = FALSE keeps the sample names as they are: data.frame() would
+# otherwise turn "Pea-1" into "Pea.1".
+
 # ── Output (a): asv_table.txt — rows=ASV_IDs ─────────────────────────────────
 # The main table: one row per ASV, one column per sample (read counts) plus a
 # taxonomy column. Its sample columns are summed again downstream by rule
 # aggregate_read_counts to build the final stage of read_tracking.txt.
 dir.create(dirname(snakemake@output[["asv_table"]]), recursive = TRUE, showWarnings = FALSE)
-write.table(asv_table, file = snakemake@output[["asv_table"]], col.names = NA, sep = "\t")
+asv_table_out <- data.frame(asv_id = rownames(asv_table), asv_table,
+                            check.names = FALSE, stringsAsFactors = FALSE)
+write.table(asv_table_out, file = snakemake@output[["asv_table"]],
+            row.names = FALSE, sep = "\t")
 
 # ── Output (b): asv_table_seqs.txt — rows=sequences ──────────────────────────
-# Identical to (a), except each row is named by the ASV's actual sequence
+# Identical to (a), except each row is labelled by the ASV's actual sequence
 # instead of its short ASV_N id — for matching these ASVs directly against
 # sequences from another tool or database, without going through the id.
-asv_table_seqs <- asv_table
-rownames(asv_table_seqs) <- seqs_sub[rownames(asv_table)]
-write.table(asv_table_seqs, file = snakemake@output[["asv_table_seqs"]], col.names = NA, sep = "\t")
+# A sequence must label one row only. The extraction step merges ASVs that come out
+# of it with the same sequence (ITSx and Metaxa2 alike), and DADA2's ASVs differ by
+# definition, so a sequence on two rows would mean that something upstream went
+# wrong: stop rather than write such a table.
+row_seqs <- unname(seqs_sub[rownames(asv_table)])
+dup_seqs <- unique(row_seqs[duplicated(row_seqs)])
+if (length(dup_seqs) > 0) {
+  dup_ids <- rownames(asv_table)[row_seqs %in% dup_seqs]
+  stop("[assign_taxonomy] ", length(dup_seqs), " sequence(s) label more than one ASV (",
+       paste(head(dup_ids, 10), collapse = ", "), "): asv_table_seqs.txt needs one row ",
+       "per sequence. The extraction step should have merged these ASVs; please report ",
+       "this with logs/target_extract.log.")
+}
+asv_table_seqs_out <- data.frame(sequence = row_seqs, asv_table,
+                                 check.names = FALSE, stringsAsFactors = FALSE)
+write.table(asv_table_seqs_out, file = snakemake@output[["asv_table_seqs"]],
+            row.names = FALSE, sep = "\t")
 
 # ── Output (c): taxon_seq_table.txt — rows=ASV_IDs, parsed cols + sequence ───
 # Same ASVs and taxonomy as (a), but with the taxonomy split into one column
@@ -648,7 +679,17 @@ if (identical(prefix_style, "embedded")) {
   }
 }
 taxon_table$sequence <- seqs_sub[rownames(asv_table)]
-write.table(taxon_table, file = snakemake@output[["taxon_seq_table"]], col.names = NA, sep = "\t")
+# The ASV IDs go in a first column named asv_id, as in the other tables (see "How
+# the four tables are written" above). This table is where the empty first header
+# cell did harm: every other cell of it is text, so readers that guess whether the
+# first line is a header (data.table's fread among them) took the header line for a
+# data row. The rows, the other columns and the quoting stay exactly as before: text
+# quoted, a rank the classifier did not reach a bare NA. The sintax path
+# (80c_parse_sintax.py) writes the same header.
+taxon_table_out <- data.frame(asv_id = rownames(taxon_table), taxon_table,
+                              check.names = FALSE, stringsAsFactors = FALSE)
+write.table(taxon_table_out, file = snakemake@output[["taxon_seq_table"]],
+            row.names = FALSE, sep = "\t")
 
 # ── Output (d): asv_table_unfiltered.txt — every ASV that reached the filter ──
 # The layout of (a), but for EVERY ASV that entered the filter (organelles and the
@@ -662,8 +703,11 @@ write.table(taxon_table, file = snakemake@output[["taxon_seq_table"]], col.names
 asv_table_unfiltered <- asv_table_all
 asv_table_unfiltered$metaxa2_origin <- unname(metaxa2_origin[rownames(asv_table_all)])
 asv_table_unfiltered$filter_status  <- unname(filter_status[rownames(asv_table_all)])
-write.table(asv_table_unfiltered, file = snakemake@output[["asv_table_unfiltered"]],
-            col.names = NA, sep = "\t")
+asv_table_unfiltered_out <- data.frame(asv_id = rownames(asv_table_unfiltered),
+                                       asv_table_unfiltered,
+                                       check.names = FALSE, stringsAsFactors = FALSE)
+write.table(asv_table_unfiltered_out, file = snakemake@output[["asv_table_unfiltered"]],
+            row.names = FALSE, sep = "\t")
 
 message("[assign_taxonomy] DONE. Outputs written to ", dirname(snakemake@output[["asv_table"]]))
 

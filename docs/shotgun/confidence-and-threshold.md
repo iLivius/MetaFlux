@@ -21,15 +21,15 @@ did and did not show. If you only want the setting, skip to
 
 Kraken2 classifies a read to the taxon its k-mers best match, however thin that match
 is. Bracken then re-estimates abundance from those calls. Neither step, by default, asks
-*how much* evidence a taxon actually has before trusting it — Bracken's own floor
-(`-t`, ten reads) has been ten reads since its first release, at any sequencing depth.
+*how much* evidence a taxon actually has before trusting it — Bracken's own floor,
+`-t`, has been ten reads since its first release, at any sequencing depth.
 
 Species-level results on a mock community of known composition, the ZymoBIOMICS Gut
 Microbiome Standard (D6331), SRA run
 [SRR29240428](https://www.ncbi.nlm.nih.gov/sra/SRR29240428) (BioProject PRJNA1118346,
 [Martí et al. 2025](https://doi.org/10.1128/msystems.01239-24)), randomly subsampled so
 that 5.30 million read pairs remained after fastp, and classified with PlusPF
-`k2_pluspf_20260626` at Kraken2 confidence 0.15, the v2.5.0 defaults:
+`k2_pluspf_20260626` at Kraken2 confidence 0.15, the defaults (the same since v2.5.0):
 
 | | Species scored | Precision | Recall | **F1** |
 |---|--:|--:|--:|--:|
@@ -70,12 +70,12 @@ Raising confidence and applying a read-count floor both reduce the same small re
 counts, so together they remove rare species that are present. [Wright, Comeau & Langille
 (2023)](https://doi.org/10.1099/mgen.0.000949) swept confidence 0.00–1.00 on simulated
 data: 0.60 gave the highest mean F1, while 0.15 gave the lowest L1 distance, that is,
-the most accurate relative abundances. 0.15 is the source of MetaFlux's default, and
-nothing here changes it.
+the most accurate relative abundances. This result is the source of MetaFlux's default,
+0.15, and nothing here changes it.
 
 ## Kraken2 hit groups — leave them at 3
 
-`shotgun.kraken.hit_groups` sets Kraken2’s `--minimum-hit-groups`: the minimum number of matching hit groups required to classify a read pair. A hit group consists of overlapping k-mers that share a minimizer found in the database. MetaFlux uses **3**, following the Kraken protocol; Kraken2’s default is **2**. See the [shotgun overview](overview.md#5-kraken2-classification).
+`shotgun.kraken.hit_groups` sets Kraken2's `--minimum-hit-groups`: the minimum number of matching hit groups required to classify a read pair. A hit group consists of overlapping k-mers that share a minimizer found in the database. MetaFlux uses **3**, following the Kraken protocol; Kraken2's default is **2**. See the [shotgun overview](overview.md#5-kraken2-classification).
 
 The setting was tested on the same D6331 run as the benchmark above. Classification used PlusPF `k2_pluspf_20260626` at confidence 0.15, followed by Bracken with `threshold: auto` (`-t 264`). Scoring was unchanged.
 
@@ -111,6 +111,11 @@ was sequenced:
 
 With the community and all other settings unchanged, F1 fell from 0.740 to 0.576 (22 %)
 as depth increased. A depth-scaled threshold over the same range stayed at 0.82–0.83.
+
+In this first benchmark the reads were classified without MetaFlux's quality filtering.
+Through MetaFlux, fastp keeps about 6.9 of this sample's 16.6 million pairs, and Kraken2
+with `k2_pluspf_20260626` then classifies 0.76 to 6.31 million pairs at these depths
+([Measured at known depths](kmer-evidence.md#measured-at-known-depths-and-on-deeper-samples)).
 
 ### The rule
 
@@ -155,9 +160,10 @@ sequencing depth ([Breitwieser et al. 2018](https://doi.org/10.1186/s13059-018-1
 MetaFlux adds a measured constant and computes the threshold for each sample
 automatically:
 
-- a depth exponent of **0.967**, fitted in the first benchmark on one CAMI II marine
-  sample classified at four depths (1.8 to 15 million classified pairs, the series
-  above), consistent with a threshold directly proportional to depth
+- a depth exponent of **0.967**: in the first benchmark, on one CAMI II marine sample
+  classified at four depths (1.8 to 15 million classified pairs, the series above), the
+  best `-t` grew as the number of classified pairs to the power 0.967; an exponent close
+  to 1 is consistent with a threshold directly proportional to depth
 - a coefficient, **alpha = 5×10⁻⁵**, chosen in the first benchmark (PlusPF
   `k2_pluspf_20251015`) and re-fitted on all 41 CAMI II samples with
   `k2_pluspf_20260626`, where the median optimum was 6.0×10⁻⁵; on the D6331 mock the
@@ -224,9 +230,8 @@ On the D6331 run, the L1 distance between the Bracken profile and the genomic-DN
 composition in Zymo's manual (the sum of absolute differences, in percentage points) was
 19.76 at `-t 10` and 19.74 at `-t 264`, and the Bray–Curtis dissimilarity between the two
 profiles was 0.0006. The threshold changes **which taxa are named**, not **how much of
-each is reported**. If your downstream work is ordination or differential abundance on
-already-good tables, expect little change. If it is species counts, richness, or
-presence/absence, expect a large one.
+each is reported**. Ordination or differential abundance on already-good tables changes
+little; species counts, richness and presence/absence change a great deal.
 
 **It cannot rescue a database that does not cover your community.** Only 165 of the 307
 true species of the CAMI II rhizosphere (plant-associated) set, samples 0–20, are in
@@ -262,20 +267,21 @@ k-mer evidence gate on them.
 **Scorer check:** the benchmark scorer was checked against
 [OPAL](https://github.com/CAMI-challenge/OPAL) 1.0.13, the CAMI assessment tool, on the
 Bracken species tables made with PlusPF `k2_pluspf_20260626` at Kraken2 confidence 0.15
-and 0.20 for the 41 CAMI II samples and the D6331 mock. With
+and 0.20 for the 41 CAMI II samples and another D6331 run, SRR38976715. With
 its inputs prepared as the scorer prepares them, OPAL's species-level true positives,
 false positives and false negatives equal the scorer's in every sample. Run on the gold
 standards as distributed, OPAL differs only in the taxa those preparation rules touch:
 gold taxids that NCBI has merged since the CAMI release, placeholder names such as
-"uncultured bacterium", which the scorer does not score, and *F. animalis*, which the
-scorer counted as the mock's *F. nucleatum* in this check; the D6331 figures on this
-page score *F. animalis* as the true member instead. The first benchmark, the 41-sample
-re-fit behind the CAMI II rows of the alpha table and the `k2_pluspf_20251015` runs
-were not part of this check.
+"uncultured bacterium", which the scorer does not score, and *F. animalis* calls, which
+the scorer counted in this check as the mock's *F. nucleatum*, Zymo's name for it; the
+D6331 figures on this page instead score *F. animalis* as the true member and
+*F. nucleatum* as a false positive. Not part of this check: the first benchmark, the
+`k2_pluspf_20251015` runs and the threshold sweeps of the 41-sample re-fit behind the
+CAMI II rows of the alpha table.
 
 **Comparator:** [MetaPhlAn 4](https://github.com/biobakery/MetaPhlAn), database
 `mpa_vJan26_CHOCOPhlAnSGB_202605`, on the same trimmed reads of the D6331 run. MetaPhlAn
-reported 14 of the 17 species and no false ones (F1 0.90). MetaFlux at its v2.5.0
+reported 14 of the 17 species and no false ones (F1 0.90). MetaFlux at its
 defaults (PlusPF `k2_pluspf_20260626`) reported the same 14 species and five false ones,
 all of them *Fusobacterium* species related to the mock's *F. animalis* (F1 0.78).
 MetaFlux also reported *Homo sapiens*, from human DNA in the sample; it is not scored,

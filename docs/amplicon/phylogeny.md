@@ -1,10 +1,10 @@
 # Phylogeny (16S)
 
-Optional. Builds an approximate, same-region 16S marker-fragment phylogeny from the
-eligible ASVs, for exploratory phylogenetic-diversity analysis (e.g. Faith's PD,
-UniFrac) performed in your own downstream tools. It is not a species tree or a resolved
-deep phylogeny: short single-region fragments carry limited deep signal, so treat
-topology beyond close relatives, and any single long branch, with caution.
+Optional. Builds an approximate tree of the 16S ASVs that the taxon filter kept, for
+exploratory phylogenetic diversity measures such as Faith's PD and UniFrac, which you
+compute in your own tools. The tree rests on one short region of the gene, so it is not a
+species tree or a resolved deep phylogeny: read it for close relatives, and treat deeper
+topology, and any single long branch, with caution.
 
 Off by default. Turn it on with:
 
@@ -26,7 +26,7 @@ The terms this page leans on, in plain words. Readers who know phylogenetics can
 | **Branch length** | The length of one line segment in the tree, in expected substitutions per site — how much sequence change separates its two ends. Not time. |
 | **BIC** | Bayesian information criterion. A score for choosing between models: lower is better, and it charges a penalty for every extra parameter, so a model has to earn its complexity. |
 | **Faith's PD** | Phylogenetic diversity: the total branch length of the part of the tree spanned by the ASVs present in a sample. As usually computed (`picante::pd`, default `include.root = TRUE`) the path up to the root is included too, which is why the root position matters. A sum of branch lengths, so anything that scales the tree scales PD. |
-| **FFT-NS-2 / L-INS-i** | MAFFT's two alignment strategies used here. FFT-NS-2 is fast: it builds the alignment in one pass, adding sequences group by group along a rough guide tree. L-INS-i then repeatedly re-aligns to improve it — more accurate, but documented only up to ~200 sequences. |
+| **FFT-NS-2 / L-INS-i** | MAFFT's two alignment strategies used here; a run uses one or the other. FFT-NS-2 is fast: it builds the alignment progressively, adding sequences group by group along a rough guide tree. L-INS-i is slower and more careful: it compares every pair of sequences, then refines the alignment over many rounds — more accurate, but documented only up to ~200 sequences. |
 | **Γ, +G, +G4, +R, +I** | Ways of letting different alignment positions evolve at different speeds (in rRNA, stems barely change, loops change fast). **+G4** / **Γ**: speeds drawn from a gamma distribution in 4 categories (RAxML-NG and FastTree write it as +G or Γ; FastTree's version uses 20 categories). **+R5**: five speed categories estimated freely (FreeRate). **+I**: a fraction of positions that never change. |
 | **In-silico PCR** | Cutting the amplicon out of a full-length reference gene on the computer, by finding the two primer sites. MetaFlux does this to size amplicons; the full-gene check below does it to make fragments of known origin. |
 | **Likelihood mapping** | A test of how much phylogenetic signal an alignment carries: draw many random **quartets** (sets of four sequences) and ask, for each, whether the data clearly favour one of the three possible ways to connect them. |
@@ -37,8 +37,8 @@ The terms this page leans on, in plain words. Readers who know phylogenetics can
 | **ModelFinder / MOOSE / MFP** | Automatic model choice in IQ-TREE (ModelFinder, requested with `MFP`) and in RAxML-NG (MOOSE, requested with `DNA`). Both try many models and keep the best by BIC. |
 | **Monophyletic** | A group of tips that sit together on the tree as one complete clade, with nothing else mixed in. "Are the ASVs of the same genus monophyletic?" is a rough check of whether the tree reflects known taxonomy. |
 | **Newick** | The text format trees are written in: nested parentheses with branch lengths, e.g. `((ASV_1:0.01,ASV_2:0.02):0.05,ASV_3:0.03);`. |
-| **Outgroup** | A lineage known to sit outside the group of interest. Used to root a tree; a paralogue such as *parE* in a gyrB dataset behaves like one whether you want it or not. |
-| **Outlier fence (Q3 + 3×IQR)** | The standard boxplot rule for calling a value an outlier: the upper quartile plus three times the interquartile range. Used by the long-branch report because it does not care how small the median is. |
+| **Outgroup** | A lineage known to sit outside the group of interest. Used to root a tree; a paralog such as *parE* in a gyrB dataset behaves like one whether you want it or not. |
+| **Outlier fence (Q3 + 3×IQR)** | Tukey's outer fence, the boxplot rule for extreme outliers: the upper quartile plus three times the interquartile range (the ordinary boxplot rule uses 1.5 times). Used by the long-branch report because it does not care how small the median is. |
 | **Patristic distance** | The distance between two tips measured *along the tree*: add up the branch lengths on the path from one to the other. It is built from the same branch lengths UniFrac and PD use, so two trees whose patristic distances agree give near-identical diversity numbers — which is why it is the comparison that matters most on this page. |
 | **Pendant edge** | The single branch that connects a tip to the rest of the tree. Its length is the most direct measure of how isolated that ASV is. |
 | **Pruning** | Removing tips from a tree. Where a removed tip's parent is left with just one branch in and one out (a "degree-2 node"), that node is dissolved by adding its two branch lengths together, so distances among the remaining tips do not change. |
@@ -52,7 +52,7 @@ The terms this page leans on, in plain words. Readers who know phylogenetics can
 | **Support (UFBoot, SH-aLRT)** | Numbers on internal branches saying how sure the data are about that split. UFBoot (ultrafast bootstrap): how often the branch reappears when the alignment columns are resampled, read as trustworthy at ≥ 95. SH-aLRT: a per-branch likelihood test, read at ≥ 80. FastTree's "SH-like" supports are on a 0–1 scale and are not bootstraps. |
 | **Tip / internal branch / topology** | A tip (leaf) is an ASV. Internal branches connect groups of tips. The topology is the branching pattern alone, ignoring lengths. |
 | **Tree length** | The sum of all branch lengths. The scale on which PD is measured. |
-| **UniFrac** | A distance between two samples based on how much of the tree's branch length they share (unweighted: presence/absence; weighted: abundance-weighted). Root-dependent. |
+| **UniFrac** | A distance between two samples based on how much of the tree's branch length they share (unweighted: presence/absence; weighted: abundance-weighted). Unweighted UniFrac depends on where the root sits; weighted UniFrac did not move with the root on the test data (see [What the checks in it are for](#what-the-checks-in-it-are-for)). |
 
 ## What MetaFlux does and does not do
 
@@ -66,6 +66,13 @@ Building the tree inside MetaFlux makes it part of the same versioned run as the
 with a fixed seed and every resolved setting recorded, instead of a separate script for
 each project.
 
+!!! note "Numbers from an earlier run"
+    The test-set figures on this page come from the 16S test set as processed with v2.4.0
+    or earlier (SILVA 138.2, 211 ASVs, FFT-NS-2 alignment). The current defaults leave
+    fewer than 200 ASVs on the same data, so `aligner_strategy: auto` aligns them with
+    L-INS-i, and a fresh run does not reproduce these trees. The comparisons between
+    settings still hold; see [Phylogeny validation](../about/validation.md).
+
 ## Why 16S only
 
 A de novo tree is only meaningful for a marker that can be **globally aligned across
@@ -78,28 +85,28 @@ published reason, and those reasons are not the same as each other:
   beyond the genus level" (Tedersoo et al. 2022), and QIIME 2's own fungal ITS tutorial
   recommends non-phylogenetic metrics such as Bray–Curtis or Jaccard instead. Use those.
   The old workaround, ghost-tree, is unmaintained.
-- **gyrB** amplicons co-amplify the paralogue *parE* — up to 35% of reads overall, and
-  60–95% within some families (Poirier et al. 2018). A paralogue is an **out-group**, so
+- **gyrB** amplicons co-amplify the paralog *parE* — up to 35% of reads overall, and
+  60–95% within some families (Poirier et al. 2018). A paralog is an **outgroup**, so
   it enters a tree as a deeply divergent clade on a long stem: it inflates Faith's PD
   directly and distorts UniFrac while looking exactly like real phylogenetic structure.
-  MetaFlux tags the paralogue so `discard: [other]` can remove it, but that is not
+  The gyrB reference tags the paralog, so `discard: [other]` can remove it, but that is not
   applied by default.
 - **rpoB** shows mutational saturation at **all three** codon positions at phylum and
   domain scope; the marker's reference study for microbial ecology switched to
   amino-acid alignment for exactly this reason (Case et al. 2007).
-- **18S** is the closest candidate and the one we would revisit first, being an rRNA
+- **18S** is the closest candidate and the one to revisit first, being an rRNA
   gene like 16S. But branch lengths from short 18S amplicons are documented to be
   underestimated (Medlar et al. 2014), V9 in particular carries little phylogenetic
-  signal, and we found no study validating UniFrac or Faith's PD from short 18S
+  signal, and no study was found that validates UniFrac or Faith's PD from short 18S
   amplicons. It is **deferred pending validation**, not excluded on principle.
 
 Protein-coding markers (gyrB, rpoB and COI) would additionally need
 **codon-aware alignment** and a codon or amino-acid substitution model — a plain
 nucleotide alignment of a coding sequence inserts frameshift-breaking gaps that become
-spurious branch length. That is a separate module, not a configuration option.
+spurious branch length. That would need a separate module; it is not a configuration option.
 
-Enabling `phylogeny` for any marker other than 16S is forced off with a warning when the
-config is read, before anything runs, and the run continues normally.
+For any marker other than 16S, `phylogeny.enabled: true` is switched off with a warning
+when the config is read, before anything runs, and the run continues normally.
 
 !!! note "This is a deliberate difference from other pipelines"
     QIIME 2 and nf-core/ampliseq are marker-agnostic in code. An ampliseq ITS run with a
@@ -110,11 +117,11 @@ config is read, before anything runs, and the run continues normally.
 
 ## Where the ASVs come from
 
-The tree is built from the ASV set in `06.taxonomy/` — **after** the contaminant filter —
+The tree is built from the ASV set in `06.taxonomy/` — **after** the taxon filter —
 and never from `05.dada2/seqs_lenfilt.fasta`.
 
-MetaFlux's contaminant filter (`amplicon.taxonomy.filter`: chloroplast, mitochondria,
-wrong domain, off-target) runs *inside* the taxonomy step. The stage-60 FASTA therefore
+MetaFlux's taxon filter (`amplicon.taxonomy.filter`: chloroplast, mitochondria,
+wrong domain, off-target) runs *inside* the taxonomy step. `seqs_lenfilt.fasta`, written before it, therefore
 still contains exactly the off-target ASVs that a de novo tree renders as long branches —
 and long branches are what distort these metrics. Faith's PD is an absolute sum of branch
 length, so a long branch adds to it directly; unweighted UniFrac is more sensitive still.
@@ -131,8 +138,9 @@ and the abundance table you pair it with in R are the same set of ASVs.
     The tree's tips are the ASVs the taxon filter kept. With a fixed `amplicon.seed`,
     `taxonomy.method: sintax` (the default) gives the same taxonomy at any thread count
     from v2.5.0 on. `rdp` does too, except that DADA2 breaks exact ties between equally
-    good references at random, so a few bootstrap values can differ between runs (see
-    [Troubleshooting](../troubleshooting.md)). The suggested 16S `discard` tokens
+    good references at random, so a bootstrap value can differ between runs and, now and
+    then, an ASV's whole lineage, which can put the ASV into the tree or take it out (see
+    [Troubleshooting](../troubleshooting.md#amplicon-asv-counts-or-taxonomy-calls-differ-between-identical-re-runs)). The suggested 16S `discard` tokens
     (`o__Chloroplast`, `f__Mitochondria`) sit at order and family, so whether an
     organelle ASV is removed can hang on one call right at the cutoff. Two further checks
     keep that call from deciding alone. The best-hit check
@@ -161,7 +169,7 @@ and the abundance table you pair it with in R are the same set of ASVs.
 
 | Backend | What it is | When to pick it |
 |---|---|---|
-| **`iqtree`** *(default)* | Full maximum likelihood, IQ-TREE 3. Real model selection available. | The default: full maximum likelihood at a modest cost for amplicon-sized alignments. |
+| **`iqtree`** *(default)* | Full maximum likelihood, IQ-TREE 3, with model selection (ModelFinder) available. | The default: full maximum likelihood at a modest cost for amplicon-sized alignments. |
 | `fasttree` | Approximate ML (heuristic search, ML branch lengths). About 93 s and 181 MB of memory on one thread for a 10,000-sequence, 400-column alignment. | Very large ASV sets, or when you want the same engine QIIME 2 and ampliseq use. |
 | `raxml-ng` | Full ML alternative. | Cross-checking a result against a second full-ML implementation. |
 
@@ -191,8 +199,8 @@ Model selection is still available, and whatever it picks is recorded in
 - `model: MFP` — IQ-TREE's ModelFinder
 - `model: DNA` — RAxML-NG's MOOSE
 - FastTree has **no model selection at all**. Its only nucleotide models are Jukes-Cantor
-  and GTR, so only `gtr` (the default) and `jc` are accepted; anything else is a hard
-  error rather than a silently ignored setting.
+  and GTR, so only `auto` (the default, which resolves to GTR), `gtr` and `jc` are
+  accepted; anything else is a hard error rather than a silently ignored setting.
 
 !!! info "FastTree in other pipelines"
     QIIME 2 invokes FastTree with no model flags at all, so the default 16S tree from
@@ -300,7 +308,7 @@ argues for adding a masking step.
 `07.phylogeny/asv_16s.unrooted.nwk` is **the** deliverable, and there is deliberately no
 option to produce a rooted copy.
 
-Faith's PD and UniFrac are both root-dependent. In practice you will prune the tree
+Faith's PD and unweighted UniFrac are both root-dependent. In practice you will prune the tree
 before computing them — decontam against your negative-control samples, abundance
 filtering of rare ASVs — and any root placed on the **full** ASV set stops being valid
 the moment the first tip is removed (a midpoint in particular moves). Midpoint rooting
@@ -323,7 +331,8 @@ Join taxonomy back on in R, keyed on the ASV ID, from `06.taxonomy/asv_table.txt
 !!! note "ASV IDs mean nothing outside their own dataset"
     IDs are assigned by decreasing abundance when the sequence table is built, so `ASV_7`
     in one dataset and `ASV_7` in another are unrelated. Two runs of the *same* reads with
-    the same configuration produce the same numbering from v2.4.0 on. Before that, ASVs
+    the same configuration, started from shells with the same language setting (locale),
+    produce the same numbering from v2.4.0 on (see [Reproducibility](#reproducibility)). Before that, ASVs
     with equal total abundance could trade IDs between runs, because the multithreaded
     phiX-removal step emitted the reads in a run-dependent order. Bowtie2 now runs with
     `--reorder`, and the phylogeny stage does not depend on the numbering at all: its
@@ -355,7 +364,7 @@ there is nothing to infer. The run completes normally and
 
 ### The long-branch report
 
-This is the number worth looking at. `phylogeny_qc.json` flags tips sitting on unusually
+Read this report before using the tree. `phylogeny_qc.json` flags tips sitting on unusually
 long branches, by two measures:
 
 - **Pendant edge** — the length of the single branch leading to that tip. This is the
@@ -381,7 +390,7 @@ were tuned on data rather than reasoned out:
 - Pendant edges cannot use a multiple of the median at all: a real ASV set carries many
   near-identical sequences whose pendant edges are effectively zero, so the median is
   close to zero and even generous multiples of it flag a large part of the tree. The rule
-  is instead the standard boxplot outlier fence, **Q3 + 3×IQR**. The tips it flags tend
+  is instead Tukey's outer boxplot fence, **Q3 + 3×IQR**. The tips it flags tend
   to be the only ASV of their lineage in the run, or ASVs classified no deeper than
   phylum, and the tree alone cannot tell a divergent singleton from an artefact. The
   measured figures are on the [validation](../about/validation.md) page.
@@ -393,7 +402,7 @@ Flagged tips are **reported, never removed**: dropping them would desynchronise 
 from your abundance table. A flag does not mean the ASV is an artefact: in an
 environmental sample, a long pendant edge is often a genuine divergent lineage with a
 single representative, which is consistent with what the test set shows. Check what the tip was classified
-as, consider whether the contaminant filter should have caught it, and re-run your
+as, consider whether the taxon filter should have caught it, and re-run your
 analysis without it to see whether your conclusion depends on it.
 
 ## Using the tree in R
@@ -667,9 +676,9 @@ text(pcoa$points, labels = rownames(pcoa$points), pos = 3, cex = 0.7)
 # print(permutest(betadisper(uw, group), permutations = 999))
 
 # ── 12. Is the tree telling you anything Bray-Curtis doesn't? ───────────────
-# The question worth asking before you report a phylogenetic result: does it
-# actually differ from the answer you would have got without a tree? Two ways to
-# ask, and they answer slightly different questions.
+# Before you report a phylogenetic result, check whether it differs from the
+# answer you would have got without a tree. Two ways to ask, and they answer
+# slightly different questions.
 #
 # Mantel compares the DISTANCE MATRICES directly — do the two metrics rank the
 # sample pairs the same way? Procrustes compares the ORDINATIONS — after
@@ -791,7 +800,7 @@ Procrustes is the more relevant of the two when a PCoA is what you publish.
 On the 16S test data as processed before v2.4.0 (211 ASVs), with all three metrics
 computed on the same rarefaction draws:
 
-| Comparison | Mantel *r* | Procrustes correlation | *p* |
+| Comparison | Mantel *r* | Procrustes correlation | Procrustes *p* |
 |---|--:|--:|--:|
 | Weighted UniFrac vs Bray–Curtis | 0.911 | 0.862 | 0.003 |
 | Unweighted UniFrac vs Bray–Curtis | 0.031 | 0.238 | 0.98 |
@@ -838,8 +847,8 @@ any `extra_args`. That record is what lets you pin an automatic choice explicitl
 
 `amplicon.seed` seeds every backend — there is no separate phylogeny seed.
 
-From v2.4.0 on, two complete runs of the same data give byte-identical trees, with one
-exception upstream of this module (below). A maximum-likelihood search is heuristic: it
+From v2.4.0 on, two complete runs of the same data give byte-identical trees, with the
+exceptions listed under *What is still not reproducible* below. A maximum-likelihood search is heuristic: it
 ends in one of several nearly equally good trees, and which one can depend on the input
 order and the thread count. Three changes remove that dependence:
 
@@ -870,12 +879,18 @@ byte-identical.
 **What is still not reproducible.**
 
 - **Taxonomy with `rdp`, at the margin.** DADA2's `assignTaxonomy` breaks exact ties
-  between equally good reference genera at random, outside the seed, so a few bootstrap
-  values can differ between identical runs. `sintax`, the default, is reproducible at any
-  thread count from v2.5.0 on.
+  between equally good reference genera at random, outside the seed, so a bootstrap
+  value, and now and then an ASV's whole lineage, can differ between identical runs.
+  `sintax`, the default, is reproducible at any thread count from v2.5.0 on.
+- **ASV numbering across language settings.** The samples are read in the alphabetical
+  order of the shell's language setting (locale), and DADA2 keeps that order for ASVs
+  with the same total count. Where sample names sort differently under `LC_ALL=C` and a
+  UTF-8 setting (names that mix capitals and small letters, or `-`, `_` and `.`), the
+  samples come in another order in the tables and two such ASVs can swap IDs, and with
+  them the tip labels of the tree.
 - **Metaxa2's own taxonomy file** (`05.dada2/metaxa2/seqs.taxonomy.txt`) can shift
   slightly between runs. MetaFlux never reads it, and the extracted sequences and table
-  do not change, so it is a by-product; nothing in the results is read from it. The organelle filter reads Metaxa2's final origin call instead (collected
+  do not change, so it is a by-product. The organelle filter reads Metaxa2's final origin call instead (collected
   from the per-origin FASTA files into `05.dada2/metaxa2_origin.tsv`), and that call is
   stable from run to run.
 
@@ -900,8 +915,9 @@ reproducibility work above matters more for auditability than for ecology.
   `support: false`, uses no randomness at all: give it the same file and it returns the
   same tree, and the table above shows it barely notices a reordered one either. Its
   parallel build, `FastTreeMP`, is documented non-deterministic and is **never** used by
-  MetaFlux. IQ-TREE and RAxML-NG both move substantially. If robustness matters more to
-  you than a likelihood framework, FastTree is the safer choice.
+  MetaFlux. IQ-TREE and RAxML-NG both move substantially. If a tree that does not change
+  with the input order matters more to you than a full maximum-likelihood search,
+  FastTree is the safer choice.
 - RAxML-NG's default seed is the wall clock, so MetaFlux always passes `--seed`
   explicitly.
 
@@ -909,12 +925,13 @@ Two further questions are answered by the benchmark on the 16S test set as proce
 before v2.4.0 (211 ASVs, FFT-NS-2 alignment), described on the
 [Phylogeny validation](../about/validation.md) page:
 
-- **The L-INS-i / FFT-NS-2 tier boundary does change the tree.** Same data, same
-  backend and model, different tier: 46% of internal branches differ. Part of that is the tree search
-  itself — on the reference fragments, where seeds were replicated, the *same*
-  alignment rebuilt with another seed already differs by 22–28%, and the tier switch
-  by 34–39% at a matched seed — so the tier is a real effect, but the 46% figure (one
-  tree per setting) does not separate the two. Patristic
+- **The switch between L-INS-i and FFT-NS-2 at 200 ASVs does change the tree.** Same
+  data, same backend and model, the other alignment strategy: 46% of internal branches
+  differ. Part of that is the tree search itself — on the 250 fragments of the full-gene
+  check (below), where seeds were replicated, the *same* alignment rebuilt with another
+  seed already differs by 22–28%, and the strategy switch by 34–39% at a matched seed —
+  so the strategy is a real effect, but the 46% figure (one tree per setting) does not
+  separate the two. Patristic
   distances stay far more stable (r = 0.95) and per-sample PD barely moves
   (r = 0.997), but topology is not comparable across the boundary. If you will
   compare runs whose ASV counts straddle 200, pin `aligner_strategy: fftns2`.
@@ -932,14 +949,17 @@ Two experiments, written up in full on the
 
 - **A sensitivity analysis on the 16S test run from before v2.4.0 (211 ASVs)** — one
   setting changed at a time (alignment strategy, masking, backend, model) and the output
-  compared to the pipeline default. Result: no choice moves the distances your diversity
-  metrics use by more than a few percent, and masking removes 28% of tree length for no
-  measurable gain.
-- **A full-gene check on 250 SILVA reference genes** — the V5–V7 amplicon cut out of each
-  full-length gene *in silico*, the fragment tree compared to the full-gene tree. Result:
+  compared to the pipeline default. Result: per-sample PD values stay closely correlated
+  with the default's under every setting (*r* ≥ 0.989), but their scale follows tree
+  length, which the FreeRate models and FastTree shorten by about a fifth. Masking with
+  trimAl shortens the tree by 28% for no measurable gain. Patristic distances move most
+  with the FastTree backend (*r* 0.85–0.86), more than run-to-run noise moves them.
+- **A full-gene check on 250 SILVA reference genes** — the V5–V7 amplicon (and, for
+  comparison, the V4 amplicon of the 515F-Y/806R-B primers) cut out of each full-length
+  gene *in silico*, the fragment tree compared to the full-gene tree. Result:
   every fragment tree, under every setting, differs from the full-gene tree on ~58% of
   internal branches (Robinson–Foulds distance) while patristic distances correlate at 0.83–0.88 — and the spread
-  between settings (0.04) is smaller than the search noise of a single setting.
+  between settings (0.04 in Robinson–Foulds distance) is smaller than the search noise of a single setting.
 
 Read those numbers as *"this choice moved the output by this much on this data"*, not as
 accuracy claims; the validation page says exactly what each experiment can and cannot
@@ -967,7 +987,7 @@ Threads and memory come from the shared `resources` block, like every other rule
 `phylo_input`, `phylo_align`, `phylo_tree`, `phylo_export`, `phylo_qc`. See
 [Configuration](../reference/configuration.md#threads).
 
-`phylo_tree` is the one worth a second thought, because it is the only resource setting
+`phylo_tree` differs from the others: it is the only resource setting
 in MetaFlux that changes a **result** rather than a runtime. It defaults to **1**, and
 that is what makes two runs of the same data give the same tree; on several threads, two
 runs of the identical alignment can end on different trees. It is also the one key whose

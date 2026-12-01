@@ -10,15 +10,6 @@ That is what this optional step does, using
 [KrakenTools](https://github.com/jenniferlu717/KrakenTools). It is off unless taxa
 are named:
 
-!!! note "Extracted read counts will not match the OTU table"
-
-    The two numbers answer different questions and are expected to differ, usually with
-    fewer reads extracted than the OTU table suggests. Extraction returns the reads
-    **Kraken2 actually assigned** to that clade. The OTU table holds **Bracken's
-    estimates** after redistributing reads from coarser ranks — an estimate of origin,
-    not a set of reads that can be handed back. A taxon credited with 50,000 reads in
-    `otu_table.tsv` may yield considerably fewer here, and neither figure is wrong.
-
 ```yaml
 shotgun:
   extract_taxa: []          # empty = skip extraction entirely
@@ -32,10 +23,24 @@ shotgun:
 With an empty list the extraction rules are never added to the run, so nothing is
 computed and no `04.extracted_reads/` directory appears.
 
+Extraction needs Kraken2's per-read output, so it runs only when Kraken2 runs
+(`profiler: kraken2`, the default, or `both`); under `profiler: sylph` it is switched
+off with a warning (see [sylph](sylph.md#settings-that-do-not-apply)).
+
+!!! note "Extracted read counts will not match the OTU table"
+
+    The two numbers answer different questions and are expected to differ, usually with
+    fewer reads extracted than the OTU table suggests. Extraction returns the reads
+    **Kraken2 actually assigned** to that clade. The OTU table holds **Bracken's
+    estimates** after redistributing reads from coarser ranks — an estimate of origin,
+    not a set of reads that can be handed back. A taxon credited with 50,000 reads in
+    `otu_table.tsv` may yield considerably fewer here, and neither figure is wrong.
+
 ## Naming taxa
 
-Entries are **NCBI scientific names**, written as they appear in the classification
-report — `Bacteria`, `Fungi`, `Pseudomonas`, `Escherichia coli`.
+Entries are **scientific names**, written exactly as they appear in the classification
+report (NCBI names on an NCBI-based database such as PlusPF, GTDB names on a GTDB
+database) — `Bacteria`, `Fungi`, `Pseudomonas`, `Escherichia coli`.
 
 The name is matched at whatever rank it occurs in the report. There is no rank
 setting and no restriction: a domain, a phylum, a genus and a single species are all
@@ -70,7 +75,8 @@ have found none of them.
     the family Prevotellaceae listed above it. Write the full scientific name.
 
     Some names occur in more than one row of a report. A genus and a subgenus of the
-    same name, such as *Plasmodium* and *Leishmania*, are resolved: the subgenus row
+    same name, as in *Plasmodium* (subgenus *Plasmodium*) or *Leishmania* (subgenus
+    *Leishmania*), are resolved: the subgenus row
     (rank code `G1`) lies inside the genus row (`G`), so MetaFlux extracts the genus,
     whose reads include those of the subgenus, and writes a note in the log. The rule
     is narrow: exactly one of the rows has a plain rank code, and every other row has
@@ -126,7 +132,7 @@ have found none of them.
 
 For each sample and each named taxon:
 
-1. The taxon's NCBI taxid is looked up in that sample's Kraken2 report
+1. The taxon's taxid is looked up in that sample's Kraken2 report
    (`02.classification/kraken2/{sample}_report.txt`): the row whose name is exactly the
    requested name. The lookup runs with the Python of the KrakenTools environment, so
    it does not depend on the tools installed on the host.

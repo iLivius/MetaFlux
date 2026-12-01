@@ -19,7 +19,7 @@
 #               what they are). A dry run runs every start-up check and plans every
 #               job without running one, which is what can be checked without the
 #               tools installed. The configs that must stop at start-up are checked
-#               for their stop message.
+#               for their stop message, and those that must warn for their warning.
 #
 # Versions are pinned to the ones the checks were verified with locally, so a new
 # release of a tool cannot silently break or change a check. Update them together
@@ -98,6 +98,8 @@ jobs:
           snakemake --lint --configfile .test/config/shotgun_both.yaml || status=1
           exit $status
       # Every config under .test/config/ must plan its jobs; every config under
-      # .test/config/expected_stop/ must stop at start-up with its expected message.
+      # .test/config/expected_stop/ must stop at start-up with its expected message;
+      # every config under .test/config/expected_warning/ must plan its jobs and print
+      # its expected warning.
       - name: Dry-run matrix
         run: bash .test/run_dry_runs.sh

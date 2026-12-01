@@ -65,8 +65,9 @@ pairs removed: it counts reads, and BBDuk removes the whole pair when either mat
 matches PhiX.
 
 Leaving PhiX removal on is the sensible default unless the lab is known to have
-skipped the spike-in. In shotgun data PhiX is a small fraction anyway, so switching it
-off costs few reads — but it also removes the only independent count of the reads
+skipped the spike-in. In shotgun data PhiX is a small fraction anyway, so switching
+removal off leaves few extra reads in the data — but it also removes the only
+independent count of the reads
 *entering* the pipeline, which is what the read-tracking table uses for its `raw`
 column.
 
@@ -97,10 +98,11 @@ adding a second host costs one index build, not a second pass over the reads.
 Host removal runs through three rules, in this order:
 
 1. **`fetch_host_refs`** resolves every entry — downloading URLs, copying local
-   files, gzipping any plain FASTA — and concatenates them into
-   `01.preprocessing/refs/host_combined.fna.gz`. Gzip streams can be joined as they
-   are, so a 3 GB genome is never re-compressed. A local path that does not exist
-   stops the run with a clear error.
+   files, gzipping a local plain FASTA — and concatenates them into
+   `01.preprocessing/refs/host_combined.fna.gz`. A downloaded file is used as it
+   comes, so a URL must point to a gzipped FASTA (`.gz`). Gzip streams can be joined
+   as they are, so a 3 GB genome is never re-compressed. A local path that does not
+   exist stops the run with a clear error.
 2. **`build_host_index`** builds the BBMap index once, under
    `01.preprocessing/refs/bbmap_index/`, and every sample reuses it.
 3. **`decontam_host`** maps each sample against that index and writes the unmapped
@@ -118,10 +120,10 @@ fills the `no_host` column of `stats/read_tracking.txt`.
 
 ### Use a masked human reference
 
-For human host removal, the reference should be a **masked** one. Regions that are
-conserved across life — ribosomal RNA genes above all — plus low-complexity repeats
-and stretches with clear homology to bacteria, plants or fungi are masked out of the
-reference. Without that masking, a bacterial 16S read can align to the human rDNA locus
+For human host removal, the reference should be a **masked** one, in which regions
+conserved across life (ribosomal RNA genes above all), low-complexity repeats and
+stretches with clear homology to other organisms have been masked out.
+Without that masking, a bacterial 16S read can align to the human rDNA locus
 well enough to be removed as host, so microbial reads are lost from the sample.
 
 The masked human reference on Zenodo
@@ -227,13 +229,16 @@ MetaFlux already installs for `decontam_phix` and `decontam_host`, so nothing ne
 to be added:
 
 ```bash
-repair.sh in1=R1.fastq.gz in2=R2.fastq.gz \
-  out1=fixed_R1.fastq.gz out2=fixed_R2.fastq.gz \
-  outs=singletons.fastq.gz
+repair.sh in1=<sample>_R1.fastq.gz in2=<sample>_R2.fastq.gz \
+  out1=repaired/<sample>_R1.fastq.gz out2=repaired/<sample>_R2.fastq.gz \
+  outs=<sample>_singletons.fastq.gz
 ```
 
 It re-syncs the two files on read name and writes the leftover single-ended reads to
-`outs=`. Point `input.fastq_dir` at the repaired files and run again.
+`outs=`. The repaired files keep the names of the originals, because MetaFlux takes the
+sample name from the file name. Copy the files of the samples that needed no repair into
+`repaired/` as well, so that no sample drops out of the run, then point
+`input.fastq_dir` at that folder and run again.
 
 Where the raw, untrimmed reads are still available they are the better starting
 point — they are properly paired, and MetaFlux trims with fastp anyway, so

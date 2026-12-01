@@ -1,8 +1,10 @@
 # Configuration
 
-Everything MetaFlux does is decided by one YAML file. There are no command-line
-switches for analysis parameters — the run is fully described by its config, which
-makes it easy to archive next to the results and re-run later.
+Everything MetaFlux does is decided by YAML files: the template `config/config.yaml`,
+a run config merged on top of it, and the marker packs (all described below). MetaFlux
+adds no command-line switches of its own for analysis parameters; Snakemake's
+`--config` can override a top-level setting for one run, but a run whose settings are
+all in its config files can be archived next to the results and re-run later.
 
 The shipped template is `config/config.yaml`. It is a template: the `/path/to/...`
 entries are placeholders that must be replaced before anything runs.
@@ -73,7 +75,10 @@ Three layers, each beating the one before it:
 2. **`--configfile my_run.yaml`** — merged on top, key by key, at any depth.
 3. **`--config key=value`** — command line, beats both. Only **top-level** keys can be
    named this way: `--config mode=shotgun` works, `--config amplicon.dada2.merge.min_overlap=99`
-   is rejected outright. Nested settings belong in a `--configfile`.
+   is rejected outright. A whole block can still be given as inline YAML
+   (`--config 'amplicon={type: ITS}'`, merged key by key; see
+   [Running MetaFlux](running.md#useful-patterns)), but nested settings are clearer in a
+   `--configfile`.
 
 The merge in step 2 is nested rather than wholesale, which is what makes short run
 configs practical. A run config naming two settings changes exactly those two:
@@ -111,10 +116,13 @@ have to be replaced before anything runs.
       trunc_len:        # <- no value: YAML reads this as null
     ```
 
-    That silently deletes all eight `trunc_len` keys the template provides, and the run
-    fails later with a `KeyError` from deep inside the workflow rather than a config
-    error. Same for `max_ee: [1]`, which replaces `[2, 5]` outright rather than merging
-    element-wise. If you do not intend to change a block, leave it out entirely.
+    That silently deletes all ten `trunc_len` keys the template provides, and the run
+    stops at start-up, when Snakemake reads the rule file of `pick_trunclen`, with a
+    bare Python error (a `TypeError`, `'NoneType' object is not subscriptable`) rather
+    than a config message. An empty `dada2:` or `learn_errors:` block is caught: MetaFlux
+    stops at start-up with a message that names the block. A list is replaced the same
+    way: `max_ee: [1]` replaces `[2, 5]` outright rather than merging element by element.
+    If you do not intend to change a block, leave it out entirely.
 
 ### Marker packs live beside the config, not inside it
 
@@ -136,8 +144,11 @@ includes `reference_values`, the rules the reference check tests the reference f
 against before any classification; a pack for a marker of your own may write
 `reference_values: {}` to have only the rank shape checked (see
 [the reference check](../amplicon/markers/index.md#the-reference-check-reference_values)).
-A copy made for an older MetaFlux has no `reference_values` and stops every amplicon run
-at start-up, naming the file, so after an upgrade copy the shipped pack again and
+A copy made for MetaFlux v2.4.0 or earlier has no `reference_values` and stops every
+amplicon run at start-up, naming the file. A later copy passes this check even when the
+shipped pack has changed since: a 16S pack copied from v2.5.0, v2.6.0 or v2.6.1 lacks
+`probe_exclude_second_site: true`, and the length probe then keeps the statistics of
+those versions without a message. After an upgrade, copy the shipped pack again and
 re-apply your change.
 
 ### Where a pack and the config do interact
@@ -275,24 +286,41 @@ input:
 | `bioproject` | NCBI BioProject accession to fetch from SRA instead of using local files | `null` | Shotgun only. `null` means use whatever is already in `fastq_dir`. |
 | `accession_list` | Restricts a BioProject fetch to named runs | `null` | A YAML list of run accessions. Useful when a BioProject mixes WGS with amplicon or RNA-Seq runs. |
 
-**File naming.** Amplicon mode requires `{sample}_R1.fastq.gz` /
-`{sample}_R2.fastq.gz` and stops with a clear message if it finds SRA-style
-`{sample}_1/_2` naming instead. Shotgun mode accepts either convention and detects
-which one is in use. The reads themselves must be `.fastq.gz` or the uncompressed
-`.fastq`: `fq` and `fq.gz` pass the start-up check but are not resolved by the
-rules afterwards. The extension check only looks at the R1 files — a mixture
-there is rejected rather than half-processed, while a mismatched R2 extension is
-not caught, so the whole directory is best kept consistent.
+**File naming.** Amplicon mode requires `{sample}_R1` / `{sample}_R2` files
+(for example `{sample}_R1.fastq.gz`) and stops with a clear message if it finds
+SRA-style `{sample}_1/_2` naming instead. Shotgun mode accepts either convention and
+detects which one is in use. The reads can be gzipped (`.fastq.gz` or `.fq.gz`) or
+uncompressed (`.fastq` or `.fq`). All R1 files must share one extension, and a
+mixture is rejected at start-up rather than half-processed. Every sample also needs
+its R2 file with that same extension: a missing R2 file, or one with another
+extension, stops the run at start-up with the names of the files not found.
 
 Sample names are taken from the part of the filename before `_R1`/`_1`. Names
 containing any of `* # @ % ^ / ! ? & : ; | < >` or a space are rejected at
 start-up, since Snakemake treats those characters specially. Underscores are fine.
 
+In amplicon mode, and in shotgun mode with `profiler: sylph` or `both`, a name that
+looks like a number, a missing value or true/false (`01`, `002`, `1e5`, `NA`, `true`) is
+rejected at start-up too. R and pandas read such a name back as a number or a missing
+value (`002` becomes 2, and `01` and `1` become one sample). MetaFlux's rdp taxonomy
+step and sylph-tax read the names that way, and so do most analyses of the tables
+afterwards. Give every sample a name that starts with a letter and is not a word such as
+`NA`, `None`, `nan`, `inf` or `true` (`S001_R1.fastq.gz`); SRA run accessions such as
+`SRR10043840` are fine.
+
+Shotgun runs with `profiler: kraken2` accept such names, with a warning at start-up.
+Nothing on the Kraken2 path reads them back, so `otu_table.tsv`,
+`stats/read_tracking.txt` and the MultiQC report keep every name as given, and `01` and
+`1` stay two samples; R and pandas still rewrite them when they read those tables
+afterwards.
+
 **BioProject mode.** When `bioproject` is set, MetaFlux queries NCBI e-utils,
 keeps only runs whose library layout is `PAIRED`, and caches the run table as
 `{bioproject}_runinfo.csv` inside `fastq_dir` so later invocations work offline.
 The `download_sra` rule then fetches each run with `prefetch` plus `fasterq-dump`
-and renames SRA's `_1`/`_2` output to `_R1`/`_R2`.
+and renames SRA's `_1`/`_2` output to `_R1`/`_R2`. The rows of that run table for the
+samples of the run are also written to `sra_runinfo.tsv` in the output folder (see
+[Output files](output.md#statsread_trackingtxt-samplestsv-and-multiqc)).
 
 ---
 
@@ -377,9 +405,9 @@ the pack's declared filename. The full set of relocatable keys:
 | `midori2.raw` | COI | `midori2/GB273/MIDORI2_UNIQ_NUC_SP_GB273_CO1_SINTAX.fasta.gz` (MIDORI2's SINTAX file as published, extracted from its zip) |
 | `midori2.taxonomy` | COI | `midori2/GB273/taxonomy/nodes.dmp` (MIDORI2's NCBI taxonomy snapshot; `names.dmp` is read from the same folder) |
 | `midori2.sintax` | COI | `midori2/GB273/midori2_gb273_uniq_nuc_sp_co1_metaflux_sintax.fasta.gz` (built from the three files above and the MIDORI2 list of the bacterial set, not downloaded; see below) |
-| `bacterial_cox1.fasta` | COI | `bacterial_cox1/gtdb-r232.v1/bacterial_cox1_gtdb-r232.v1.fasta.gz` (whole genes of the set of bacterial COI homologues) |
-| `bacterial_cox1.fragments` | COI | `bacterial_cox1/gtdb-r232.v1/bacterial_cox1_gtdb-r232.v1_fragments.fasta.gz` |
-| `bacterial_cox1.midori2_list` | COI | `bacterial_cox1/gtdb-r232.v1/midori2_gb273_bacterial_records.tsv` (the MIDORI2 records at least 90 % identical to a gene that passes checks 5.1–5.3 of the set's build, 186 in GB273, each marked `removed` (170, judged bacterial) or `listed` (16, kept); those marked `removed` are left out of `midori2.sintax`) |
+| `bacterial_cox1.fasta` | COI | `bacterial_cox1/gtdb-r232.v2/bacterial_cox1_gtdb-r232.v2.fasta.gz` (whole genes of the set of bacterial COI homologues) |
+| `bacterial_cox1.fragments` | COI | `bacterial_cox1/gtdb-r232.v2/bacterial_cox1_gtdb-r232.v2_fragments.fasta.gz` |
+| `bacterial_cox1.midori2_list` | COI | `bacterial_cox1/gtdb-r232.v2/bacterial_cox1_gtdb-r232.v2_midori2_gb273_records.tsv` (the MIDORI2 records the set's build examined, 500 in GB273, each with the SHA-1 of its sequence and marked `removed` (236 records, 187 sequences, judged bacterial) or `listed` (264, kept); every record whose sequence is removed is left out of `midori2.sintax`) |
 
 The `silva.*` paths are those of SILVA 144 with `silva_other: verbatim`; with
 `silva_other: strip`, `other-verbatim` becomes `other-stripped`.
@@ -400,8 +428,8 @@ A path given for one of them is where MetaFlux writes the file it builds. MetaFl
 rebuilds such a file whenever its input or its conversion script is newer than it (a
 fresh clone, or an update that changes the script), or when the step's input or
 software changes. So never keep a file of your own at such a path; a write-protected
-file there stops the run as soon as MetaFlux wants to rebuild it. If you pin the input
-of a built file, pin the built file to a path of its own too (`pr2.sintax` next to
+file there stops the run as soon as MetaFlux wants to rebuild it. If you relocate the input
+of a built file, relocate the built file to a path of its own too (`pr2.sintax` next to
 `pr2.utax`, say): otherwise the default file is rebuilt from your input, or an older
 build from another input is reused. Whichever path the classifier reads, the reference
 check tests that very file before any classification (see
@@ -427,8 +455,9 @@ references:
 ## Amplicon parameters `[amplicon]`
 
 Ignored entirely when `mode: shotgun`. The one exception: if `amplicon.primers.fwd`
-or `.rev` is filled in during a shotgun run, MetaFlux prints a warning that they are
-being ignored — so a leftover value is visible rather than silently misleading.
+or `.rev` names a primer file during a shotgun run (the template's `/path/to/`
+placeholders, an empty field and `null` do not count), MetaFlux prints a warning that
+they are being ignored — so a leftover value is visible rather than silently misleading.
 
 ### Marker, region and seed
 
@@ -443,7 +472,7 @@ amplicon:
 |---|---|---|---|
 | `type` | Selects the marker pack: which databases are used, whether a region extractor runs, how the amplicon length is measured, and which taxonomic ranks the output carries | `16S` | Matched case-insensitively, so `gyrb`, `GYRB` and `gyrB` all resolve to the shipped `gyrB` pack. An unknown value lists the available markers and stops. |
 | `its_region` | Which ITS subregion was amplified | `ITS2` | Only read when `type: ITS`. Selects the UNITE UCHIME probe reference and the ITSx region kept after extraction. |
-| `seed` | Fixes the random number generator for the stochastic steps of the amplicon path | `42` | Passed to `dada_seqtab`, `assign_taxonomy` and, when phylogeny is enabled, `phylo_tree` (all three backends). Keep it a positive number: VSEARCH reads `0` as "pick a random seed", and `sintax` results would then change from run to run. |
+| `seed` | Fixes the random number generator for the stochastic steps of the amplicon path | `42` | Passed to `learn_errors`, `assign_taxonomy` and, when phylogeny is enabled, `phylo_tree` (all three backends). Keep it a positive number: VSEARCH reads `0` as "pick a random seed", and `sintax` results would then change from run to run. |
 
 Each marker has its own page with the databases it uses and its quirks:
 [16S](../amplicon/markers/16S.md), [ITS](../amplicon/markers/its.md),
@@ -456,11 +485,14 @@ Each marker has its own page with the databases it uses and its quirks:
     taxonomy methods are reproducible with this seed at any thread count (for `sintax`
     from v2.5.0 on, which runs VSEARCH 2.32), except that `assignTaxonomy` breaks exact
     ties between equally good reference lineages with its own random number, which can
-    move a bootstrap value by a point. Read order used to escape the seed — multithreaded bowtie2 phiX
-    removal emitted the surviving pairs in a run-dependent order, so ASVs with equal
-    total abundance could swap IDs — but bowtie2 now runs with `--reorder`, so the reads
-    and ASVs come out the same in every run. See
-    [Troubleshooting](../troubleshooting.md).
+    change a bootstrap value and, now and then, an ASV's whole lineage. Up to v2.3.1,
+    read order escaped the seed: multithreaded bowtie2 phiX removal emitted the
+    surviving pairs in a run-dependent order, so ASVs with equal total abundance could
+    swap IDs. Since v2.4.0 bowtie2 runs with `--reorder`, so runs started from shells
+    with the same language setting give the same reads and ASVs; between an `LC_ALL=C`
+    and a UTF-8 shell, the order of the samples and the IDs of ASVs with equal counts
+    can differ. See
+    [Troubleshooting](../troubleshooting.md#amplicon-asv-counts-or-taxonomy-calls-differ-between-identical-re-runs).
 
 ### PhiX removal
 
@@ -489,7 +521,7 @@ reads are not part of the sample and would be carried into ASV inference.
 |---|---|---|---|
 | `fwd` | FASTA with the forward primer sequence | placeholder | Must exist — amplicon mode stops at start-up if either file is missing. |
 | `rev` | FASTA with the reverse primer sequence | placeholder | Reverse complements of both are generated by the `revcomp_primers` rule; nothing needs to be supplied pre-complemented. |
-| `orientation` | Whether R1 always carries the forward primer (`fixed`) or reads may come in either orientation (`mixed`) | `fixed` | `mixed` runs a second Cutadapt pass with the primers swapped, swaps the two mates of each pair it keeps so that its forward read is in R1, and concatenates the two passes. Both 5′ calls then need at least 10 bases of their primer instead of Cutadapt's default of 3, so that a pair is not kept by both passes by chance; this drops the pairs whose primer is found from only 3 to 9 of its bases, 0.006–0.15 % in the 16S, ITS, 18S, gyrB and rpoB test sets and at most 0.06 % in the COI mock libraries. `fixed` keeps the default and runs as before. For a library in which every pair is swapped, swap the two input files and keep `fixed` instead. See [the mixed-orientation second pass](../amplicon/overview.md#the-mixed-orientation-second-pass). Anything other than `fixed`/`mixed` stops the run. |
+| `orientation` | Whether R1 always carries the forward primer (`fixed`) or reads may come in either orientation (`mixed`) | `fixed` | `mixed` runs a second Cutadapt pass with the primers swapped, swaps the two mates of each pair it keeps so that its forward read is in R1, and concatenates the two passes. Both 5′ calls then need at least 10 bases of their primer instead of Cutadapt's default of 3, so that a pair is not kept by both passes by chance; this drops the pairs whose primer is found from only 3 to 9 of its bases, 0.006–0.15 % in the 16S, ITS, 18S, gyrB and rpoB test sets and at most 0.06 % in the COI mock libraries. `fixed` keeps Cutadapt's default of 3 bases. For a library in which every pair is swapped, swap the two input files and keep `fixed` instead. See [the mixed-orientation second pass](../amplicon/overview.md#the-mixed-orientation-second-pass). Anything other than `fixed`/`mixed` stops the run. |
 
 The primer pair also drives the probe cache. The cache key is a short hash of both
 primer files, so changing a primer invalidates the cached amplicon-length
@@ -524,11 +556,11 @@ already cut to amplicon length are measured directly.
 
 | Marker | How `auto` measures the amplicon | Probe reference | Statistic key read |
 |---|---|---|---|
-| 16S | In-silico PCR; chloroplast, mitochondrial and eukaryote references are left out of the statistics | SILVA trainset | `16S` |
+| 16S | In-silico PCR; chloroplast, mitochondrial and eukaryote references, and products that hold a second forward-primer site, are left out of the statistics | SILVA trainset | `16S` |
 | ITS | Direct read of pre-extracted subregion lengths | UNITE UCHIME ITS1 or ITS2 | not used |
 | 18S | In-silico PCR | SILVA-Eukaryotic 18S | `18S` |
 | gyrB | Direct read — DD7RZ8 already ships trimmed amplicons | DD7RZ8 | `16S` (deliberate reuse) |
-| rpoB | In-silico PCR — FROGS ships full-length genes | FROGS RefSeq rpoB | `rpoB` |
+| rpoB | In-silico PCR — FROGS ships full-length genes; products that hold a second forward-primer site are left out of the statistics | FROGS RefSeq rpoB | `rpoB` |
 | COI | In-silico PCR — MIDORI2 holds whole barcodes and whole genes | the converted MIDORI2 (`midori2.sintax`) | `COI` |
 
 !!! warning "Keep all four `probe_length_stat` keys"
@@ -562,16 +594,19 @@ Details of the measurement and how it feeds truncation are on
   cutadapt:
     max_error_rate: 0.2
     min_length: 50
+    trim_final_cycle: auto  # auto | true | false
 ```
 
 | Key | What it does | Default | Notes |
 |---|---|---|---|
 | `max_error_rate` | Cutadapt's `-e` — the fraction of the matched primer length that may differ | `0.2` | Cutadapt reads IUPAC codes in the primer natively, so a degenerate primer costs nothing from this budget; it covers sequencing errors in the first cycles and genuine primer/template mismatch, which is common with universal primers. Cutadapt's own default is 0.1 — 0.2 is deliberately more permissive because the 5′ pass runs with `--discard-untrimmed`, so an unmatched primer costs the whole pair. Check the per-sample match rates in `stats/cutadapt/` rather than assuming. The same value is reused by the in-silico PCR probe. |
 | `min_length` | Reads shorter than this after trimming are discarded, together with their mate | `50` | Cutadapt's `--minimum-length`, with `--pair-filter=any`. |
+| `trim_final_cycle` | Removes the last base of every read before the primers are searched (Cutadapt's `--cut -1` for R1, `-U -1` for R2) | `auto` | The extra last cycle of a 2 × 151, 251 or 301 run is called poorly, and where DADA2 does not truncate the reads (ITS) a wrong last base stops pairs from merging. `auto` removes it per sample and read direction when that direction is not truncated (ITS; other markers only with `trunc_len.mode: manual` and a cut of 0) and the longest of the first 10,000 reads is 76, 101, 151, 251 or 301 bp; `true` always; `false` never, as up to v2.6.1. With `true` and a manual cut at the full read length, lower the cut by one base: `filterAndTrim` discards reads shorter than the cut. The decision is written to `logs/trim_primers/{sample}.log`. Anything other than `auto`, `true` or `false` stops the run. See [the extra last cycle](../amplicon/overview.md#the-extra-last-cycle). |
 
 No quality trimming happens at this stage. DADA2's error model is fitted from the
 whole run's quality scores, and pre-trimming by quality would remove the
 low-quality bases it needs in order to learn the quality-to-error relationship.
+`trim_final_cycle` is not quality trimming: it removes the same cycle from every read.
 
 ### Truncation
 
@@ -585,6 +620,8 @@ low-quality bases it needs in order to learn the quality-to-error relationship.
     manual_r1:                  # e.g. 260
     manual_r2:                  # e.g. 240
     min_read_coverage_pct: 95   # auto only
+    method: quality             # auto only: quality | simulate
+    simulate_extra_overlap: 20  # simulate only
 ```
 
 `truncLen` is one length per read direction; everything past it is discarded. A shorter
@@ -600,7 +637,9 @@ merge is lost.
 | `resolve_policy` | What to do when the quality-based cuts leave too little overlap | `raise_trunc` | See below. |
 | `subsample_files` | Carried in the template but not read by any rule currently | `12` | The picker uses every sample's Falco report, not a subsample. |
 | `manual_r1` / `manual_r2` | Explicit R1 and R2 truncation lengths | unset | Required when `mode: manual` — the run fails if either is missing. Ignored for ITS. |
-| `min_read_coverage_pct` | `auto` only: a cut is never placed past the length this percentage of a sample's reads still reach | `95` | Read from Falco's "Sequence Length Distribution". See the note below — this is the guard against `auto` discarding an entire library. |
+| `min_read_coverage_pct` | `auto` only: a cut is never placed past the length this percentage of a sample's reads still reach | `95` | Read from Falco's "Sequence Length Distribution", not counting reads shorter than half the expected amplicon length (a short off-target product; not for ITS). See the note below — this is the guard against `auto` discarding an entire library. |
+| `method` | `auto` only: how the cuts are chosen | `quality` | `quality` = the rule above; `simulate` = replay `filterAndTrim` (`trunc_q`, maxN 0, `max_ee`) on 20,000 read pairs per sample spread over each whole file, and take the cuts that keep the most pairs while the pairs still merge. See [Amplicon length and truncation](../amplicon/length-and-truncation.md#the-simulate-method). |
+| `simulate_extra_overlap` | `simulate` only: overlap required on top of `expected_length + min_overlap`, in bp | `20` | `0` keeps the most pairs; higher leaves more overlap for the merge to check. |
 
 !!! note "What `min_read_coverage_pct` is protecting against"
 
@@ -675,7 +714,7 @@ directly comparable to the probe distribution the window was built from.
 | Key | What it does | Default | Notes |
 |---|---|---|---|
 | `mode` | `auto` builds the window from the probe; `manual` requires an explicit `range` | `auto` | |
-| `window_margin` | Bases added below and above the probe window | `50` | The auto window is `[probe_q1 − margin, probe_p95 + margin]`. |
+| `window_margin` | Bases added below and above the probe window | `50` | The auto window is `[probe_q1 − margin, probe_p95 + margin]`. For ITS with extraction on it is `[probe_min, probe_p95 + margin]`: the floor is the shortest record in the reference (38 bp ITS2, 17 bp ITS1), and the margin pads only the ceiling ([why](../amplicon/length-and-truncation.md#the-asv-length-filter)). |
 | `range` | Explicit `[min, max]` in bp | `null` | When set it wins, whatever `mode` says. |
 
 When `mode: auto` runs without a probe (because `expected_length` was given
@@ -762,8 +801,9 @@ Each token is matched against a whole segment of the taxonomy string
 (`d__Bacteria`, `o__Chloroplast`, `g__Ralstonia`), so it targets exactly one rank
 and never matches loosely somewhere else in the lineage. `d__` is always the domain and
 `k__` always the kingdom, where the marker's reference has one: on 16S with SILVA 144,
-and on ITS, whose top rank is the kingdom. There is no built-in default: whatever is
-listed is exactly what is applied.
+on COI (MIDORI2: Metazoa, Fungi or Viridiplantae; protists have none), and on ITS, whose
+top rank is the kingdom. There is no built-in default: whatever is listed is exactly
+what is applied.
 
 The tokens are checked when the run starts, before any step, also with
 `enabled: false`. A token that can never match this run's taxonomy strings stops the run,
@@ -810,14 +850,15 @@ writes `06.taxonomy/coi_screens.tsv`; the taxonomy step applies them before the 
 filter. A screen switched off still measures, so the table says what it would have done.
 Its `verdict` column applies only the screens that are on, the frame check first (an ASV
 that fails both is `frame`). For a screen that is off, read `frame_ok` and `length_ok`
-(frame check) or compare B with E (off-target guard).
+(frame check), or compare the columns B and E, the ASV's identity (%) to its closest
+bacterial COI homologue and to its closest MIDORI2 record (off-target guard).
 See [COI](../amplicon/markers/coi.md#the-coi-screens).
 
 | Key | What it does | Default | Notes |
 |---|---|---|---|
 | `frame_check` | Removes ASVs with TAA or TAG in the run's reading frame (or in the frame an offset of the ASV's start implies), or whose length is too far from the run's reference length (pseudogenes, NUMTs, artefacts) | `true` | The run's frame and reference length are taken from the ASVs themselves (the frame open in most reads; the most frequent length among open ASVs). Removed ASVs stay in `asv_table_unfiltered.txt` as `removed_frame`. |
 | `length_tolerance` | Largest length difference from the run's reference length, in bases, that the frame check accepts | `9` | Three codons. Must be a whole number of bases, a multiple of 3 and not negative (`9.0` and `"9"` are read as 9); anything else, a fraction, `true`/`false` or other text included, stops the run at start-up. |
-| `offtarget_guard` | Moves ASVs closer to the set of bacterial COI homologues (B) than to MIDORI2 (E) out of the main tables, into `06.taxonomy/bacterial_cox1_asvs.tsv` | `true` | *Wolbachia* and other bacterial COI homologues. Moved ASVs stay in `asv_table_unfiltered.txt` as `moved_bacterial_cox1`. |
+| `offtarget_guard` | Moves ASVs whose identity to the set of bacterial COI homologues (B) is higher than their identity to MIDORI2 (E) out of the main tables, into `06.taxonomy/bacterial_cox1_asvs.tsv` | `true` | *Wolbachia* and other bacterial COI homologues. Moved ASVs stay in `asv_table_unfiltered.txt` as `moved_bacterial_cox1`. |
 
 ### DADA2 — tier 1, operational parameters
 
@@ -832,19 +873,30 @@ See [COI](../amplicon/markers/coi.md#the-coi-screens).
       max_len: null
     learn_errors:
       nbases: 1e8
-      max_consist: 999
+      max_consist: 200
+      max_flat_rounds: 20
+      error_model: auto        # auto | loess | binned | custom (experimental)
+      custom_error_function:   # experimental: your own error function
+        file: ""
+        name: ""
+      accept_unconverged: []
 ```
 
 | Key | What it does | Default | Notes |
 |---|---|---|---|
 | `pool` | How samples are pooled during ASV inference | `false` | `false` treats each sample independently (fastest); `"pseudo"` runs a second pass informed by ASVs seen across samples; `true` pools all samples (most sensitive to rare variants, most expensive). Strings are read case-insensitively. |
 | `max_ee` | `filterAndTrim`'s `maxEE` — the expected-error ceiling per read, as `[R1, R2]` | `[2, 5]` | R2 is looser because reverse reads degrade faster on Illumina chemistry. |
-| `trunc_q` | `filterAndTrim`'s `truncQ` — trims each read at the first base at or below this quality | `2` | The DADA2 default. This is the adaptive 3′ trim, distinct from the fixed `truncLen` cut. It is applied **before** `truncLen`; see the note below. |
+| `trunc_q` | `filterAndTrim`'s `truncQ` — trims each read at the first base at or below this quality | `2` | The DADA2 default. This is the adaptive 3′ trim, distinct from the fixed `truncLen` cut. It is applied **before** `truncLen`; see the note below. A raised value also removes the lower quality values from the filtered reads, from which `learn_errors.error_model: auto` picks the error function: on MiSeq reads, once fewer than 20 values are left, the run stops at `choose_error_model` with a message that names `trunc_q` (see [choosing the error function](../amplicon/error-model.md#choosing-the-error-function)). |
 | `filter.min_len` | Per-read length floor after trimming | `20` | DADA2's own `filterAndTrim` default. Used for every marker; for ITS it is the fallback when `min_len_stat` is unset. |
 | `filter.min_len_stat` | Optionally derives `min_len` from the probe distribution instead | `null` | **ITS only, opt-in.** Left `null`, every marker uses `filter.min_len`. Setting a statistic (e.g. `q1`) puts the floor near 175 bp, above ~24% of the UNITE reference — see [ITS](../amplicon/markers/its.md). The other markers never take this path: their probe measures the full amplicon, which exceeds read length. |
 | `filter.max_len` | Per-read length ceiling | `null` | `null` means no upper limit. |
-| `learn_errors.nbases` | Bases sampled to train the error model | `1e8` | The DADA2 default. Reads are drawn in random order, seeded by `amplicon.seed`. |
-| `learn_errors.max_consist` | Most rounds of error learning per read direction: DADA2 denoises the reads with its current error rates, estimates the rates again from the result, and stops when a round gives exactly the rates of an earlier one | `999` | Not unlimited. Most models settle within 10 rounds and the slowest seen took about 100. A model that has not settled by the last round is used as it is, and `logs/dada_seqtab.log` says `Self-consistency loop terminated before convergence.` On a large library that never settles, 999 rounds can take days (see [Troubleshooting](../troubleshooting.md#amplicon-dada2s-error-model-never-converges)). DADA2's own default is 10. |
+| `learn_errors.nbases` | Bases sampled to train the error model | `1e8` | The DADA2 default. Whole samples are read, in a random order seeded by `amplicon.seed`, until more than this many bases are in; the last sample read is taken whole, so the model can learn from more bases than this. |
+| `learn_errors.max_consist` | Most rounds of error learning per read direction: DADA2 denoises the reads with its current error rates, estimates the rates again from the result, and stops when a round gives back the rates that went into an earlier round (the model *converged*) | `200` | An upper limit, not a speed setting: a model that converges stops at the same round whatever the limit. Of 194 learning runs on real data, 186 converged within 8 rounds and the slowest took 101. A model still changing at the limit stops the run before denoising, with a message that says what to check (see `accept_unconverged` and [Troubleshooting](../troubleshooting.md#amplicon-dada2s-error-model-never-converges)). A whole number of at least 1, or the run stops at start-up. Up to v2.6.1 the template said `999`, and a run config copied from it keeps that value until the line is changed or deleted; MetaFlux prints a note when it sees 999. A lower limit, such as the 10 of QIIME 2 or DADA2's own default, saves time only on the libraries that need more rounds, and those are the runs it stops. See [how learning ends](../amplicon/error-model.md#how-learning-ends). |
+| `learn_errors.max_flat_rounds` | Ends the learning early when the model has stopped improving | `20` | The rule: the change of the model in a round (summed over all its error rates) is less than 1/1000 of the change in round 1, and the lowest change so far fell by less than 10 % over the last `max_flat_rounds` rounds. Such a model counts as not converged and stops the run like one stopped at `max_consist`, because the numbers alone cannot tell a slow but healthy library from one with faulty reads. `0` switches the rule off. Calibrated with the loess fit on four learning runs replayed round by round: with 20 it ended a 101-round run at round 42, where denoising with the stopped model changed 0.02 % of the reads, and a library with reads of both strands in one file at round 32; the largest change over every value tested was 0.04 % of the reads. With the binned fit, on six replayed learning runs, it ended one 95-round run at round 49, where denoising changed 0.007 % of the reads; the largest change over every value tested was 0.02 %. A whole number of at least 0, or the run stops at start-up; a note at start-up when it is not smaller than `max_consist`, because the rule can then never act. See [how learning ends](../amplicon/error-model.md#how-learning-ends). |
+| `learn_errors.error_model` | The error function the two error models are learned with: in every round of learning, it turns the misreads counted at each quality score into error rates | `auto` | `auto` reads the quality values of the filtered reads (the first 100,000 reads of each sample, counted by `dada_filter`; only samples with at least 1,000 filtered reads vote) and takes, for R1 and R2 separately, `loess` for 20 or more distinct values above Q2 and `binned` for 3 to 10 with gaps between them (no instrument table has two neighbouring values). `loess` is DADA2's default smooth fit, made for continuous quality values (a MiSeq writes some 30) and used for every run up to v2.6.1. `binned` is DADA2's `makeBinnedQualErrfun`, recommended by DADA2's author for binned quality values (NovaSeq, NextSeq, MiSeq i100 and other recent instruments write 3 to 5 values above Q2); it joins the error rates counted at the values the reads carry with straight lines, so the values are read from the reads, never from an instrument table. Reads with fewer than three values above Q2 (as in files re-encoded by ENA) stop the run before learning under every setting. The other cases (11 to 19 values, neighbouring values, samples from different instruments, or a setting that does not fit the values) stop the run or give a warning, depending on the setting: the table under [choosing the error function](../amplicon/error-model.md#choosing-the-error-function) lists each case, its message and how to go on. The choice is written to `stats/dada2/error_model_choice.json`, the values of every sample to `stats/dada2/quality_values.tsv`. Any capitals and spaces around the word are accepted; another word, such as an instrument name, stops the run at start-up. Under `auto`, binned data get the binned fit, so their ASV tables change on purpose; `error_model: loess` keeps the fit of v2.6.1. `custom` (experimental) learns both models with your own function, named in `custom_error_function`, whatever the quality values; the stops about the reads themselves still apply. |
+| `learn_errors.custom_error_function.file` | Experimental: the R file that defines your own error function | `""` | An absolute path, or one relative to the folder `snakemake` is started in. With `error_model: custom` both models are learned with the function, and an edit of the file makes them be learned again, with every step after them. With any other `error_model` the report only refits the function on the same counts as the others and draws it, for comparison; an edit then draws the report again, and the check, `dada_seqtab` and the steps after it run again with the same models. Checked at start-up: with `custom` it must be set; the file must exist and be readable. Leave it and `name` empty for no function of your own; one without the other stops the run. The steps that call the function run in the conda environment `workflow/envs/dada2_custom.yaml` (the DADA2 environment plus the R packages mgcv and scam), built only when a function is named; as shipped it cannot be built on Apple Silicon Macs or Linux on ARM (see [R packages](../amplicon/error-model.md#r-packages)). See [your own error function](../amplicon/error-model.md#your-own-error-function-experimental). |
+| `learn_errors.custom_error_function.name` | Experimental: the name of your own error function in that file | `""` | The function takes DADA2's transition counts (16 rows, `A2A` to `T2T`; one column per quality score) and returns a table of error rates of the same shape, as DADA2's `errorEstimationFunction` does, so it works in plain DADA2 too. Checked at start-up: with `custom` it must be set, and it must be a name R can give a function (letters a-z and A-Z without accents, digits, dots and underscores; it starts with a letter, or with a dot not followed by a digit; and it is not a word R reserves, such as `function` or `TRUE`). That the file defines it, and what it returns, is checked when `learn_errors` runs; see [what MetaFlux checks](../amplicon/error-model.md#what-metaflux-checks). |
+| `learn_errors.accept_unconverged` | The codes of error models to go on with although they did not converge | `[]` | When a model did not converge, the run stops before denoising and prints the model's code, such as `R2:7ebe3bed` (the read direction and the start of an md5 sum of the model's numbers), and the line that accepts it: `accept_unconverged: ["R2:7ebe3bed"]`. Put that line in the run config of that output folder, inside the `amplicon:` → `dada2:` → `learn_errors:` block it already has; a second `amplicon:` block would replace the first, and the other amplicon settings would be lost (MetaFlux stops at start-up when it finds one, and names the file, the key and both lines). Keep it there: a later rerun of the folder then goes on, while a different model (other reads, settings or software, possibly another type of computer) stops the run again. Never put it in a config shared by several runs. Read inside the check, so adding or removing a code makes no step run again; a code changed or removed in a finished folder takes effect only when the check runs again (after a new model, a report drawn again, or `--forcerun check_error_model`). `true` or `false`, or anything that is not a code, stops the run at start-up. See [the check and acceptance by code](../amplicon/error-model.md#the-check-and-acceptance-by-code). |
 
 !!! note "`truncQ` runs before `truncLen`, and the leftovers are discarded rather than kept short"
 
@@ -857,8 +909,8 @@ See [COI](../amplicon/markers/coi.md#the-coi-screens).
     So a run that loses an unexpected share of reads at `dada_filter` may be losing them
     to `truncQ`, while the number that looks wrong is `truncLen`. Before lowering
     `truncLen`, check the filtering columns in `stats/read_tracking.txt` and consider
-    whether a lower `trunc_q` is the real cause — particularly on a run whose 3′ quality
-    degrades early.
+    whether `trunc_q` is the real cause, and a lower value the fix — particularly on a
+    run whose 3′ quality degrades early.
 
 ### DADA2 — tier 2, advanced tuning
 
@@ -898,12 +950,13 @@ See [COI](../amplicon/markers/coi.md#the-coi-screens).
     disagreements that DADA2 treats as evidence against merging.
 
     **ITS loses much more.** ITS2 length varies widely between fungi, so with 2×300
-    reads the longer amplicons overlap by only a little — exactly the pairs a
-    10 → 12 bp requirement drops, and their short overlap sits in the
-    low-quality 3′ tails where `max_mismatch: 0` then removes more. On an ITS run the
-    two settings together can cost a large share of the merged reads, so for ITS on a
-    variable community `min_overlap: 10` with `max_mismatch: 2` is a defensible
-    setting.
+    reads the longer amplicons overlap by only a little — exactly the pairs that a
+    minimum overlap of 12 bp, instead of 10, drops. Up to v2.6.1, `max_mismatch: 0` also
+    rejected many ITS pairs because their overlap held the poorly called extra last cycle
+    of R2; since v2.7.0, `cutadapt.trim_final_cycle: auto` removes that base, and on the
+    ITS2 test set `max_mismatch: 1` then adds 2 ASVs and no expected type, so the default
+    stays at 0 (see [ITS validation](../amplicon/markers/its.md#validation)). For ITS on a
+    variable community, `min_overlap: 10` remains a defensible setting.
 
 !!! tip "Where to look before changing the chimera settings"
 
@@ -922,8 +975,8 @@ See [COI](../amplicon/markers/coi.md#the-coi-screens).
 
 ### Phylogeny (16S)
 
-`amplicon.phylogeny`. Off by default, and 16S only — enabling it for any other marker is
-forced off with a warning at start-up. Builds a tree from the contaminant-filtered ASVs
+`amplicon.phylogeny`. Off by default, and 16S only: for any other marker, `enabled: true`
+is switched off with a warning at start-up. Builds a tree from the contaminant-filtered ASVs
 in `06.taxonomy/` for phylogenetic-diversity analysis you perform yourself; MetaFlux
 computes no diversity statistics. The full discussion, including why the other markers are
 excluded and how to use the tree in R, is on the
@@ -1106,7 +1159,7 @@ alongside the report.
 | Key | What it does | Default | Notes |
 |---|---|---|---|
 | `tax_lev` | Rank at which abundance is re-estimated: `P`, `C`, `O`, `F`, `G` or `S` | `S` | Read only when Kraken2 runs (`profiler: kraken2` or `both`). Drop to `G` for a shallow database, where species-level calls are not supported by the reference content. The OTU table then has one row per taxon at this rank, and the lineage below it is left empty (`…;g__Bacteroides;s__`). `D` and `K` stop the run at start-up: at those ranks Bracken counts the reads of viruses (`D`) or of protists (`K`) towards a neighbouring domain or kingdom, and on a GTDB database it finds no kingdom at all. For domain or kingdom totals, add up a lower-rank table by its `d__` or `k__` slot; see [Troubleshooting](../troubleshooting.md#shotgun-the-run-refuses-tax_lev-d-or-k). `P`, `C`, `O` and `F` print a warning at start-up: at those ranks Bracken can add the reads of taxa that lack the rank to a row they do not belong to (same Troubleshooting entry), so `S` or `G` is recommended. Up to v2.4.0, any value other than `S` gave an empty or nearly empty table; see [Troubleshooting](../troubleshooting.md#shotgun-empty-or-nearly-empty-otu-table-with-tax_lev-other-than-s). |
-| `threshold` | Minimum Kraken2 read count a taxon needs at `tax_lev` to enter Bracken's estimate | `auto` | Applied to Kraken2's own count for the taxon, before Bracken re-estimates anything. Taxa below it are removed from the model and their reads discarded rather than redistributed (Bracken reports these as "reads discarded"). `auto` computes it per sample from that sample's own classified read count, at run time, rather than using one fixed number for every sample regardless of depth; see [Choosing confidence and threshold](../shotgun/confidence-and-threshold.md) for the benchmark behind this. On the D6331 mock, the fixed default of 10 costs 0.427 F1 against the best threshold. Set an integer instead of `auto` to bypass this and use a fixed floor as Bracken does natively. |
+| `threshold` | Minimum Kraken2 read count a taxon needs at `tax_lev` to enter Bracken's estimate | `auto` | Applied to Kraken2's own count for the taxon, before Bracken re-estimates anything. Taxa below it are removed from the model and their reads discarded rather than redistributed (Bracken reports these as "reads discarded"). `auto` computes it per sample from that sample's own classified read count, at run time, rather than using one fixed number for every sample regardless of depth; see [Choosing confidence and threshold](../shotgun/confidence-and-threshold.md) for the benchmark behind this. On the D6331 mock, Bracken's own fixed default of 10 costs 0.427 F1 against the best threshold. Set an integer instead of `auto` to bypass this and use a fixed floor as Bracken does natively. |
 | `threshold_alpha` | Scaling coefficient used only when `threshold: auto` | `5.0e-05` | `threshold = max(threshold_min, threshold_alpha × classified_read_pairs)`. Set from the [benchmark data](../about/test-datasets.md#benchmark-data). On the CAMI II marine, rhizosphere and strain-madness samples the optimum is a broad plateau around this value; on the ZymoBIOMICS D6331 standard the best value is several times higher. See [Choosing confidence and threshold](../shotgun/confidence-and-threshold.md#how-firmly-alpha-is-established) before changing it. |
 | `threshold_min` | Floor for the auto-computed threshold | `10` | Prevents a near-zero threshold on a very shallow or heavily filtered sample. Also Bracken's own historic default. |
 
@@ -1189,10 +1242,11 @@ appears, so a broad group (`Bacteria`) and a single species (`Escherichia coli`)
 named the same way. KrakenTools then extracts every read under that taxid, including
 its children, strains among them. A name found in several rows of a report
 stops the run, unless the rows are a genus and a subgenus of the same name (then the
-genus is extracted), and a single species gives only an approximate read set; the read
+genus is extracted). A single species gives only an approximate read set. The read
 extraction page explains both.
-Output files are named after a slug of the taxon (lower-case, spaces to
-underscores). A taxon absent from a sample yields empty files rather than a failure.
+Output files are named after the taxon, in lower case with spaces turned into
+underscores (`escherichia_coli`). A taxon absent from a sample yields empty files
+rather than a failure.
 See [per-taxon read extraction](../shotgun/read-extraction.md).
 
 ---
@@ -1232,7 +1286,9 @@ so they are what a cluster executor turns into job requests.
 | `pick_trunclen` | amplicon | 4 | |
 | `dada_quality_plots` | amplicon | 4 | |
 | `dada_filter` | amplicon | 4 | |
-| `dada_seqtab` | amplicon | 8 | |
+| `learn_errors` | amplicon | `dada_seqtab`'s value unless named | No line in the template: the rule takes `dada_seqtab`'s value (8) unless the run config names `learn_errors`. DADA2's `learnErrors`, for R1 and then R2: it denoises a subsample of the reads round after round, the heavy half of what `dada_seqtab` did alone up to v2.6.1. Where it was measured, the thread count did not change the model: on the 16S test set (loess fit), 1, 4, 6 and 8 threads gave byte-identical models, and on the BF3/BR2 library of the COI insect mock, 4 and 8 threads gave the same R2 model, ended by the flat-rounds rule. Not yet measured for the binned fit. |
+| `error_model_report` | amplicon | 1 unless named | No line in the template: the rule takes one thread unless the run config names `error_model_report`. Writes the report on the two error models (refits of the error functions, tables and figures): it uses one thread, whatever it is given, and took 10 to 15 seconds on the runs checked. |
+| `dada_seqtab` | amplicon | 8 | Also the value of `learn_errors` unless it is named. |
 | `dada_length_filter` | amplicon | 2 | |
 | `target_extract` | amplicon | 8 | Metaxa2 or ITSx. |
 | `assign_taxonomy` | amplicon | 8 | With a fixed `amplicon.seed` the result does not depend on this value (for `sintax` from v2.5.0 on). |
@@ -1240,7 +1296,7 @@ so they are what a cluster executor turns into job requests.
 | `aggregate_read_counts` | shared | 2 | Present in the config template but not read — the rule declares no `threads`; see the note below. |
 | `phylo_input` | amplicon | 1 | Reads two text tables, writes a FASTA. |
 | `phylo_align` | amplicon | 4 | MAFFT. |
-| `phylo_tree` | amplicon | 1 | Applies to the `iqtree` and `raxml-ng` backends only. **One thread is a reproducibility setting, not a performance one**: IQ-TREE's search depends on when each thread finishes, so two runs of the same alignment on several threads can end on different, about equally good trees, while two runs on one thread give the same tree. At amplicon scale one thread costs little: a minute or two for a few hundred ASVs. Raise it if you have thousands of ASVs and can accept a tree that is not exactly reproducible; the gain is limited anyway, because IQ-TREE parallelises across alignment **columns** and a 16S alignment is only a few hundred wide. This is the one key whose fallback is **not** `threads_default` — a rule that does not name it here gets 1, not 4. RAxML-NG clamps it further to what its own `--parse` step recommends (usually 1 for an amplicon alignment; it scales with the number of distinct alignment patterns) because it *terminates* when given far too many threads for a short alignment. The `fasttree` backend ignores this key — see the note below. |
+| `phylo_tree` | amplicon | 1 | Applies to the `iqtree` and `raxml-ng` backends only. **One thread is a reproducibility setting, not a performance one**: IQ-TREE's search depends on when each thread finishes, so two runs of the same alignment on several threads can end on different, about equally good trees, while two runs on one thread give the same tree. At amplicon scale one thread costs little: a minute or two for a few hundred ASVs. Raise it if you have thousands of ASVs and can accept a tree that is not exactly reproducible; the gain is limited anyway, because IQ-TREE parallelises across alignment **columns** and a 16S alignment is only a few hundred wide. Like `sylph_sketch`, it falls back to 1, not to `threads_default`: without this line the tree search gets 1 thread, not 4 (the note below lists the four keys with a fallback of their own). RAxML-NG clamps it further to what its own `--parse` step recommends (usually 1 for an amplicon alignment; it scales with the number of distinct alignment patterns) because it *terminates* when given far too many threads for a short alignment. The `fasttree` backend ignores this key — see the note below. |
 | `phylo_export` | amplicon | 1 | Validates the tree, writes the Newick. |
 | `phylo_qc` | amplicon | 1 | Reads the tree once for the QC report. |
 | `decontam_phix` | shotgun | 6 | BBDuk scales poorly past 4–6 worker threads on a 5 kb reference; run more samples in parallel instead. |
@@ -1267,9 +1323,11 @@ so they are what a cluster executor turns into job requests.
 | `multiqc` | shared | 2000 | |
 | `bowtie2` | amplicon | 4000 | |
 | `pick_trunclen` | amplicon | 4000 | |
-| `dada_quality_plots` | amplicon | 4000 | |
+| `dada_quality_plots` | amplicon | 4000 | Also the value of `error_model_report` unless it is named. |
 | `dada_filter` | amplicon | 2000 | |
-| `dada_seqtab` | amplicon | 16000 | The heaviest amplicon step: error learning, denoising, merging and chimera removal all happen here across every sample at once. |
+| `learn_errors` | amplicon | `dada_seqtab`'s value unless named | No line in the template: the rule takes `dada_seqtab`'s value (16000) unless the run config names `learn_errors`. Holds the reads `learnErrors` learns from (at least `learn_errors.nbases` bases, whole samples). |
+| `error_model_report` | amplicon | `dada_quality_plots`'s value unless named | No line in the template: the rule takes the value of `dada_quality_plots` (4000) unless the run config names `error_model_report`. It peaked at about 1.0 GB on the models of the 16S and COI BF3/BR2 test sets (996 and 988 MB), most of it the R packages it loads. |
+| `dada_seqtab` | amplicon | 16000 | The heaviest amplicon step: denoising, merging and chimera removal all happen here across every sample at once; the error models come from `learn_errors`. Also the value of `learn_errors` unless it is named. |
 | `dada_length_filter` | amplicon | 4000 | |
 | `target_extract` | amplicon | 8000 | |
 | `assign_taxonomy` | amplicon | 16000 | The `rdp` path is the demanding one; `sintax` stays around 2–3 GB whatever the ASV count, except against MIDORI2 for COI, where it holds 8.43 GB at the peak. That figure is set by the reference, not by the ASVs: it was the same, to within 1 MB, for 767, 804 and 888 ASVs on 8 threads. The step took 71 to 86 s for 683 to 909 ASVs in the validation runs. |
@@ -1304,12 +1362,17 @@ so they are what a cluster executor turns into job requests.
     `trim_adapters` key here is ignored. Rules that declare no `threads` or
     `mem_mb` at all — `link_reads`, `count_reads_*`, `revcomp_primers`, the
     `fetch_*` and `convert_*` reference rules, `prepare_midori2_coi_sintax`,
-    `check_taxonomy_reference`, `samples_manifest` and `aggregate_read_counts` — take
-    Snakemake's own defaults and
+    `check_taxonomy_reference`, `choose_error_model`, `check_error_model`,
+    `samples_manifest`, `sra_runinfo` and `aggregate_read_counts` — take Snakemake's own defaults and
     ignore any entry of the same name. Adding a key for a rule that does not look it up
-    has no effect. Two keys break the other way: `phylo_tree` and `sylph_sketch`
+    has no effect. Four keys break the other way. `phylo_tree` and `sylph_sketch`
     fall back to **1**, not `threads_default`, because there the thread count changes
     the result itself (the tree, the sketch) and not just how long it takes.
+    `learn_errors` falls back to the values of `dada_seqtab`, not to the defaults:
+    learning the error models is the heavy half of what `dada_seqtab` did alone up to
+    v2.6.1, so a value tuned for `dada_seqtab` keeps applying to it. `error_model_report`
+    falls back to 1 thread, the one it uses, and to the memory of `dada_quality_plots`.
+    Name either rule to give it its own values.
 
     One more special case: `threads.phylo_tree` is read by the `iqtree` and
     `raxml-ng` backends but **ignored by `fasttree`**, which is pinned to a single

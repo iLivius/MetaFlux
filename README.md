@@ -7,7 +7,7 @@ __  /|_/ /_  _ \  __/  __ `/_  /_   __  /_  / / /_  |/_/
 _  /  / / /  __/ /_ / /_/ /_  __/   _  / / /_/ /__>  <
 /_/  /_/  \___/\__/ \__,_/ /_/      /_/  \__,_/ /_/|_|
 
-v2.6.1
+v2.7.0
 ```
 
 **Unified short-read multi-marker amplicon and shotgun taxonomic profiling workflow.**
@@ -17,10 +17,10 @@ v2.6.1
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22876451.svg)](https://doi.org/10.5281/zenodo.22876451)
 [![CI](https://github.com/iLivius/MetaFlux/actions/workflows/ci.yml/badge.svg)](https://github.com/iLivius/MetaFlux/actions/workflows/ci.yml)
 
-<!-- Workflow overview as a metro map, one coloured line per marker and per shotgun profiler. GitHub shows the dark version to readers in dark mode and the light one otherwise. The detailed map is on the documentation home page (docs/index.md). -->
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/metaflux_overview_dark.png"><img src="docs/assets/metaflux_overview.png" alt="Metro overview of the MetaFlux workflow: six coloured amplicon marker lines and two shotgun profiler lines start at the config and meet at read tracking and MultiQC. COI is classified with SINTAX against MIDORI2 and then goes through two screens that can be switched off. Dashed branches show the optional 16S phylogeny and per-taxon reads; hollow stops are steps you can switch on or off in the config."></picture></p>
+<!-- The workflow figure, the same as on the documentation home page (docs/index.md): one coloured line per marker and per shotgun profiler. GitHub shows the dark version to readers in dark mode and the light one otherwise. -->
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/metaflux_workflow_dark.png"><img src="docs/assets/metaflux_workflow.png" alt="MetaFlux workflow as a metro map. Six coloured amplicon lines (16S rRNA, ITS, 18S rRNA, gyrB, rpoB, COI) run from the configuration and start-up checks through reads and primers, truncation planning, ASV inference with DADA2 and the marker region and length step to taxonomy, the taxon filter and the ASV tables; COI passes a reading-frame check and an off-target guard before the taxon filter. Two shotgun lines (Kraken2 + Bracken, sylph) run through read preparation and classification. Both modes end at read tracking and the MultiQC report. Dashed routes are optional (the 16S phylogeny, per-taxon reads, the download of a BioProject); hollow stops are steps that can be switched on or off in the config."></picture></p>
 
-The detailed map, step by step, is on the [documentation home page](https://iLivius.github.io/MetaFlux/).
+The same figure opens at full size on the [documentation home page](https://iLivius.github.io/MetaFlux/).
 
 ## 📖 Documentation
 
@@ -32,6 +32,7 @@ The detailed map, step by step, is on the [documentation home page](https://iLiv
 | [Quick start](https://iLivius.github.io/MetaFlux/getting-started/quick-start/) | first run, start to finish |
 | [Amplicon mode](https://iLivius.github.io/MetaFlux/amplicon/overview/) | the DADA2 pipeline, step by step |
 | [Markers](https://iLivius.github.io/MetaFlux/amplicon/markers/) | 16S · ITS · 18S · gyrB · rpoB · COI, one page each |
+| [DADA2 error model](https://iLivius.github.io/MetaFlux/amplicon/error-model/) | how the error models are learned, which error function binned quality scores get, and the check before denoising |
 | [Phylogeny (16S)](https://iLivius.github.io/MetaFlux/amplicon/phylogeny/) | optional ASV tree, exported unrooted, for Faith's PD and UniFrac in R |
 | [Shotgun mode](https://iLivius.github.io/MetaFlux/shotgun/overview/) | Kraken2 + Bracken or sylph profiling |
 | [Configuration reference](https://iLivius.github.io/MetaFlux/reference/configuration/) | every key, default and trade-off |
@@ -82,13 +83,16 @@ Both modes run from the same command and the same config file, and produce a sin
                      read tracking + MultiQC
 
    * optional steps, toggled in config
-   † shotgun.profiler: sylph replaces Kraken2 onwards; both runs the two side by side
+   † shotgun.profiler: 'sylph' replaces Kraken2 and the steps after it;
+     'both' runs the two side by side
 ```
 
 What the workflow adds over running these tools by hand: `truncLen` chosen from the
 run's own quality profile under a merge-overlap constraint; expected amplicon length
 measured from the reference database with the supplied primers rather than hard-coded;
-orientation-aware primer trimming; per-rule CPU and memory in one place; and one
+orientation-aware primer trimming; DADA2's error function chosen from the reads' quality
+values, with every error model checked before denoising; per-rule CPU and memory in one
+place; and one
 reproducible entry point for both modes.
 See [Rationale](https://iLivius.github.io/MetaFlux/about/rationale/).
 
@@ -115,7 +119,9 @@ snakemake --sdm conda --cores 16 --configfile config/config.yaml
 
 Only Snakemake (≥ 9) is installed by hand. `--sdm conda`
 (software-deployment-method) tells Snakemake to build each rule's own conda
-environment on first run, so every other tool is provisioned automatically.
+environment on first run, so every other tool is provisioned automatically, except
+the system's `unzip`, which unpacks the ITS and COI reference downloads and is
+present on most Linux systems.
 
 Always dry-run first: it validates the config, resolves sample names and reference
 paths, and prints the plan without executing anything.
@@ -135,7 +141,7 @@ are cached under `refdb/`. Shotgun mode needs, supplied by hand, a Kraken2 index
 
 | Database | Mode | Provisioning |
 |---|---|---|
-| PhiX | both | auto-fetched (NCBI) for amplicon; BBDuk's bundled copy for shotgun |
+| PhiX | both modes | auto-fetched (NCBI) for amplicon; BBDuk's bundled copy for shotgun |
 | SILVA 144 (toGenus + species + SINTAX; 138.2 selectable) | amplicon (16S) | auto-fetched (md5-checked) and converted on first run |
 | UNITE (general + UCHIME + SINTAX) | amplicon (ITS) | auto-fetched on first run |
 | PR2 (DADA2 + UTAX) + SILVA-Euk | amplicon (18S) | auto-fetched on first run |
@@ -209,4 +215,7 @@ is why the code and these pages read the way they do.
 
 MetaFlux is released under the [MIT License](LICENSE). Third-party tools invoked by
 the workflow are distributed under their own licenses (a mix of MIT, BSD, and
-GPL/LGPL); see each tool's repository.
+GPL/LGPL); see each tool's repository. One function of DADA2,
+`makeBinnedQualErrfun`, ships unchanged in `workflow/scripts/amplicon/vendor/` (with a
+second copy in `.test/custom_error_functions/binned_from_counts.R`) and stays under
+DADA2's license, the GNU LGPL, whose text is copied next to it as `LICENSE.dada2`.

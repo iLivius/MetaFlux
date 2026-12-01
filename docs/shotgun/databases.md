@@ -12,7 +12,7 @@ downloaded by the workflow.
 | Host genome(s) | **user-supplied**, optional | `shotgun.decontamination.host_genomes` |
 | PhiX | bundled inside the BBTools package — nothing to fetch | *(none)* |
 
-PhiX is worth a note: the `references.phix` block in the config is used by amplicon
+The `references.phix` block in the config is used by amplicon
 mode, which downloads the genome and builds a bowtie2 index from it. Shotgun mode
 uses BBDuk's own bundled `phix2.fa.gz` instead, so no shotgun rule uses that block.
 Keep it anyway: `references.phix.fasta` is read at start-up, in both modes.
@@ -48,11 +48,12 @@ them.
 MetaFlux reads `taxo.k2d` itself too, once, when the run starts. It is Kraken2's own
 copy of the database taxonomy, written when the index is built and read at every
 classification, so every Kraken2 database has it. From it MetaFlux takes which taxa
-the database ranks as a domain, a kingdom or a virus realm. The OTU table needs that:
-its lineage has eight fixed slots, `d__ k__ p__ c__ o__ f__ g__ s__`, filled from the
-rank codes of the Bracken reports, but Kraken2 has no code for a virus realm (on current
-databases it prints a realm as an unranked `R2` row, like other unranked nodes), and the
-domain and kingdom codes of the reports are checked against the database (see
+the database ranks as a domain, a kingdom or a virus realm. The OTU table needs this
+for two things. Its lineage has eight fixed slots, `d__ k__ p__ c__ o__ f__ g__ s__`,
+filled from the rank codes of the Bracken reports. Kraken2 has no code for a virus realm
+(on current databases it prints a realm as an unranked `R2` row, like other unranked
+nodes), so MetaFlux recognises the realm that fills `d__` by its rank in `taxo.k2d`.
+The domain and kingdom codes of the reports are also checked against `taxo.k2d` (see
 [OTU table](overview.md#7-otu-table)). A directory without a readable `taxo.k2d` stops
 the run at start-up:
 
@@ -60,7 +61,7 @@ the run at start-up:
 [MetaFlux] /path/to/db/k2_pluspf/taxo.k2d not found: references.kraken_db must be a complete Kraken2 database (hash.k2d, opts.k2d and taxo.k2d).
 ```
 
-What the database's taxonomy has shows in the table. A GTDB database has domains but no
+Which slots are filled depends on the database's taxonomy. A GTDB database has domains but no
 kingdom rank and no viruses, so `k__` stays empty in every row; an NCBI database fills
 `k__` for most bacteria and archaea, the fungi, plants and animals, but not for most
 protists, which NCBI places in no kingdom. Realm names follow the NCBI taxonomy the
@@ -120,8 +121,9 @@ Two practical rules when choosing:
 
 MetaFlux runs one Kraken2 release, 2.17.1. It is pinned in the environment file
 `workflow/envs/kraken2.yaml`, so every install runs the same Kraken2; report it
-together with the dated build of the index. Kraken2 2.17.1 reads the catalog builds
-`k2_pluspf_20251015`, `k2_pluspf_20260626` and `k2_gtdb_genome_reps_20250609`.
+together with the dated build of the index. Kraken2 2.17.1 read every build used in this
+manual: `k2_pluspf_20251015`, `k2_pluspf_20260626`, `k2_gtdb_genome_reps_20250609` and
+`k2_NCBI_reference_20251007`.
 There are two reasons for one exact release:
 
 - **Kraken2 before 2.17 leaves the domain out.** Since 2025, NCBI's taxonomy gives
@@ -156,9 +158,10 @@ md5sum k2_pluspf_20260626.tar.gz
 tar -xzf k2_pluspf_20260626.tar.gz
 ```
 
-If the AWS CLI is installed, `aws s3 cp --no-sign-request <url>` is the fastest
-option (parallel multipart). Plain `wget -c <url>` also works and resumes a partial
-download.
+If the AWS CLI is installed,
+`aws s3 cp --no-sign-request s3://genome-idx/kraken/k2_pluspf_20260626.tar.gz .` is the
+fastest option (parallel multipart). Plain `wget -c` with the https URL above also works
+and resumes a partial download.
 
 !!! warning "Check the free space before extracting"
 
@@ -202,13 +205,16 @@ situation, a size-capped build that does fit is the better trade.
 
 !!! note "How the kraken2 memory request is computed"
 
-    The memory request for the `kraken2` rule is settled at start-up: with memory
-    mapping on it is a flat 20 GB; with it off, the real size of `hash.k2d` on disk
-    plus 10% headroom, so a 16 GB capped index and a 100 GB PlusPF
-    are handled without editing anything — or, with memory mapping off and `hash.k2d`
-    not readable yet (the database is still downloading, say), a conservative
-    ~110 GB. This value is what the rule uses, so the `resources.mem_mb.kraken2`
-    entry in the config does not override it.
+    The memory request for the `kraken2` rule is settled at start-up:
+
+    - memory mapping on: a flat 20 GB;
+    - memory mapping off: the size of `hash.k2d` on disk plus 10% headroom, so a 16 GB
+      capped index and a 100 GB PlusPF need no edit;
+    - memory mapping off and `hash.k2d` not readable yet (the database is still
+      downloading, say): a conservative ~110 GB.
+
+    This value is what the rule uses, so the `resources.mem_mb.kraken2` entry in the
+    config does not override it.
 
     On a cluster this is the value requested from the scheduler, and a job that uses
     more memory than it requested is killed.
@@ -244,7 +250,7 @@ rank, before Bracken re-estimates anything. Taxa below it are dropped from the m
 altogether and their reads are discarded rather than redistributed — Bracken prints
 them in its log as "Total reads discarded".
 
-It is therefore a floor on direct evidence, not on the final estimate, and that has
+It is therefore a floor on Kraken2's own assignments, not on the final estimate, and that has
 two consequences. A species whose reads Kraken2 mostly parked at genus
 level — the usual outcome where the database holds several close relatives — can be
 removed even though redistribution would have credited it with thousands of reads.
@@ -259,9 +265,11 @@ integer, raise it for deep libraries; lower it if either of the above is a conce
 expect a longer tail of one-read taxa.
 
 The read length Bracken uses is not configurable: it is read per sample from the
-fastp report and matched to the nearest distribution the database ships (50, 75, 100,
-150, 200, 250 or 300 bp). Mixing libraries with very different read lengths in one
-run is fine — each sample is handled on its own.
+fastp report and matched to the nearest of 50, 75, 100, 150, 200, 250 and 300 bp.
+MetaFlux does not check which distributions the database holds, so the database
+needs the `.kmer_distrib` file of that length (the pre-built indexes ship all
+seven). Mixing libraries with very different read lengths in one run is fine — each
+sample is handled on its own.
 
 ## Host genomes
 

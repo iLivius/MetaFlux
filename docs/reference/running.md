@@ -26,23 +26,26 @@ snakemake --sdm conda --cores 16 --configfile config/config.yaml
 ```
 
 A dry run (`--dry-run`, or `-n`) builds the job list and prints it without running
-anything or writing any file. Do one before every run: MetaFlux does most of its
-checks while the workflow is read, before any job starts. A dry run therefore
+any job. MetaFlux still does what it does at every start-up: it creates `fastq_dir` if
+it is missing and, in BioProject mode, fetches the run table from NCBI once and caches
+it there. Do a dry run before every run: MetaFlux does most of its checks while the
+workflow is read, before any job starts. A dry run therefore
 catches, among others:
 
 - `mode` set to something other than `amplicon` or `shotgun`;
 - an `amplicon.type` that matches no marker pack;
-- primer FASTAs that do not exist (amplicon), or a `kraken_db` that does not exist (shotgun);
+- primer FASTAs that do not exist (amplicon), or a `kraken_db` (shotgun with Kraken2) or sylph database (shotgun with sylph) that does not exist;
 - a config still using the retired `include_pattern` / `exclude_pattern` filter keys;
 - a keep/discard token that can never match the run's taxonomy strings, such as
   `k__Bacteria` from a config written for MetaFlux v2.4.0 or earlier (now `d__Bacteria`);
-- a marker pack in `config/markers/` written for an older MetaFlux;
+- a marker pack in `config/markers/` written for MetaFlux v2.4.0 or earlier, which has no
+  `reference_values` (a later copy passes, so copy the shipped pack again after an upgrade);
 - ITS combined with `length_filter.mode: auto` but a manual `expected_length`, which would otherwise crash *after* the full DADA2 run.
 
 While reading the workflow, MetaFlux also prints a banner line to stderr:
 
 ```text
-[MetaFlux v2.6.1] mode=amplicon, input=local, 24 sample(s) in /data/fastq
+[MetaFlux v2.7.0] mode=amplicon, input=local, 24 sample(s) in /data/fastq
 ```
 
 Before it, an amplicon run prints a line saying whether the organelle filter is on, and
@@ -112,7 +115,7 @@ snakemake --sdm conda --profile <slurm-profile>
 for that invocation only; the file on disk is untouched and every other setting
 still comes from it. The shotgun section of the config has to be filled in for this
 to work — `references.kraken_db` in particular, which is checked while the workflow
-is read. Nested settings (`amplicon.type`, for instance) can't be reached with a dotted
+is read. Nested settings (`amplicon.type`, for instance) cannot be reached with a dotted
 key — `--config` only accepts plain top-level identifiers — but their block can be
 given as inline YAML: `--config 'amplicon={type: ITS}'`. The block is merged into
 the config key by key, as a run config is, so this changes `amplicon.type` and
@@ -154,19 +157,31 @@ finished cleanly is kept and not recomputed.
 (partition, account, how `threads` and `mem_mb` map to `sbatch` arguments), so the
 MetaFlux command line does not change. The per-rule values come from
 `resources.threads.<rule>` and `resources.mem_mb.<rule>` in the config, falling back
-to `threads_default` (4) and `mem_mb_default` (2000) for any rule not listed.
-Kraken2 is the exception: its memory request is computed while the workflow is read,
-from `shotgun.kraken.memory_mapping` and the actual size of the database's
-`hash.k2d` — 20000 MB with memory mapping on (the database itself is shared through
-the operating system's file cache), otherwise the hash size plus 10 % headroom. With
+to `threads_default` (4) and `mem_mb_default` (2000) for most rules not listed. The
+exceptions are described under [Resources](configuration.md#resources-shared):
+`learn_errors`, which has no line in the template, takes the values of `dada_seqtab`
+(8 threads and 16000 MB in the template); `error_model_report` takes 1 thread and the
+memory of `dada_quality_plots`; `phylo_tree` and `sylph_sketch` fall back to 1 thread.
+Two memory requests are computed while the workflow is read: that of Kraken2, from
+`shotgun.kraken.memory_mapping` and the actual size of the database's `hash.k2d` —
+20000 MB with memory mapping on (the database itself is shared through the operating
+system's file cache), otherwise the hash size plus 10 % headroom — and that of
+`sylph_profile` when its entry is `null`, from the size of the sylph database files. With
 a profile, `--jobs` becomes the cap on jobs queued with the scheduler at once —
-the one setting where it does something `--cores` does not.
+the one setting where it does something `--cores` does not. Two amplicon steps are
+never sent to the cluster: `choose_error_model`, which picks the error function before
+DADA2's error learning, and `check_error_model`, the check after it, run on the machine
+Snakemake runs on, so their messages, when they stop the run, reach your terminal. A
+stop inside `learn_errors` itself
+goes, like the output of every cluster job, to the scheduler's log of that job; its
+reason is always at the end of `logs/learn_errors.log` in the output folder.
 
 ## What happens on a re-run
 
 Snakemake only rebuilds what is missing or out of date. Re-running a completed
-workflow from the same MetaFlux folder with no changes does nothing at all and says
-so. Four practical consequences:
+workflow from the same MetaFlux folder (the repository root it is started from, see
+[Run from the repository root](#run-from-the-repository-root)) with no changes does
+nothing at all and says so. Four practical consequences:
 
 - **A deleted output is rebuilt if the run asks for it, with the steps that read
   it.** Deleting `06.taxonomy/asv_table.txt` re-runs `assign_taxonomy` and the steps
@@ -174,17 +189,25 @@ so. Four practical consequences:
   skipped. The files a run asks for are those that make up a complete run: in
   amplicon mode the read files of each stage with their counts and QC, under
   `primers.orientation: mixed` the orientation table of each sample, the truncation
-  lengths, the DADA2 tables, plots and FASTA, the taxonomy tables (in a COI run with the
-  three files of the COI screens), the read tracking and the MultiQC report; in shotgun
+  lengths, the choice of DADA2's error function,
+  the two DADA2 error models with the record of their learning, the report on them
+  and the verdict of the check after it, the DADA2 tables, plots and FASTA, the
+  taxonomy tables (in a COI run with the three files of the COI screens), the read
+  tracking and the MultiQC report; in shotgun
   mode the fastp reports, the Kraken2, k-mer
   evidence, Bracken and sylph files, the OTU table, the read tracking and the MultiQC
   report (for maintainers: the lists are `_amplicon_targets()` and
   `_shotgun_targets()` in `workflow/rules/shared/00_common.smk`). A deleted file that
-  is not one of them goes unnoticed: it is made again only when a step that reads it
-  has to run anyway, or when the step that writes it runs again. The phylogeny's tree
-  (the run asks for its QC report instead) and Cutadapt's JSON reports (only MultiQC
-  reads them) are two such files; `--forcerun` with the name of the step that writes
-  one makes it again, and the steps after that step run too. An output edited by hand
+  is not one of them, such as the phylogeny's tree, Cutadapt's JSON reports or
+  `stats/dada2/quality_values.tsv`, goes unnoticed: it is made again only when a step
+  that reads it has to run anyway, or when the step that writes it runs again;
+  `--forcerun` with the name of that step makes it again, and the steps after it run
+  too. Two kinds of deletion cost more than their own step: a sample's Falco folder of
+  the primer-trimmed or the filtered reads (the DADA2 steps after them run again, the
+  learning of the error models included), and any file of the report on the error
+  models (the report is drawn again, and `check_error_model`, `dada_seqtab` and every
+  step after it run again); the [`stats/` table of Output files](output.md#stats) gives
+  the details for each. An output edited by hand
   is not rebuilt, because it is now newer than the files it was made from; the steps
   that read it run again, on the edited file.
 - **A changed command, setting or environment, or a newer script, marks a step out of
@@ -196,7 +219,12 @@ so. Four practical consequences:
   script file's date instead of its text: it runs again whenever the script is newer
   than its outputs. Because the contaminant keep/discard lists reach `assign_taxonomy`
   as rule parameters, editing them re-runs the taxonomy step and the steps after it,
-  and leaves the denoising untouched. `--rerun-triggers mtime params input
+  and leaves the denoising untouched. `amplicon.dada2.learn_errors.accept_unconverged`
+  is the one setting a step reads from the config when it runs rather than as a
+  parameter, so adding or removing a code makes no step run again, and a changed code
+  takes effect only when the check runs again, for example with
+  `--forcerun check_error_model` (see
+  [Troubleshooting](../troubleshooting.md#amplicon-dada2s-error-model-never-converges)). `--rerun-triggers mtime params input
   software-env` leaves out the command and script checks; `--rerun-triggers mtime`
   leaves out everything except the dates of each step's input files, which Snakemake
   always checks. Either holds only for the run it is given to: the records keep the
@@ -212,7 +240,74 @@ so. Four practical consequences:
 - **A dry run shows what would run.** `-n` prints the jobs a re-run would execute,
   each with the reason.
 
-!!! note "Re-running an output folder made with v2.6.0"
+Each note below covers one update, from the release in its title to the next. For a
+folder made with an older release, every note from that release on applies: a folder
+made with v2.6.0 and re-run with v2.7.0 runs again what the v2.6.0 and the v2.6.1 notes
+list, and its results change as both describe.
+
+!!! note "Re-running an output folder made with v2.6.1 (update to v2.7.0)"
+
+    - **After a `git pull` in the MetaFlux folder that made the output folder.** Amplicon
+      mode: `trim_primers` for every sample, because it has a new input, the program that
+      decides whether the last sequencing cycle is removed (see
+      [the extra last cycle](../amplicon/overview.md#the-extra-last-cycle); the reads
+      change only where the cycle is removed, by default on ITS), and with it
+      Falco and the read count of the primer-trimmed reads, `pick_trunclen` and
+      `dada_quality_plots`; `dada_filter` for every sample, because it now also counts the
+      quality values of the filtered reads, into a new file per sample; Falco on the
+      filtered reads, a new stage; the four new steps of DADA2's error model,
+      `choose_error_model`, `learn_errors`, `error_model_report` and `check_error_model`;
+      and `dada_seqtab` with every step after it. Where `expected_length: auto`, the
+      length probe runs again too: in 16S folders under a new name, with new statistics
+      (see [the 16S length probe](../amplicon/markers/16S.md#amplicon-length-probe-probe_mode-pcr));
+      in COI folders on the converted MIDORI2 file, which is made again with version 2 of
+      the set of bacterial COI homologues, so its statistics can change; elsewhere because
+      its script changed, with the same result. So does the raw read count, whose command now
+      also reads `.fq` names, with the same counts. The read links, the PhiX removal, Falco
+      of the raw and PhiX-filtered reads and the reference databases are kept, except in
+      COI folders, which download version 2 of the set of bacterial COI homologues and
+      convert the MIDORI2 file again. MultiQC runs again in both modes, because its
+      settings changed; in shotgun mode nothing else does, except the new step
+      `sra_runinfo` in BioProject mode, which writes its file.
+    - **From a fresh clone, a release archive or a second worktree.** Every step that runs
+      a script, with the steps after it, as at every release, and `trim_primers`, whose
+      new input is newer than the trimmed reads.
+    - **`--rerun-triggers mtime params input software-env` saves little this time:** the
+      raw read count and, outside 16S and COI folders, the length probe. The new steps
+      write files the run asks for, and the choice of the error function reads the quality
+      values that `dada_filter` now writes (`stats/dada2/{sample}.quality_values.json`),
+      which the folder lacks. So `dada_filter`, learning, the report, the check and
+      `dada_seqtab` with every step after it run whatever `--rerun-triggers` says.
+      `trim_primers` runs again under any set, because its new input is newer than the
+      trimmed reads.
+    - **The results.** With the loess fit, and where neither the cap nor the early stop
+      acts, the tables are those of v2.6.1 except where this release changes them on
+      purpose: the 18S, gyrB and rpoB test sets gave them byte for byte, apart from the
+      first header cell of the four tables of `06.taxonomy/`, now named `asv_id`
+      (`sequence` in `asv_table_seqs.txt`). The tables of 16S folders change with the new
+      length probe where its statistics move (on the 16S test set the R1 cut is one base
+      shorter), those of ITS folders with the removal of the last sequencing cycle and the
+      new floor of the ASV length window, and those of COI folders with version 2 of the
+      set of bacterial COI homologues. Four more changes can move a folder's tables:
+      outside ITS, reads shorter than half the expected amplicon length (a short
+      off-target product) no longer pull a sample's read-length limit down, so `truncLen`
+      can move; outside ITS, the last cycle can now also be removed from a read direction
+      with `trunc_len.mode: manual` and a cut of 0; the error models learn from files
+      sorted byte by byte, which can draw other samples than v2.6.1 did in a UTF-8 shell
+      for names that mix capitals and small letters, or `-`, `_` and `.`; and samples
+      whose R2 files v2.6.1 swapped under `LANG`/`LC_ALL=C` are now merged with their
+      own. A model ended by the cap (`max_consist`, now 200) or by the early stop
+      (`max_flat_rounds`, 20) stops the run before denoising, for you to look at it and
+      accept it by its code (see
+      [DADA2 error model](../amplicon/error-model.md#the-check-and-acceptance-by-code)).
+      Binned quality scores get the binned fit under `error_model: auto`, so their tables
+      change on purpose; `error_model: loess` keeps the fit of v2.6.1.
+
+    The 2.7.0 entry of the
+    [CHANGELOG](https://github.com/iLivius/MetaFlux/blob/main/CHANGELOG.md) gives the
+    details, and what to edit in a run config written for v2.6.1.
+
+!!! note "Re-running an output folder made with v2.6.0 (update to v2.6.1)"
 
     After a `git pull` in the MetaFlux folder that made the output folder, MultiQC runs
     again in every folder, because its settings file now names v2.6.1. A COI folder also
@@ -227,7 +322,7 @@ so. Four practical consequences:
     [CHANGELOG](https://github.com/iLivius/MetaFlux/blob/main/CHANGELOG.md) gives the
     details, and what to do with a run that typed a setting inline with `--config`.
 
-!!! note "Re-running an output folder made with v2.5.0"
+!!! note "Re-running an output folder made with v2.5.0 (update to v2.6.0)"
 
     What runs again depends on how you got v2.6.0:
 
@@ -264,7 +359,7 @@ so. Four practical consequences:
     [CHANGELOG](https://github.com/iLivius/MetaFlux/blob/main/CHANGELOG.md), under "What
     runs again in a folder made with v2.5.0", gives every case in full.
 
-!!! note "Re-running an output folder made with v2.4.0"
+!!! note "Re-running an output folder made with v2.4.0 (update to v2.5.0)"
 
     **Every step runs again.** The output folders have new names: the amplicon folders
     `1.reads` to `7.phylogeny` are now `01.reads` to `07.phylogeny`, and the read-count
@@ -337,9 +432,10 @@ Two caches survive across runs and across output folders as long as they stay on
 disk: reference databases under `refdb/`, and the amplicon-length probe result under
 `refdb/cache/` inside the MetaFlux checkout — that second path is fixed and does
 not follow `references.refdb_root`. The probe's filename encodes the marker, its
-reference (for 16S also the lineages left out of the statistics; for rpoB
+reference (for 16S also the lineages left out of the statistics; for 16S and rpoB
 `_excl-second-site`, because products that hold a second forward-primer site are left
-out), and a hash of both primer sequences, so it is reused whenever those are unchanged
+out), and a hash of the two primer files (their whole content, FASTA headers included),
+so it is reused whenever those are unchanged
 and recomputed when a primer changes. A fresh clone starts without them (unless
 `references.refdb_root` points at a folder outside it, which then keeps serving the
 reference databases); they are fetched or computed again when a step that needs them

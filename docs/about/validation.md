@@ -21,7 +21,7 @@ a repeat with a current version gives its own trees.
     Both were run before v2.4.0 started sorting the phylogeny input by sequence and
     building the tree on one thread, and before v2.5.0 moved 16S to SILVA 144 and added
     the best-hit check and the organelle filter, which change the set of ASVs the test
-    data gives: 197 with the v2.5.0 defaults, fewer than 200, so `aligner_strategy: auto`
+    data gives: 199 with the v2.7.0 defaults, fewer than 200, so `aligner_strategy: auto`
     now aligns them with L-INS-i rather than FFT-NS-2. A fresh run with the defaults of
     v2.4.0 or later therefore does **not** reproduce the "T01" tree below. The comparisons between settings are unaffected:
     read the tables as *"changing this setting moved the output by this much"*, which is
@@ -42,7 +42,7 @@ clamped to its own recommendation of 1, FastTree single-threaded as in the pipel
 |---|---|
 | Alignment strategy | L-INS-i instead of FFT-NS-2 |
 | Alignment masking | trimAl `-automated1`, trimAl `-gappyout`, AliFilter defaults — applied offline to the pipeline's alignment, tree rebuilt with the identical IQ-TREE command |
-| Backend and model | IQ-TREE with ModelFinder; FastTree GTR+Γ; FastTree JC (the model QIIME 2 and ampliseq actually end up using); RAxML-NG GTR+Γ; RAxML-NG with MOOSE |
+| Backend and model | IQ-TREE with ModelFinder; FastTree GTR+Γ; FastTree JC+Γ (JC is the model QIIME 2 and ampliseq end up using, there without `-gamma`); RAxML-NG GTR+Γ; RAxML-NG with MOOSE |
 
 Ten trees in total, plus one IQ-TREE run with support values and one likelihood-mapping
 run on the default alignment. In statistics this is a one-factor-at-a-time **sensitivity
@@ -93,13 +93,14 @@ patristic correlation and the per-sample PD correlation are Pearson's *r*.
 | T07 | backend: FastTree GTR+Γ | 0.413 | 0.861 | 15.30 | 0.993 | 12 / 19 |
 | T08 | backend: FastTree JC+Γ | 0.389 | 0.851 | 14.66 | 0.989 | 12 / 19 |
 | T09 | backend: RAxML-NG GTR+Γ | 0.577 | 0.885 | 17.06 | 0.999 | 11 / 19 |
-| T10 | backend: RAxML-NG MOOSE (picked GTR+FU+R5) | 0.466 | 0.916 | 15.06 | 0.999 | 10 / 19 |
+| T10 | backend: RAxML-NG MOOSE (picked GTR+FO+R5) | 0.466 | 0.916 | 15.06 | 0.999 | 10 / 19 |
 
-What the table says, in order of how much each choice moved the output:
+What the table says, choice by choice:
 
-- *Masking* is the only choice that changes the scale: both trimAl masks removed 24 % of
-  the columns and with them 28 % of total tree length (18.61 → 13.4), and every
-  per-sample PD value shrank with it. The two trimAl trees are nearly the same tree
+- *Masking* shortens the tree the most: both trimAl masks removed 24 % of the columns and
+  with them 28 % of total tree length (18.61 → 13.4), and every per-sample PD value shrank
+  with it; ModelFinder, RAxML-NG's MOOSE and FastTree shortened it by 18–21 % (T06, T10,
+  T07, T08). The two trimAl trees are nearly the same tree
   (RF 0.154, *r* 0.997 between them). AliFilter removed 14 % of the columns
   (443 → 379) and shortened the tree by 6 % (18.61 → 17.46); of the three masks it moved
   the tree least (RF 0.389, *r* 0.942). No mask improved taxonomic coherence (10 / 19
@@ -132,7 +133,7 @@ the 443-column V5–V7 alignment supports the broad structure of the tree and le
 fine splits poorly supported.
 
 **Model selection, for the record.** ModelFinder (BIC) chose TPM3u+R5 on the default
-alignment; RAxML-NG's MOOSE chose GTR+FU+R5. Both prefer a five-category FreeRate
+alignment; RAxML-NG's MOOSE chose GTR+FO+R5. Both prefer a five-category FreeRate
 description of among-site rate variation and they disagree only on the substitution
 matrix, which is why the module keeps the pinned GTR+F+G4 default and makes selection
 available rather than automatic (see the Phylogeny page).
@@ -154,10 +155,12 @@ two IQ-TREE searches that differed only in the order of two input sequences (see
 416 splits), patristic *r* 0.88, tree lengths 16.2 and 17.0, and per-sample PD *r* 0.995.
 That is the noise floor for the table above. The RF column (0.13–0.62) sits largely
 inside it, so topological differences between settings should not be read as effects of
-the settings; the masking effect on tree length (−28 %) and FastTree's effect on
-distances (*r* 0.85–0.86) lie outside it, RAxML-NG GTR+Γ (*r* 0.885) sits at it, and the
-ModelFinder result (*r* 0.998) lies well within it. The masks were produced with the same
-binaries and flags the pipeline would use, but outside the pipeline. Read its numbers as
+the settings; the effects on tree length of the trimAl masks (−28 %) and of ModelFinder,
+RAxML-NG's MOOSE and FastTree (−18 to −21 %), and FastTree's effect on distances
+(*r* 0.85–0.86), lie outside it, RAxML-NG GTR+Γ (*r* 0.885) sits at it, and
+ModelFinder's effect on distances (*r* 0.998) lies well within it. The masked alignments
+were made outside the pipeline, which has no masking option, and their trees were built
+with the pipeline's own IQ-TREE command. Read its numbers as
 *"this choice moved the output by this much on this data"*. The question it cannot answer
 — how far any fragment tree is from the best tree the same organisms' whole genes can
 give — is what the next experiment is for.
@@ -187,7 +190,7 @@ right yardstick for the question "what does a 376 bp fragment lose?".
   ModelFinder run and one support run on the full genes.
 - **Fragment grid, V5–V7:** the same axes as the sensitivity analysis, now with **three
   seeds** for each backend whose search starts from random choices — IQ-TREE GTR+F+G4, IQ-TREE ModelFinder, RAxML-NG GTR+Γ
-  (3 seeds each), FastTree GTR+Γ and JC (deterministic, 1 each), the L-INS-i alignment
+  (3 seeds each), FastTree GTR+Γ and JC+Γ (deterministic, 1 each), the L-INS-i alignment
   and the trimAl-masked alignment (3 seeds each) — and V4 at pipeline defaults (3 seeds).
 - **Scored against the reference:** normalized Robinson–Foulds (RF) distance (topology), patristic correlation
   (distances), tree-length ratio (branch-length compression), and genus/family monophyly
@@ -205,7 +208,7 @@ right yardstick for the question "what does a 376 bp fragment lose?".
 | V5–V7, IQ-TREE ModelFinder (→ GTR+F+I+R5) | 0.59 | 0.862 | **0.67** | 55% | 67% |
 | V5–V7, RAxML-NG GTR+Γ | 0.58 | 0.831 | 1.02 | 57% | 64% |
 | V5–V7, FastTree GTR+Γ | 0.57 | 0.864 | **0.65** | 56% | 64% |
-| V5–V7, FastTree JC | 0.59 | 0.868 | **0.62** | 56% | 64% |
+| V5–V7, FastTree JC+Γ | 0.59 | 0.868 | **0.62** | 56% | 64% |
 | V5–V7, L-INS-i alignment | 0.60 | 0.878 | 1.11 | 55% | 64% |
 | V5–V7, trimAl `-gappyout` | 0.59 | 0.872 | 0.96 | 56% | 61% |
 | V4, pipeline default | 0.60 | 0.867 | 0.75 | 59% | 72% |

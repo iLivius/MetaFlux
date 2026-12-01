@@ -68,7 +68,7 @@ counts.
 
 ## Reading the numbers
 
-Two species from SRR39106521, with similar read counts:
+Two species from SRR39106521, with similar read counts (duplicity = total ÷ distinct minimizers):
 
 | Species | Reads | Distinct minimizers | Total minimizers | Duplicity |
 |---|--:|--:|--:|--:|
@@ -89,7 +89,8 @@ and thresholds the distinct count.
 
 ## What MetaFlux writes
 
-Every shotgun run produces these, per sample, whether or not the gate is switched on:
+Every shotgun run in which Kraken2 runs (`profiler: kraken2`, the default, or `both`)
+produces these, per sample, whether or not the gate is switched on:
 
 ```text
 02.classification/kraken2/{sample}_species_evidence.tsv   one row per taxon at the Bracken rank
@@ -97,9 +98,8 @@ Every shotgun run produces these, per sample, whether or not the gate is switche
 stats/kmer_evidence/{sample}_evidence.png                 reads vs distinct minimizers, log-log
 ```
 
-The gated report is written even when the gate is off, precisely so you can diff it
-against the Kraken2 report and see what enabling the gate would do to *your* data before
-trusting it.
+The gated report is written even when the gate is off, so that it can be compared with
+the Kraken2 report to see what the gate would remove from a run before it is switched on.
 
 The evidence table carries, per taxon: taxid, name, rank, clade and direct reads, total
 and distinct minimizers, duplicity, minimizers per read, percent of classified reads,
@@ -115,6 +115,11 @@ shotgun:
     min_reads: 0                       # extra read floor, applied together with the above
     never_prune_above_fraction: 0.01   # safety rail
 ```
+
+`never_prune_above_fraction` is a safety rail: a taxon whose Kraken2 clade reads are more
+than this share of the sample's classified reads (1 % by default) is never removed,
+whatever its distinct-minimizer count. The share is taken before Bracken redistributes
+reads, so the rail rarely acts.
 
 ### Where it acts
 
@@ -143,7 +148,7 @@ inflated without any warning. So when a taxon fails, everything indented beneath
 too.
 
 **The reads are credited to the parent, not discarded.** A pruned taxon's whole clade total
-is added to its parent's own-node count, so Bracken redistributes those reads among the
+is added to its parent's direct count, so Bracken redistributes those reads among the
 siblings that passed. The parent's clade total is untouched, so the report's arithmetic
 still balances: for every node, `clade == direct + sum(children clade)`, and no column
 other than a parent's direct count ever changes.
@@ -170,7 +175,7 @@ KrakenUniq's unique k-mers:
 
 | Source | What it reports |
 |---|---|
-| [KrakenUniq](https://link.springer.com/article/10.1186/s13059-018-1568-0) (Breitwieser, Baker & Salzberg, 2018) | On a synthetic mix of reads from bacterial isolates (1–34 million read pairs), the best threshold (highest recall at a false discovery rate of 5 % or less) rose by about 2,000 unique k-mers per million reads sequenced: about 3,700 at 1 million, 21,000 at 10 million. For ten patient biopsies, mostly host DNA, a fixed 1,000 unique k-mers together with at least 10 reads removed the background calls and kept every confirmed pathogen. |
+| [KrakenUniq](https://link.springer.com/article/10.1186/s13059-018-1568-0) (Breitwieser, Baker & Salzberg, 2018) | On a synthetic mix of reads from bacterial isolates (1–34 million read pairs), the best threshold (highest recall at a false discovery rate of 5 % or less) rose by about 2,000 unique k-mers per million read pairs sequenced: about 3,700 at 1 million, 21,000 at 10 million. For ten patient biopsies, mostly host DNA, a fixed 1,000 unique k-mers together with at least 10 reads removed the background calls and kept every confirmed pathogen. |
 | [Oskolkov (2026)](https://doi.org/10.3389/fmicb.2026.1603339), *Front. Microbiol.* 17:1603339 | Simulated ancient metagenomes (fragments of about 42 bases, 0.1–0.7 million reads): about 1,000 unique k-mers gave the best F1, and a read-count filter added nothing. The best value rose with depth, by about 200 unique k-mers per 100,000 reads, a trend the paper calls relatively weak. Run on the same data, Kraken2 needed two to three times more distinct minimizers than KrakenUniq needed unique k-mers. |
 | [aMeta](https://link.springer.com/article/10.1186/s13059-023-03083-9) (Pochon et al., 2023) | Defaults of 1,000 unique k-mers and 200 assigned reads, set from more than 1,200 ancient libraries; users are invited to try 500–1,500 k-mers depending on depth. The 2026 study above comes from the same group and reuses aMeta's simulated data. |
 
@@ -211,7 +216,8 @@ The numbers below come from the four metagenomes of BioProject
 [PRJNA1477390](https://www.ncbi.nlm.nih.gov/bioproject/?term=PRJNA1477390) (runs
 SRR39106521–SRR39106524), microbial consortia enriched on naproxen from wastewater
 treatment plants (see [Shotgun test dataset](../about/test-datasets.md#shotgun-test-dataset)).
-They were processed with the MetaFlux v2.5.0 defaults (Kraken2 confidence 0.15, Bracken
+They were processed with the MetaFlux defaults, the same since v2.5.0 (Kraken2 confidence
+0.15, Bracken
 `threshold: auto`) and PlusPF `k2_pluspf_20260626`, once with the gate off and once with
 it on at the default floor of 300. The floor is `min_distinct_minimizers`: the number of
 distinct minimizers a species needs in the Kraken2 report to stay in the table.
@@ -481,9 +487,9 @@ counts move.
   9,450 distinct minimizers, a member that is there and that a floor growing without
   limit would remove from the report; the cap keeps it.
 - **The final table keeps the same species at every floor**, the same as with the gate
-  off: Bracken's read threshold at this depth (`-t 2593`) already leaves out both thin
-  members, and the other 24 members, and *Lysobacter enzymogenes*, which is not in the
-  mock (154,092 distinct minimizers), pass every floor.
+  off. Bracken's read threshold at this depth (`-t 2593`) already leaves out both thin
+  members; the other 24 members pass every floor, and so does *Lysobacter enzymogenes*,
+  which is not in the mock (154,092 distinct minimizers).
 - The library has 2×125 bp reads, shorter than the 2×150 bp the rule assumes (see
   [Limits of the rule](#limits-of-the-rule)), so the floor is relatively stricter here
   than on the benchmark; it still removed no member that Bracken keeps.
@@ -531,16 +537,14 @@ These hold with `auto` and with a number sized by hand:
   *Homo sapiens* row of the report), or remove the host first
   ([Decontamination](decontamination.md#host-removal)).
 - **Library layout.** The rule assumes paired 2×150 bp Illumina reads with little mate
-  overlap and few duplicates. Shorter reads, single-end data, overlapping mates and
+  overlap and few duplicates. Shorter reads, overlapping mates and
   duplicate-rich libraries give fewer distinct minimizers per read pair, so the same
   floor is stricter for them; use a lower number rather than `auto`.
 - **The floor follows the depth of the whole sample, not the reads of each species.** In
   a sample dominated by one organism, the other species face a higher floor without
   having more reads of their own; an example is at the end of this page.
 - **It changes the table more than 300 does, and read pairs leave the table.** On the
-  test dataset above (1.7–3.5 million classified pairs), `auto` keeps 25–61 species per
-  sample, against 66–104 at 300, and 2.7–15.1 % of the read pairs leave the table,
-  against at most 0.09 % at 300:
+  test dataset above:
 
     | | SRR39106521 | SRR39106522 | SRR39106523 | SRR39106524 |
     |---|--:|--:|--:|--:|
@@ -651,7 +655,8 @@ The gate was checked on one real mock community (Zymo D6331, below) and on
 strain-madness gold-standard sets (41 samples): in gate-on/gate-off runs with PlusPF
 `k2_pluspf_20251015`, and by applying it to the Bracken calls of the
 `k2_pluspf_20260626` runs. These results were scored with the benchmark's own scorer. On
-the `k2_pluspf_20260626` runs (Kraken2 confidence 0.15 and 0.20) that scorer was
+the `k2_pluspf_20260626` runs (Kraken2 confidence 0.15 and 0.20) of the CAMI II samples
+and of another D6331 sequencing run, SRR38976715, that scorer was
 checked against OPAL 1.0.13, the CAMI assessment tool: given the same input preparation,
 OPAL's species-level counts of true positives, false positives and false negatives equal
 the scorer's in every sample. The full methodology and the
@@ -673,8 +678,8 @@ PRJNA1118346, [Martí et al. 2025](https://doi.org/10.1128/msystems.01239-24); s
 `k2_pluspf_20251015` classified 5.29 million.
 
 The standard is sold as 21 strains. A species-level profiler can only ever see **17
-species**, because five of the 21 are *Escherichia coli* strains at 2.8% each that collapse
-into one *E. coli* row at 14%. That ceiling is arithmetic, not a reference-database gap.
+species**, because five of the 21 are *Escherichia coli* strains at 2.8 % each that collapse
+into one *E. coli* row at 14 %. That ceiling is arithmetic, not a reference-database gap.
 Zymo lists the standard's *Fusobacterium* as *F. nucleatum* (strain 2/1/50A), but sylph
 (GTDB r232), MetaPhlAn 4 and Kraken2 with GTDB r226 or PlusPF `k2_pluspf_20260626` place
 most of these reads in *F. animalis*, a former subspecies of *F. nucleatum* now ranked as
@@ -698,12 +703,12 @@ none of them, and the threshold itself drops *Salmonella enterica*.
 | Precision | 0.341 | **0.455** |
 | F1 | 0.492 | **0.600** |
 
-- **No true member was removed.** *Salmonella enterica*, 0.01% of the standard and 71
+- **No true member was removed.** *Salmonella enterica*, 0.01 % of the standard and 71
   classified read pairs, has 3,400 distinct minimizers at a duplicity of 1.2, more than ten
   times the floor, and is kept. The gate depends on this difference: a rare species can
   still have many distinct minimizers.
-- The two members never recovered (*Enterococcus faecalis* at 0.001%, *Clostridium
-  perfringens* at 0.0001%) have 2 and 5 Kraken2 read pairs, below Bracken's `-t 10`, so
+- The two members never recovered (*Enterococcus faecalis* at 0.001 %, *Clostridium
+  perfringens* at 0.0001 %) have 2 and 5 Kraken2 read pairs, below Bracken's `-t 10`, so
   neither reaches the table, with the gate off or on. Both have species entries in the
   database, so they were missed for lack of reads.
 - **Quantitative accuracy did not change.** With the human row left out, L1 distance to
@@ -717,13 +722,12 @@ none of them, and the threshold itself drops *Salmonella enterica*.
 
 | Observed richness | Truth | Gate off | Gate on |
 |---|--:|--:|--:|
-| Species | 17 | 44 (+159%) | **33 (+94%)** |
-| Genera | 17 | 24 (+41%) | **16 (−6%)** |
+| Species | 17 | 44 (+159 %) | **33 (+94 %)** |
+| Genera | 17 | 24 (+41 %) | **16 (−6 %)** |
 
-On this mock the gate changed which species are listed, not their abundances.
-If you report how many taxa you detected, or work with presence/absence, that matters. If
-you only ever compare relative abundances between samples, on data like this it will not
-change your conclusions.
+On this mock the gate changed which species are listed, not their abundances. That
+matters for counts of detected taxa and for presence/absence analyses; comparisons of
+relative abundance between samples come out the same on data like this.
 
 ### Why richness is still over-estimated with the gate on
 
@@ -731,9 +735,9 @@ With the gate on, 33 species other than human are still reported against 17 in t
 standard. Most of the 18 false positives are not the kind of call the gate is designed to
 remove.
 
-Of the 18 false-positive species that survive, **17 are congeners of a genuine member** —
-and the other one is defensible. The table also lists *Homo sapiens*, which is not
-scored:
+Of the 18 false-positive species that survive, **17 are congeners of a genuine member**,
+and the other, *Staphylococcus epidermidis*, is a common skin bacterium that may be
+present in the sample. The table also lists *Homo sapiens*, which is not scored:
 
 | Survivor | Reads after Bracken | Distinct minimizers | What it is |
 |---|--:|--:|---|
@@ -743,7 +747,7 @@ scored:
 | 14 further congeners of *Veillonella*, *Fusobacterium*, *Saccharomyces*, *Bacteroides*, *Candida*, *Clostridioides* | 1,543 | 566–10,344 | Close relatives of an abundant true member |
 
 All these survivors carry **large** distinct-minimizer counts — *Saccharomyces paradoxus*
-has 10,344 on just 144 read pairs, at a duplicity of 2.0. That is broad, un-repetitive evidence,
+has 10,344 on just 144 read pairs, at a duplicity of 2.0. That is broad, non-repetitive evidence,
 and it is genuinely in the read data: *S. cerevisiae* is a real member of the standard,
 and its sequence matches a great deal of what the database files under its sister
 species.
@@ -760,9 +764,10 @@ evidence problem:
 
 The residual inflation is almost entirely the second kind, which is a property of how
 finely the reference database splits closely related organisms — not something any
-k-mer counting method can detect. The practical consequence is visible in the table above:
-at **genus** rank, where those distinctions disappear, the gate brings richness from 41%
-above the true value to **6% below** it: the 16 genera left are 15 of the 17 true ones
+k-mer counting method can detect. The practical consequence is visible in the richness
+table of the previous section:
+at **genus** rank, where those distinctions disappear, the gate brings richness from 41 %
+above the true value to **6 % below** it: the 16 genera left are 15 of the 17 true ones
 (the two members that never reach the table are missing) and *Staphylococcus*.
 
 ### What this does not show
@@ -790,9 +795,9 @@ sequencing depth (on MBARC-26 it removed one thin member from the Kraken2 report
 Bracken's read threshold drops anyway), and it shows that once the Bracken threshold is
 scaled to depth the gate changes F1 very little.
 
-Still untested: everything above used short-read Illumina data. Long-read or hybrid data,
-and sample types with sparser reference coverage than rhizosphere, have not been tried. If
-you switch the gate on, check the evidence tables for what it removed.
+Still untested: sample types with sparser reference coverage than rhizosphere. Everything
+above used paired short-read Illumina data, the only kind shotgun mode takes. With the
+gate on, check the evidence tables for what it removed.
 
 ### Limitation: very close relatives
 
@@ -827,14 +832,16 @@ species whose verdict differs between samples.
 
 ## What does not work
 
-Three approaches were tested on the four PRJNA1477390 test samples and rejected. They are
-described here because each seems reasonable before it is measured.
+The first point below is a limit of the floor itself; the three after it are alternatives
+that were tested on the four PRJNA1477390 test samples and rejected. They are described
+here because each seems reasonable before it is measured.
 
 **A threshold on distinct minimizers alone is partly an abundance filter.** The distinct
 count correlates with read count (Pearson *r* = +0.71 on log-log across the 2,418 species
 rows of the four Kraken2 reports), so some of what it removes, it removes for being rare.
-This is why the published thresholds pair the k-mer count with an explicit read floor —
-`min_reads` exists for exactly that, and is 0 by default only because
+Two of the published thresholds also set an explicit read floor (KrakenUniq: at least 10
+reads on the patient biopsies; aMeta: 200 assigned reads), and `min_reads` is that floor
+in MetaFlux. It is 0 by default because
 [Oskolkov (2026)](https://doi.org/10.3389/fmicb.2026.1603339) found that filtering on
 unique k-mers alone was enough to reach the best F1, with no read-count filter needed.
 

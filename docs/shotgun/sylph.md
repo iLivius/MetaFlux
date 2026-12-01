@@ -56,9 +56,10 @@ two of them is reported once, by its closer genome.
 Everything in the block above is checked before the first job starts: the file names, a
 taxonomy for every database and the lineage table behind each. When a database file name
 shows its release (`gtdb-r232-c200-dbv1.syldb`, or a copy renamed `gtdb_r232_c200.syldb`),
-MetaFlux also checks that the taxonomy comes from the same release. That covers a
-built-in name and a lineage table given by its path under a built-in table's file name
-(`gtdb_r226_metadata.tsv.gz`, say); a table of your own under another name cannot be
+MetaFlux also checks that the taxonomy comes from the same release. The check works when
+the taxonomy is a built-in name (`GTDB_r232`) or the path of a lineage table that keeps a
+built-in table's file name (`gtdb_r226_metadata.tsv.gz`, say); a table of your own under
+another name cannot be
 matched to a release at this point. After profiling, MetaFlux checks the GTDB release once
 more, from the genome paths in sylph's output, whatever the files are called. A mistake
 stops the run with a message that says what to change.
@@ -132,7 +133,7 @@ from or written to `~/.config/sylph-tax`.
 | `03.abundance/sylph_table.tsv` | the main table: estimated read pairs per genome and sample, and a last row `unassigned` |
 | `03.abundance/sylph_table.biom` | the same table in BIOM (HDF5) format |
 | `03.abundance/sylph_table.genome_copies.tsv` | each genome's share of genome copies (%) among the detected genomes; same rows, no `unassigned` |
-| `03.abundance/sylph_genomes.tsv` | one row per genome: species name, whether it is a placeholder, the FASTA header of the reference genome, the placeholder-genus flag, best coverage and ANI |
+| `03.abundance/sylph_genomes.tsv` | one row per genome: species name, whether it is a placeholder, the FASTA header of the reference genome, the placeholder-genus flag, the number of samples it was detected in, best coverage and ANI |
 | `03.abundance/sylph_profile.tsv` | sylph's own output, unchanged: one row per sample and genome |
 | `stats/sylph/sylph_summary.tsv` | one row per sample: read pairs after QC, how much of them the detected genomes explain, genomes found, flagged genomes |
 
@@ -278,8 +279,9 @@ after QC (with the one exception under [Reading the numbers](#reading-the-number
 
 - **Sample names must not look like numbers.** sylph-tax reads sample names with pandas,
   which turns `001` into `1`, merges `01` with `1` and drops `NA`. MetaFlux stops at
-  start-up on such names; rename the files so that each name contains a letter (`S001`).
-  Names such as `12_3` are fine.
+  start-up on such names. Renaming the files so that each name starts with a letter and
+  is not a word such as `NA`, `None`, `nan`, `inf` or `true` (`S001`) always works;
+  names such as `12_3`, which pandas keeps as text, pass as well.
 - **A sample with no read pairs left after QC stops the run**, because sylph cannot
   sketch an empty file. Remove it from `fastq_dir`, or profile it with Kraken2.
 - **Adding sylph to a finished Kraken2 run** needs a new `out_dir`, with `profiler: sylph`.
