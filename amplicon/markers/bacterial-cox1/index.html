@@ -1,0 +1,4417 @@
+<!DOCTYPE html><html lang="en" class="no-js"><head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Unified short-read multi-marker amplicon and shotgun taxonomic profiling workflow">
+      
+      
+        <meta name="author" content="Livio Antonielli">
+      
+      
+        <link rel="canonical" href="https://iLivius.github.io/MetaFlux/amplicon/markers/bacterial-cox1/">
+      
+      
+        <link rel="prev" href="../coi/">
+      
+      
+        <link rel="next" href="../../length-and-truncation/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+      
+        <title>Bacterial COI homologues (reference set) - MetaFlux</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <link href="../../../assets/stylesheets/glightbox.min.css" rel="stylesheet"><script src="../../../assets/javascripts/glightbox.min.js"></script><style id="glightbox-style">
+            html.glightbox-open { overflow: initial; height: 100%; }
+            .gslide-title { margin-top: 0px; user-select: text; }
+            .gslide-desc { color: #666; user-select: text; }
+            .gslide-image img { background: white; }
+            .gscrollbar-fixer { padding-right: 15px; }
+            .gdesc-inner { font-size: 0.75rem; }
+            body[data-md-color-scheme="slate"] .gdesc-inner { background: var(--md-default-bg-color); }
+            body[data-md-color-scheme="slate"] .gslide-title { color: var(--md-default-fg-color); }
+            body[data-md-color-scheme="slate"] .gslide-desc { color: var(--md-default-fg-color); }
+        </style></head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#bacterial-coi-homologues-reference-set" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="MetaFlux" class="md-header__button md-logo" aria-label="MetaFlux" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            MetaFlux
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Bacterial COI homologues (reference set)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="teal" aria-label="Switch to dark mode" type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"></path></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="teal" data-md-color-accent="teal" aria-label="Switch to light mode" type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"></path></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required="">
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix="">
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/iLivius/MetaFlux" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"></path></svg>
+  </div>
+  <div class="md-source__repository">
+    iLivius/MetaFlux
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="MetaFlux" class="md-nav__button md-logo" aria-label="MetaFlux" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    MetaFlux
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/iLivius/MetaFlux" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"></path></svg>
+  </div>
+  <div class="md-source__repository">
+    iLivius/MetaFlux
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix="">
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2">
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../getting-started/installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../getting-started/quick-start/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../getting-started/choosing-a-mode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing a mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked="">
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Amplicon mode
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Amplicon mode
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Amplicon overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2" checked="">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Markers
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_2" id="__nav_3_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Markers
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../16S/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    16S rRNA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../its/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ITS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../18S/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    18S rRNA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gyrb/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gyrB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rpob/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    rpoB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    COI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bacterial COI homologues (reference set)
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bacterial COI homologues (reference set)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#at-a-glance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        At a glance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-metaflux-uses-the-set" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How MetaFlux uses the set
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#overview-of-the-build" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Overview of the build
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-a-bacterial-reference-is-needed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why a bacterial reference is needed
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Why a bacterial reference is needed">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#bacterial-coi-homologues-in-coi-libraries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bacterial COI homologues in COI libraries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#how-other-tools-handle-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How other tools handle it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-metaflux-does-and-why" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What MetaFlux does, and why
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-build-step-by-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The build, step by step
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The build, step by step">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#step-0-source-of-the-bacterial-sequences" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 0. Source of the bacterial sequences
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-1-integrity-and-translation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 1. Integrity and translation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-2-finding-subunit-i-genes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 2. Finding subunit-I genes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-3-oxidase-or-not-and-which-family" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 3. Oxidase or not, and which family
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-4-whole-genes-and-fragments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 4. Whole genes and fragments
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-5-contamination-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 5. Contamination checks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 5. Contamination checks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#searches-against-midori2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Searches against MIDORI2
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#length-floor-of-the-80-level" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Length floor of the 80 % level
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#partner-rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Partner rule
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-6-cleaning-midori2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 6. Cleaning MIDORI2
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 6. Cleaning MIDORI2">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#records-8090-identical-and-the-lineage-guard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Records 80–90 % identical, and the lineage guard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#isolation-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Isolation line
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#chimeric-records" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Chimeric records
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#removal-by-sequence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Removal by sequence
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#built-in-stops" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Built-in stops
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sensitivity-of-step-6-and-check-54" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sensitivity of step 6 and check 5.4
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-7-final-test" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 7. Final test
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 7. Final test">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#bacterial-amplicons" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bacterial amplicons
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#eukaryotic-sequences" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Eukaryotic sequences
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#known-contaminants" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Known contaminants
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#release-criteria-and-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Release criteria and results
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#regression-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Regression checks
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-8-release-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 8. Release files
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#parameters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Parameters
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#copy-number" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Copy number
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limitations-open-issues-and-possible-improvements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limitations, open issues and possible improvements
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#related-pages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Related pages
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        References
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../length-and-truncation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Amplicon length and truncation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../error-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DADA2 error model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../taxon-filter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keeping and discarding taxa
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../phylogeny/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phylogeny (16S)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4">
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Shotgun mode
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Shotgun mode
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../shotgun/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Shotgun overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../shotgun/databases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference databases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../shotgun/sylph/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    sylph (alternative profiler)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../shotgun/decontamination/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decontamination
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../shotgun/confidence-and-threshold/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing confidence and threshold
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../shotgun/kmer-evidence/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Species-level k-mer evidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../shotgun/read-extraction/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Per-taxon read extraction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5">
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/output/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Output files
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/running/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running MetaFlux
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7">
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    About
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    About
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../about/rationale/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rationale
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../about/test-datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Test datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../about/validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Phylogeny validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../about/citation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Citation and references
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#at-a-glance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        At a glance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-metaflux-uses-the-set" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How MetaFlux uses the set
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#overview-of-the-build" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Overview of the build
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-a-bacterial-reference-is-needed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why a bacterial reference is needed
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Why a bacterial reference is needed">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#bacterial-coi-homologues-in-coi-libraries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bacterial COI homologues in COI libraries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#how-other-tools-handle-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How other tools handle it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-metaflux-does-and-why" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What MetaFlux does, and why
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-build-step-by-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The build, step by step
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The build, step by step">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#step-0-source-of-the-bacterial-sequences" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 0. Source of the bacterial sequences
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-1-integrity-and-translation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 1. Integrity and translation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-2-finding-subunit-i-genes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 2. Finding subunit-I genes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-3-oxidase-or-not-and-which-family" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 3. Oxidase or not, and which family
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-4-whole-genes-and-fragments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 4. Whole genes and fragments
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-5-contamination-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 5. Contamination checks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 5. Contamination checks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#searches-against-midori2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Searches against MIDORI2
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#length-floor-of-the-80-level" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Length floor of the 80 % level
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#partner-rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Partner rule
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-6-cleaning-midori2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 6. Cleaning MIDORI2
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 6. Cleaning MIDORI2">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#records-8090-identical-and-the-lineage-guard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Records 80–90 % identical, and the lineage guard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#isolation-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Isolation line
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#chimeric-records" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Chimeric records
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#removal-by-sequence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Removal by sequence
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#built-in-stops" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Built-in stops
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sensitivity-of-step-6-and-check-54" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sensitivity of step 6 and check 5.4
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-7-final-test" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 7. Final test
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Step 7. Final test">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#bacterial-amplicons" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bacterial amplicons
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#eukaryotic-sequences" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Eukaryotic sequences
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#known-contaminants" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Known contaminants
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#release-criteria-and-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Release criteria and results
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#regression-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Regression checks
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-8-release-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 8. Release files
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#parameters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Parameters
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#copy-number" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Copy number
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limitations-open-issues-and-possible-improvements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limitations, open issues and possible improvements
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#related-pages" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Related pages
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        References
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/iLivius/MetaFlux/edit/main/docs/amplicon/markers/bacterial-cox1.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"></path></svg>
+    </a>
+  
+  
+
+
+<h1 id="bacterial-coi-homologues-reference-set">Bacterial COI homologues (reference set)<a class="headerlink" href="#bacterial-coi-homologues-reference-set" title="Permanent link">¶</a></h1>
+<p>COI primers do not amplify only animals. Most bacteria that respire oxygen carry genes
+homologous to the mitochondrial cytochrome c oxidase subunit I, and common COI primer pairs
+amplify some of them, those of <em>Wolbachia</em> above all. MIDORI2, the COI reference of MetaFlux,
+contains only records filed under eukaryotes, so an amplicon of bacterial origin cannot be
+recognised as such: it can only be assigned to a eukaryote, usually an animal.</p>
+<p>MetaFlux therefore uses a second reference: a set of bacterial and archaeal subunit-I genes
+taken from the species representatives of the Genome Taxonomy Database, GTDB (Parks et al.
+2026). For every ASV, MetaFlux compares its best identity to this set (B) with its best
+identity to MIDORI2 (E). An ASV with B &gt; E is reported in a separate table of bacterial COI
+homologues. The set comes with a list of the MIDORI2 records its build examined, which marks
+those that are themselves bacterial COI homologues filed under eukaryotic names; MetaFlux
+removes the marked records once, when it prepares MIDORI2.</p>
+<div class="admonition note">
+<p class="admonition-title">Names</p>
+<p>COI, or COX1, names the mitochondrial gene. The genes of this set are its bacterial and
+archaeal homologues: subunit I of the heme-copper oxidases (genes <em>coxA</em> or <em>ctaD</em>, <em>cyoB</em>,
+<em>qoxB</em> and <em>ccoN</em>, among others) and of the related nitric oxide reductases, which the build
+does not separate (step 3). This manual calls them bacterial COI homologues; "bacterial"
+includes the archaea. File names, settings and output columns keep the short form <code>cox1</code>
+(for example <code>bacterial_cox1_gtdb-r232.v2</code> and <code>bacterial_cox1_asvs.tsv</code>).</p>
+</div>
+<div class="admonition note">
+<p class="admonition-title">You do not build this set</p>
+<p>MetaFlux downloads the released set and checks its SHA-256 sum. This page explains how
+the set was built, why each step is done as it is, how other tools deal with the same
+problem, and what the set cannot do.</p>
+</div>
+<p>The rules on this page were set on a <strong>development sample</strong> of 3,785 species representatives
+of GTDB R226, the release before R232: all 485 species of the order Rickettsiales (56 of them
+<em>Wolbachia</em>), which holds <em>Wolbachia</em>, <em>Rickettsia</em> and other symbionts of arthropods, plus
+3,000 other bacteria and 300 archaea drawn per phylum (at least three per phylum, the rest in
+proportion to the number of species in the phylum). Shares given for "all bacteria" are
+weighted back to the number of GTDB species in each group. Some rules of step 6 and check 5.4
+were set later, after looking at the R232 genes and the MIDORI2 GB273 records. The set
+was then tested on data not used to set the rules (step 7).</p>
+<h2 id="at-a-glance">At a glance<a class="headerlink" href="#at-a-glance" title="Permanent link">¶</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Release</td>
+<td><code>bacterial_cox1_gtdb-r232.v2</code> (Zenodo DOI: <a href="https://doi.org/10.5281/zenodo.24189850">10.5281/zenodo.24189850</a>; all versions: <a href="https://doi.org/10.5281/zenodo.23820759">10.5281/zenodo.23820759</a>)</td>
+</tr>
+<tr>
+<td>Source</td>
+<td>GTDB R232: 199,923 species representatives, 189,801 bacterial and 10,122 archaeal</td>
+</tr>
+<tr>
+<td>Genes</td>
+<td>GTDB's own gene predictions, made with Prodigal 2.6.3 (Hyatt et al. 2010), file <code>gtdb_proteins_nt_reps_r232.tar.gz</code>; the build runs no gene prediction of its own</td>
+</tr>
+<tr>
+<td>Content</td>
+<td>subunit-I genes of the heme-copper oxidase superfamily, as DNA: whole genes in one file, fragments of at least 200 amino acids in a second file</td>
+</tr>
+<tr>
+<td>Size</td>
+<td>242,696 whole genes (121 MB compressed) and 31,709 fragments (11 MB) from 123,358 genomes; counts per step in the release README</td>
+</tr>
+<tr>
+<td>MIDORI2 list</td>
+<td>500 MIDORI2 GB273 records, one row per record, keyed by the SHA-1 of the sequence: 236 records (187 sequences) <code>removed</code>, 264 <code>listed</code></td>
+</tr>
+<tr>
+<td>Taxonomy in the headers</td>
+<td>GTDB R232, in SINTAX format (<code>d:</code>, <code>p:</code>, <code>c:</code>, <code>o:</code>, <code>f:</code>, <code>g:</code>, <code>s:</code>)</td>
+</tr>
+<tr>
+<td>Used by MetaFlux</td>
+<td>from MetaFlux 2.7.0 on (2.6.x used version 1 of the set): the B-versus-E comparison for every ASV, and the cleaning of MIDORI2</td>
+</tr>
+<tr>
+<td>Licence</td>
+<td>CC BY-SA 4.0, as GTDB</td>
+</tr>
+<tr>
+<td>Tools for the build</td>
+<td>HMMER 3.4 (Eddy 2011) and VSEARCH 2.32.0 (Rognes et al. 2016) from bioconda; Python 3.12.15, numpy 1.26.4 and pigz 2.8 from conda-forge; cutadapt 4.9 for the final test</td>
+</tr>
+</tbody>
+</table>
+<h2 id="how-metaflux-uses-the-set">How MetaFlux uses the set<a class="headerlink" href="#how-metaflux-uses-the-set" title="Permanent link">¶</a></h2>
+<p>For a COI run, MetaFlux downloads the release and MIDORI2, removes from MIDORI2 every record
+whose sequence step 6 marks as removed, and computes for every ASV its best identity to the
+cleaned MIDORI2 (E) and to the set (B), as described in step 5, over at least 80 % of the ASV.</p>
+<table>
+<thead>
+<tr>
+<th>ASV</th>
+<th>What MetaFlux does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B &gt; E</td>
+<td>moved from the main ASV and taxonomy tables to <code>bacterial_cox1_asvs.tsv</code>, with its read counts, B, E and its best bacterial match; nothing is deleted, so that, for example, a <em>Wolbachia</em> infection stays visible</td>
+</tr>
+<tr>
+<td>all other ASVs</td>
+<td>E and the best MIDORI2 match are reported; ASVs with E below 80 % are flagged</td>
+</tr>
+</tbody>
+</table>
+<p>In the read-tracking table, <code>post_bacterial_cox1</code> holds the reads left after the move; the
+moved reads are <code>post_frame_check</code> minus <code>post_bacterial_cox1</code>. The 80 % flag marks ASVs far
+from everything in MIDORI2: in the development tests it marked 64–90 % of bacterial amplicons,
+depending on the primer pair, and at most 5 % of genuine animal sequences whose genus was
+missing from MIDORI2. Removing flagged ASVs would cost too many genuine eukaryotes (see
+<a href="#what-metaflux-does-and-why">What MetaFlux does, and why</a>), so they are only flagged.</p>
+<p>The list of MIDORI2 records belongs to MIDORI2 GB273. Each row carries the SHA-1 of the
+record's sequence (column <code>sequence_sha1</code>: upper case, line breaks removed) and the SHA-256 of
+the MIDORI2 file the list was made from (column <code>midori2_file_sha256</code>). MetaFlux removes every
+record whose sequence is marked removed, under whatever name MIDORI2 files it; on GB273 this
+leaves out 236 of the 3,213,682 records (187 distinct sequences), the records the build
+removed. The MIDORI2 conversion stops on a list without <code>sequence_sha1</code>,
+and on a list made from the same MIDORI2 file whose removed sequences are not all in it. With
+a list made from another MIDORI2 file, the missing removed sequences are only counted and the
+records the new file adds are not examined, so a new MIDORI2 release needs a new list, made
+with step 6 of the build scripts. Settings are on the <a href="../coi/">COI marker page</a>.</p>
+<h2 id="overview-of-the-build">Overview of the build<a class="headerlink" href="#overview-of-the-build" title="Permanent link">¶</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>0  source: GTDB R232 gene file (DNA, all species representatives) and metadata
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>   (taxonomy, CheckM2, GC content, protein counts), checked against GTDB's MD5 sums
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>      │
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>1  per genome: number of genes = GTDB's protein count; translate with genetic code 11,
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>   or code 4 where the genome's genes show TGA read as tryptophan
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>      │
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>2  HMM search of all proteins with the Pfam COX1 model (PF00115, gathering threshold);
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>   COX2, COX3 and cytochrome b models searched as well, to describe each contig
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>      │
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>3  per hit, from residues at fixed alignment positions: is it an oxidase subunit I
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>   (six metal-binding histidines), and is it family A (subtype A1 or A2)?
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>   type label (aa3, bo3, aa3-600, cbb3) from TIGRFAM and NCBIfam models where they apply
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>      │
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>4  whole gene or fragment: start and stop codon present, ≥ 70 % of the model covered,
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>   400–1,100 amino acids; otherwise a fragment if ≥ 200 amino acids
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>      │
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>5  contamination checks (a failure removes the gene):
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>     5.1 reading frame   5.2 GC content   5.3 match to mitochondrial COI
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>     5.4 closer to MIDORI2 (cleaned in step 6) than to genes of the same GTDB family
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>   flags only: cross-phylum cluster; mitochondrion-like contig; duplicate copy
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>      │
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>6  cleaning of MIDORI2, once per sequence: records close to a gene are removed when
+<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>   the evidence says "bacterial" and nothing says "mitochondrial"; also isolated
+<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>   records and chimeras; others are listed; repeated with 5.4 until nothing changes
+<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>      │
+<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>7  final test on data not used to set the rules, and regression checks
+<a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>      │
+<a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>8  release: genes and fragments (FASTA), candidate table, MIDORI2 list, README,
+<a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>   scripts, SHA-256 sums  ──►  Zenodo
+</code></pre></div>
+<h2 id="why-a-bacterial-reference-is-needed">Why a bacterial reference is needed<a class="headerlink" href="#why-a-bacterial-reference-is-needed" title="Permanent link">¶</a></h2>
+<h3 id="bacterial-coi-homologues-in-coi-libraries">Bacterial COI homologues in COI libraries<a class="headerlink" href="#bacterial-coi-homologues-in-coi-libraries" title="Permanent link">¶</a></h3>
+<p>Subunit I of the heme-copper oxygen reductases is the catalytic subunit of the terminal
+oxidases of aerobic respiration. The enzymes form three families, A, B and C. Family A
+contains the mitochondrial enzyme and the aa3-type oxidases of many bacteria, and is split
+into subtypes A1 and A2 (Pereira et al. 2001). Heme-copper oxidases are widely distributed in
+Bacteria and Archaea (Sousa et al. 2012), and many genomes carry several of them. The
+bacterial genes are known as <em>ctaD</em> or <em>coxA</em> (aa3-type cytochrome c oxidase), <em>cyoB</em>
+(bo3-type quinol oxidase), <em>qoxB</em> (aa3-600 quinol oxidase) and <em>ccoN</em> (cbb3-type oxidase,
+family C). COI is not a general marker for bacteria; <em>Wolbachia</em> is the exception: <em>coxA</em> is
+one of the five loci of its multilocus sequence typing scheme (Baldo et al. 2006), and Nowak
+et al. (2026) use insect COI barcode data to survey <em>Wolbachia</em> strains.</p>
+<p>COI primers bind the bacterial genes because the primer sites lie in conserved parts of the
+protein. The table gives the share of genomes with a family-A (aa3-like) gene in which each
+primer matches perfectly.</p>
+<table>
+<thead>
+<tr>
+<th>Primer</th>
+<th>Nowak et al. (2026, preprint): 59,318 RefSeq genomes, 36.8 % with an aa3-like gene</th>
+<th>Development sample (weighted to GTDB)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>jgHCO2198 (reverse, Leray pairs)</td>
+<td>79.8 %</td>
+<td>78.0 %</td>
+</tr>
+<tr>
+<td>BR2 (reverse)</td>
+<td>70.6 %</td>
+<td>64.6 %</td>
+</tr>
+<tr>
+<td>BF3 (forward)</td>
+<td>1.9 %</td>
+<td>1.4 %</td>
+</tr>
+</tbody>
+</table>
+<p>The reverse primers bind widely; the forward primer decides which bacteria amplify. A product
+forms only when both primers bind, so an in-silico PCR on the development sample counted a
+genome as amplified when both primers bind its DNA, facing each other, with the expected
+insert (418, 313 and 205 bp for the three pairs, ± 30 bp), at most one mismatch per primer,
+none in the last two bases at the 3′ end, and no insertions or deletions. The tests of B &gt; E
+below use every product with up to three mismatches, to include more distant amplicons.</p>
+<table>
+<thead>
+<tr>
+<th>Primer pair</th>
+<th><em>Wolbachia</em> (56 genomes)</th>
+<th>other Rickettsiales (429 genomes)</th>
+<th>all bacteria (weighted to GTDB)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BF3/BR2</td>
+<td>93 %</td>
+<td>25 %</td>
+<td>3.2 %</td>
+</tr>
+<tr>
+<td>Leray-XT</td>
+<td>70 %</td>
+<td>15 %</td>
+<td>0.2 %</td>
+</tr>
+<tr>
+<td>fwhF2/fwhR2n</td>
+<td>0 %</td>
+<td>0.5 %</td>
+<td>0 %</td>
+</tr>
+</tbody>
+</table>
+<p>Each value is the share of genomes in the group that give a PCR product. BF3/BR2, for example,
+gives a product in 52 of the 56 <em>Wolbachia</em> genomes, but in only about 3 of every 100
+bacterial species. How much of a library is bacterial depends on the sample:</p>
+<table>
+<thead>
+<tr>
+<th>Sample</th>
+<th>Bacterial share</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>water eDNA, UK estuarine and coastal sites</td>
+<td>45.8 % of Leray-XT reads, 55 % of the reads of a fish-targeted, less degenerate pair, had a bacterial best hit in NCBI nt</td>
+<td>Collins et al. 2019</td>
+</tr>
+<tr>
+<td>single insects, 7,901 BF3/BR2 libraries</td>
+<td><em>Wolbachia</em> COI in 35.1 % of libraries, median 1.8 % of the reads where present</td>
+<td>Nowak et al. 2026</td>
+</tr>
+<tr>
+<td>insect specimens, 1.09 million Sanger barcode traces</td>
+<td><em>Wolbachia</em> in 0.16 %</td>
+<td>Smith et al. 2012</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Safeguard of a eukaryote-only reference</th>
+<th>Why it fails for bacterial sequences</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>top rank</td>
+<td>MIDORI2 has Eukaryota in every record, so SINTAX (Edgar 2016) reports it with support 1.00 for any sequence</td>
+</tr>
+<tr>
+<td>Metazoa filter</td>
+<td>with a kingdom rank from MIDORI2's taxonomy files, SINTAX assigned 42–69 % of the bacterial in-silico PCR amplicons, and 94–100 % of the <em>Wolbachia</em> amplicons, to Metazoa with confidence ≥ 0.8</td>
+</tr>
+<tr>
+<td>pseudogene filter</td>
+<td>it rejects TAA or TAG in frame (the invertebrate mitochondrial stops), which a gene of a table-11 bacterium, as almost all are, does not contain</td>
+</tr>
+<tr>
+<td>clean reference</td>
+<td>MIDORI2 is built from the eukaryotic divisions of GenBank (Leray et al. 2022), so bacterial sequences submitted under a eukaryote's name enter it: with the development genes alone, 132 records of GB273 were ≥ 90 % identical to a bacterial gene</td>
+</tr>
+</tbody>
+</table>
+<p>With a reference made only of eukaryotic records, none of these safeguards recognises a
+bacterial sequence.</p>
+<h3 id="how-other-tools-handle-it">How other tools handle it<a class="headerlink" href="#how-other-tools-handle-it" title="Permanent link">¶</a></h3>
+<p>COI tools handle non-target sequences in two ways: bacteria in the reference, or a
+eukaryote-oriented reference with similarity limits or taxonomic filters. The table gives the
+approach and the bacterial content or limits of each tool.</p>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Approach</th>
+<th>Bacterial content, limits and handling</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CO1 Classifier (Porter &amp; Hajibabaei 2018), used with MetaWorks (Porter &amp; Hajibabaei 2022)</td>
+<td>bacteria in the reference</td>
+<td>"bacterial outgroup sequences were added", selection not documented; version 5.1.0: 262 bacterial of 2,216,547 records, 229 of them <em>Wolbachia</em> barcode-region records; RDP classifier (Wang et al. 2007), since 5.0.0 also SINTAX and BLAST; with pseudogene filtering on, MetaWorks keeps only ESVs (its term for ASVs) assigned to the target group (Arthropoda in the shipped configuration)</td>
+</tr>
+<tr>
+<td>COInr (Meglécz 2023)</td>
+<td>bacteria in the reference</td>
+<td>all cellular organisms, origin taken at face value; release of 3 May 2026: 9,775 bacterial sequences from 970 genera, 9,454 from BOLD; VTAM and mkLTG point to files of the release of 6 May 2022, not counted here</td>
+</tr>
+<tr>
+<td>MJOLNIR (db_COI_MBPK, Wangensteen et al. 2018; DUFA)</td>
+<td>bacteria in the reference</td>
+<td>some prokaryotes, mostly Rickettsiales; MJOLNIR3 removes by default the MOTUs (clusters of similar sequences) assigned to prokaryotes, the original MJOLNIR does not</td>
+</tr>
+<tr>
+<td>DARN (Zafeiropoulos et al. 2021)</td>
+<td>placement on a reference tree</td>
+<td>463 bacterial and 21 archaeal consensus sequences, built from 3,917 BOLD and 9,154 genome-derived (PF00115) bacterial sequences and 217 archaeal ones; in the authors' mock test BLAST assigned all bacterial sequences to eukaryotes, placement recognised all</td>
+</tr>
+<tr>
+<td>study-specific MIDORI (Nowak et al. 2026)</td>
+<td>bacteria in the reference</td>
+<td>alphaproteobacterial sequences added to MIDORI release GB239</td>
+</tr>
+<tr>
+<td>BOLD</td>
+<td>contaminant check</td>
+<td>up to version 3, uploads were checked against contaminants including <em>Wolbachia</em> (Smith et al. 2012); no description found for version 5</td>
+</tr>
+<tr>
+<td>VTAM (González et al. 2023)</td>
+<td>identity steps</td>
+<td>lowest group holding ≥ 90 % of the BLAST hits, from 100 % down to 70 %; groups defined at ≤ 80 % "not very robust"</td>
+</tr>
+<tr>
+<td>eKOI (González-Miguéns et al. 2025)</td>
+<td>identity limit</td>
+<td>ASVs below 84 % ignored in the re-analysis of 15 datasets, to be applied with caution</td>
+</tr>
+<tr>
+<td>Anacapa BLCA (Curd et al. 2019)</td>
+<td>identity limit</td>
+<td>hits of at least 80 %</td>
+</tr>
+<tr>
+<td>BOLDigger3 3.0.3 (Buchner &amp; Leese 2020)</td>
+<td>rank limited by identity</td>
+<td>97, 95, 90, 85 and 75 % from species to class; 50 % for phylum</td>
+</tr>
+<tr>
+<td>apscale-blast 2.0.6</td>
+<td>rank limited by identity</td>
+<td>98, 95, 90, 87 and 85 % from species to class</td>
+</tr>
+<tr>
+<td>nf-core/ampliseq 3.0.0 (Straub et al. 2020)</td>
+<td>identity limit and filters</td>
+<td>MIDORI2 CO1 for DADA2 and a VSEARCH consensus classifier (90 %, full query coverage); optional codon filter; name-based exclusion of mitochondria and chloroplasts</td>
+</tr>
+<tr>
+<td>BGE Bioscan workflow (BF3/BR2)</td>
+<td>taxonomic filter</td>
+<td>SINTAX against BOLDistilled; keeps ASVs assigned to Animalia, and to a class, at confidence ≥ 0.8</td>
+</tr>
+</tbody>
+</table>
+<p>With a eukaryote-oriented reference and an identity limit or a taxonomic filter (VTAM to the
+BGE Bioscan workflow in the table), a bacterial ASV below the lowest limit stays unassigned;
+above it, it is assigned to a eukaryotic group at the rank its identity allows; where only the
+target group is kept, it is removed unless assigned to that group. No published measurement of
+how often each case occurs for bacterial ASVs was found, nor a study comparing the approaches.</p>
+<h3 id="what-metaflux-does-and-why">What MetaFlux does, and why<a class="headerlink" href="#what-metaflux-does-and-why" title="Permanent link">¶</a></h3>
+<p>For every ASV, MetaFlux measures two identities: B, to the closest gene of the bacterial set,
+and E, to the closest record of MIDORI2. The ASV counts as bacterial when B &gt; E; there is no
+fixed identity limit.</p>
+<p>The rule was chosen on test sequences whose origin is known, and on the hard case of real data:
+sequences whose close relatives are missing from the references.</p>
+<ul>
+<li><strong>Bacterial test sequences:</strong> the COI amplicons the three primer pairs would produce from the
+  development genomes (in-silico PCR). The genomes were split into two halves by species, and
+  each half served as the bacterial reference for the other, so no amplicon could find its own
+  species; the test was repeated with the split by genus.</li>
+<li><strong>Eukaryotic test sequences:</strong> real MIDORI2 COI records, each compared with MIDORI2 after
+  every record of its own species was removed, then of its genus, family and order.</li>
+</ul>
+<p>The final test (step 7) repeats these measurements on genomes and records not used to set the
+rule.</p>
+<table>
+<thead>
+<tr>
+<th>Primer pair</th>
+<th>Identity limit needed to catch 95 % of bacterial amplicons</th>
+<th>Genuine animal sequences lost at that limit (family missing from MIDORI2)</th>
+<th>Bacterial amplicons recognised by B &gt; E</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BF3/BR2</td>
+<td>83 %</td>
+<td>36 %</td>
+<td>96 %</td>
+</tr>
+<tr>
+<td>Leray-XT</td>
+<td>89 %</td>
+<td>72 %</td>
+<td>91 %</td>
+</tr>
+<tr>
+<td>fwhF2/fwhR2n</td>
+<td>95 %</td>
+<td>87 %</td>
+<td>85 %</td>
+</tr>
+</tbody>
+</table>
+<p>The first three columns show that no identity limit separates bacteria from eukaryotes:
+bacterial amplicons and eukaryotes whose relatives are missing fall in the same range of
+identities to MIDORI2. The last column shows the comparison B &gt; E, which recognised 94 % of the
+bacterial amplicons pooled and 97 % of the <em>Wolbachia</em> amplicons. Of the genuine animal
+sequences, it moved none when their species or genus was missing from MIDORI2, 0.04 % when
+their family and 0.14 % when their order was missing. Two simpler variants were weaker or added
+nothing:</p>
+<ul>
+<li>A one-sided screen removing any ASV at least 78 % identical to a bacterial amplicon, the
+  lowest limit that removed no eukaryote (highest eukaryotic identity 77.6 %, once two genomes
+  with eukaryotic contamination were left out), recognised 71 % of the bacterial amplicons.</li>
+<li>Bacterial sequences added to the SINTAX reference pulled none of 4,560 eukaryotic test
+  sequences into Bacteria, but added at most 0.6 percentage points to the share recognised by
+  B &gt; E. MetaFlux does not add them.</li>
+</ul>
+<h2 id="the-build-step-by-step">The build, step by step<a class="headerlink" href="#the-build-step-by-step" title="Permanent link">¶</a></h2>
+<h3 id="step-0-source-of-the-bacterial-sequences">Step 0. Source of the bacterial sequences<a class="headerlink" href="#step-0-source-of-the-bacterial-sequences" title="Permanent link">¶</a></h3>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>For</th>
+<th>Against</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>bacterial records labelled COI in GenBank or BOLD (COInr, CO1 Classifier)</td>
+<td>ready to use</td>
+<td>labels from submitters, some wrong (two BOLD "Alphaproteobacteria" are fly COI: 94–97 % to fly records, GC 31–37 %); few lineages (<em>Wolbachia</em> 229 of 262 in the CO1 Classifier; Actinomycetes and Alphaproteobacteria three quarters of COInr's)</td>
+</tr>
+<tr>
+<td>in-silico PCR products cut from genomes</td>
+<td>close to what the primers amplify</td>
+<td>tied to the primer pairs of the build</td>
+</tr>
+<tr>
+<td>whole genes predicted in genomes (used in part by DARN)</td>
+<td>every subunit-I gene, independent of primers, with the genome's taxonomy</td>
+<td>MAGs (metagenome-assembled genomes) cut genes at contig ends and can contain foreign contigs</td>
+</tr>
+</tbody>
+</table>
+<p>Each row is a source considered, with its advantage and its drawback. MetaFlux uses the
+third, from GTDB: one taxonomy, a representative per species, and GTDB's own gene predictions,
+used as they are. Only species representatives are used:
+with the species left out of the bacterial reference, the development tests still recognised
+94 % of the bacterial amplicons (78 % with the genus left out), so the other 700,000 genomes of
+the release would multiply the size of the set with little gain. Step 4 deals with cut genes
+in MAGs, step 5 with contamination.</p>
+<h3 id="step-1-integrity-and-translation">Step 1. Integrity and translation<a class="headerlink" href="#step-1-integrity-and-translation" title="Permanent link">¶</a></h3>
+<p>The gene file and the metadata are checked against GTDB's MD5 sums, and the number of genes of
+each genome must equal its protein count in the metadata (a genome that fails is left out and
+listed). The build translates the DNA genes itself rather than downloading GTDB's protein file
+(another 123 GB), so protein and DNA always come from the same record. The genetic code must
+then be worked out per genome: GTDB predicts some lineages, mainly Mycoplasmatales (GTDB phylum
+Bacillota_I), with table 4 (TGA codes for tryptophan), but the table it used is not in the
+release files, and the metadata give NCBI's table only, none for 92,894 of the 189,801
+bacterial representatives.</p>
+<p>Under table 11 no predicted gene can contain TGA in frame, so a genome is translated with
+table 4 when more than 1 % of its genes with a start and a stop codon (<code>partial=00</code>) contain an
+in-frame TGA before the stop codon. In R232 this assigned 918 of the 199,923 genomes to table
+4; for 137 genomes the inferred table differs from NCBI's. "Mollicutes use table 4" would have
+been wrong for 11 development genomes, and the coding-density rule of GTDB-Tk disagreed with
+GTDB's table for 2 of 3,785. None of the 15 development genomes predicted with table 4 carried
+a candidate gene.</p>
+<h3 id="step-2-finding-subunit-i-genes">Step 2. Finding subunit-I genes<a class="headerlink" href="#step-2-finding-subunit-i-genes" title="Permanent link">¶</a></h3>
+<p>All proteins are searched with HMMER <code>hmmsearch</code> and the Pfam model PF00115 (Pfam 38.2;
+Paysan-Lafosse et al. 2025) at its gathering threshold (34.8 bits), the score above which Pfam's
+curators count a protein as a family member; PF00115 covers subunit I of all three oxidase
+families and the nitric oxide reductases. COX2, COX3 and cytochrome b models are searched only
+to describe each contig (step 5). The table gives the alternatives tested and not used.</p>
+<table>
+<thead>
+<tr>
+<th>Alternative</th>
+<th>Why not used for selection</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>family-A motif <code>W.[FW]GHPEV[YF]....P</code></td>
+<td>finds only subtype A1; missed the 476 A2-type genes of the development sample, among them every cyanobacterial aa3 oxidase</td>
+</tr>
+<tr>
+<td>TIGRFAM models per oxidase type, at their trusted cutoffs</td>
+<td>too strict: left 758 whole family-A genes without a label, holding 143 of the 1,239 in-silico PCR products in kept genes; used only for labels (step 3)</td>
+</tr>
+<tr>
+<td>RefSeq gene annotations</td>
+<td>depend on the pipeline: NCBI names its copy of PF00115 "cbb3-type cytochrome c oxidase subunit I", so family-B genes carry that name</td>
+</tr>
+</tbody>
+</table>
+<h3 id="step-3-oxidase-or-not-and-which-family">Step 3. Oxidase or not, and which family<a class="headerlink" href="#step-3-oxidase-or-not-and-which-family" title="Permanent link">¶</a></h3>
+<p>A protein can match PF00115 without being an oxidase subunit I: in the development sample,
+249 of the 4,304 genes that passed all other checks (5.8 %) failed the oxidase rule below (193
+with two or more ligand histidines replaced, 56 below 100 bits), and no in-silico PCR product
+lay in them. Each hit is aligned to PF00115 together with human COX1 (GenBank HQ713447.1),
+which gives the alignment columns their usual residue numbers (identical to bovine numbering
+at these positions).</p>
+<table>
+<thead>
+<tr>
+<th>Bovine position</th>
+<th>Role</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>His61, His378</td>
+<td>ligands of heme a</td>
+<td>oxidase</td>
+</tr>
+<tr>
+<td>His376</td>
+<td>ligand of heme a3</td>
+<td>oxidase</td>
+</tr>
+<tr>
+<td>His240, His290, His291</td>
+<td>ligands of CuB</td>
+<td>oxidase</td>
+</tr>
+<tr>
+<td>Tyr244</td>
+<td>cross-linked to His240 (helix VI)</td>
+<td>family A</td>
+</tr>
+<tr>
+<td>Glu242</td>
+<td>proton channel, motif <code>XGHPEV</code></td>
+<td>subtype A1</td>
+</tr>
+<tr>
+<td>Tyr238, Ser239</td>
+<td>motif <code>YSHPXV</code>, replacing the A1 glutamate</td>
+<td>subtype A2</td>
+</tr>
+</tbody>
+</table>
+<p>An oxidase scores at least 100 bits and has at most one histidine replaced (a gap is not a
+replacement), because one alignment can misplace a residue in a divergent sequence. Family A
+and its subtypes are defined by the residues in the table (Pereira et al. 2001). The type label
+comes from TIGRFAM and NCBIfam models of NCBI hmm_PGAP 20.0 (Li et al. 2021; parameters table).</p>
+<p>Families B and C (C carries its cross-linked tyrosine on helix VII) and the nitric oxide
+reductases (no cross-linked tyrosine) remain "family not assigned" unless a TIGRFAM model names
+them (Sousa et al. 2011). All oxidase genes are kept: family A held every development PCR
+product, but other primers or bacteria may amplify families B or C; a family-A-only set would
+be about 40 % as large; and the other genes cannot raise B above E, because a eukaryotic COI
+amplicon is far less similar to them than to MIDORI2.</p>
+<h3 id="step-4-whole-genes-and-fragments">Step 4. Whole genes and fragments<a class="headerlink" href="#step-4-whole-genes-and-fragments" title="Permanent link">¶</a></h3>
+<p>A gene counts as whole if it has a start and a stop codon (<code>partial=00</code>), covers at least
+70 % of the PF00115 model (all domain hits together, so that a broken alignment is measured as
+one), and is 400–1,100 amino acids long. Development whole genes had a median of 555 amino
+acids; the range includes the subunit I–III fusions of some haloarchaea, <em>Thermus</em> and
+<em>Deinococcus</em> (517–901 amino acids) and two haloarchaeal genes of 1,007 and 1,065; the upper
+limit catches predictions that run on into a neighbouring gene.</p>
+<p>A gene that is not whole is kept as a fragment, in a separate file, if it has at least 200
+amino acids; in R232 this includes 51 oxidase genes longer than 1,100 amino acids. The primers
+amplify only 200–420 bp of a gene of about 1,600 bp, so a fragment covering that region works
+as well as a whole gene; in development, 5.9 % of the PCR products lay only in fragments,
+mostly from MAGs of uncultured lineages. Fragments are kept apart because they show only part
+of the residues of step 3. Shorter pieces carry too little sequence for step 5; the shortest
+fragment holding a PCR product had 253 amino acids. MetaFlux uses both files to compute B.</p>
+<p>Whole genes and fragments held 1,239 of the 1,259 development PCR products (98.4 %); of the
+other 20, five came from contigs of eukaryotic origin, five lay across a gene split in two,
+and ten lay in genes broken by a frameshift or an internal stop codon.</p>
+<h3 id="step-5-contamination-checks">Step 5. Contamination checks<a class="headerlink" href="#step-5-contamination-checks" title="Permanent link">¶</a></h3>
+<p>GTDB admits a genome only if CheckM (Parks et al. 2015) and CheckM2 (Chklovski et al. 2023)
+estimate completeness ≥ 50 %, contamination &lt; 5 % and a quality score ≥ 50 (Parks et al.
+2026); one foreign contig is below what such estimates detect, so every candidate gene is
+tested. Contig GC and length are estimated from the contig's genes (same GC verdict as the
+contig sequence for all 5,060 development candidates). The table gives the four checks.</p>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>The gene is removed when</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>5.1 reading frame</td>
+<td>its length is not a multiple of 3, or it has an internal stop under the table of step 1</td>
+<td>a gene that cannot be translated as one protein under the genetic code of step 1 is broken, or that code does not fit it; no R232 candidate failed the check</td>
+</tr>
+<tr>
+<td>5.2 GC content</td>
+<td>the GC of the gene or of its contig differs from the genome's by more than 0.15</td>
+<td>largest difference of a genuine development gene: 0.132; a thraustochytrid-like COX1 in a planctomycete MAG (gene 0.39, genome 0.66) fails</td>
+</tr>
+<tr>
+<td>5.3 match to mitochondrial COI</td>
+<td>it is at least 90 % identical, over 80 % of the shorter sequence, to a certainly mitochondrial MIDORI2 record</td>
+<td>genuine bacterial genes reached at most 85.4 %; a copepod COI in a bacterial MAG is 99.5 % identical to a mitochondrial record</td>
+</tr>
+<tr>
+<td>5.4 closer to eukaryotes</td>
+<td>E ≥ 80 % and E &gt; B_other (see below)</td>
+<td>a eukaryotic sequence binned into a MAG is closer to MIDORI2 than to any bacterial gene</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Certainly mitochondrial</strong> records have no reading frame open under the bacterial code
+  (each frame has at least two TAA, TAG or TGA), at least two in-frame TGA, and TGA at least as
+  often as TGG, which a table-11 bacterial gene cannot have. A looser definition admitted two
+  bacterial records filed as a fish and a planthopper, which then rejected 19 genuine genes.
+  2,904,469 of the 3,213,682 records of MIDORI2 GB273 (UNIQ NUC_SP, incomplete names such as
+  "sp." included) qualify; chimeric records (step 6) do not count. Coverage is measured on the
+  shorter sequence because many records are barcodes of about 650 bp. In R232, check 5.3
+  removed no gene.</li>
+<li><strong>Check 5.4</strong> runs after step 6, on MIDORI2 without the records removed there, so that a
+  bacterial record filed under an animal's name cannot make a genuine gene look eukaryotic.
+  E counts every record that is not removed, as MetaFlux's E does, but only over hits of at
+  least 300 columns (MetaFlux instead requires a hit to cover 80 % of the ASV); B_other is
+  the best identity to a partner gene (below). A failing gene is removed if
+  it is a fragment or its GC differs from the genome's by more than 0.08; otherwise it is
+  marked "review" and also left out, so that no manual decision enters the build. In R232, 100
+  genes had an E of at least 80 %: check 5.4 removed 12 and left out 9 for review and 6 under
+  the partner rule (<code>left_out:5.4_partner_rule</code>).</li>
+<li><strong>In the development sample</strong> check 5.4 failed three candidates: the thraustochytrid gene of
+  check 5.2 (80.1 % to <em>Aurantiochytrium</em>), a 55-amino-acid fungal piece in a <em>Rickettsia</em> MAG
+  (89.3 % to <em>Phialocephala</em>), and a 274-amino-acid <em>Polaromonas</em> fragment probably removed
+  wrongly, through MF319222.1, a record filed as the clam <em>Corbicula fluminea</em> that is probably
+  bacterial itself (GC 0.64, one TGA).</li>
+</ul>
+<p>An animal or fungal COI binned into a bacterial MAG is mostly removed before any check: its
+TGA codons are stops under table 11, so at most short reading frames below the 200-amino-acid
+floor are predicted (none at a copepod COI, 55 amino acids at a fungal COX1 in development).</p>
+<p><strong>How identity is computed.</strong> Identities in steps 5 and 6 and in MetaFlux are identical
+A/C/G/T columns divided by all aligned columns of the VSEARCH alignment, end gaps left out,
+internal gaps counted as differences, and columns with N or another ambiguity code left out.
+VSEARCH's own identity counts N and compatible ambiguity codes as matches; about 9 % of MIDORI2
+records contain ambiguity codes, and in development VSEARCH's value was inflated for 8–15 % of
+the bacterial amplicons (one archaeal amplicon appeared 100 % identical to an insect record,
+52.8 % over A/C/G/T). Because incompatible codes count as mismatches, the searched copies of
+MIDORI2 have every ambiguity code replaced by N (53,877 records carry codes other than N), so a
+search cut-off cannot lose a hit; the final test and MetaFlux use the original sequences.</p>
+<p>Three observations are recorded as flags and do not remove a gene:</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Meaning</th>
+<th>In R232</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>cross-phylum cluster</td>
+<td>clusters at 95 % with genes of another phylum, as one contaminant binned into MAGs of several lineages would; B is not affected, but the reported bacterial lineage can be wrong</td>
+<td>522 kept genes</td>
+</tr>
+<tr>
+<td>mitochondrion-like contig</td>
+<td>contig shorter than 20 kb that also carries cytochrome b and COX2 or COX3; bacterial bc1–oxidase operons trigger it too (37 development genes, all bacterial)</td>
+<td>2,247 genes</td>
+</tr>
+<tr>
+<td>duplicate copy</td>
+<td>two whole genes of the same genome at least 99 % identical, as in a duplicated contig</td>
+<td>373 kept genes</td>
+</tr>
+</tbody>
+</table>
+<h4 id="searches-against-midori2">Searches against MIDORI2<a class="headerlink" href="#searches-against-midori2" title="Permanent link">¶</a></h4>
+<p>VSEARCH tries long records first, so a search that keeps only the first few hits of each
+gene misses close short records. The build therefore searches in both directions, and again
+wherever a search stopped at its limit:</p>
+<table>
+<thead>
+<tr>
+<th>Search</th>
+<th>What it covers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>reverse search</td>
+<td>every MIDORI2 record against the genes that passed check 5.2 (16 accepted, 128 rejected candidates)</td>
+</tr>
+<tr>
+<td>deeper searches</td>
+<td>records with 0–15 hits again with no accept limit (1,024 rejected); records that filled 16 slots again with no limit</td>
+</tr>
+<tr>
+<td>records rich in N</td>
+<td>the 1,762 records with more than 20 % non-A/C/G/T, searched on their own; 2 had a hit of at least 77 %</td>
+</tr>
+<tr>
+<td>genes near a decision</td>
+<td>genes within 3 points of a decision, again with no limit against MIDORI2 and the other genes; 186 in the first round, no outcome changed, no new gene in the second</td>
+</tr>
+<tr>
+<td>merging</td>
+<td>each gene–record pair decided on its best alignment; 88,644 of the 142,580 pairs were found only by the new searches</td>
+</tr>
+</tbody>
+</table>
+<p>On 400 GB273 records with 1–15 hits in the first search, the searches still missed 12 of
+1,056 pairs at ≥ 78 %, 2 of 445 at ≥ 80 %, and none of 425 at ≥ 80 % over at least 300
+columns; no gene's best identity changed. Every search and its settings are in the README.</p>
+<h4 id="length-floor-of-the-80-level">Length floor of the 80 % level<a class="headerlink" href="#length-floor-of-the-80-level" title="Permanent link">¶</a></h4>
+<p>A MIDORI2 hit counts at the 80 % level only with at least 300 counted columns (A/C/G/T columns
+and internal gaps): for E, for the certainly mitochondrial identity used as gene evidence, and
+for records examined below 90 % in step 6, but not for check 5.3 or records examined at 90 %.
+In R232, 740 genes had a best hit of at least 80 % that was shorter.</p>
+<table>
+<thead>
+<tr>
+<th>Outcome without the floor</th>
+<th>Outcome with the floor</th>
+<th>Genes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>left out for review (5.4)</td>
+<td>pass</td>
+<td>128</td>
+</tr>
+<tr>
+<td>removed (5.4)</td>
+<td>pass</td>
+<td>24</td>
+</tr>
+<tr>
+<td>left out by the partner rule (5.4)</td>
+<td>pass</td>
+<td>4</td>
+</tr>
+</tbody>
+</table>
+<p>Each row counts genes whose outcome the floor changes, with the same B_other and the same
+cleaned MIDORI2.</p>
+<h4 id="partner-rule">Partner rule<a class="headerlink" href="#partner-rule" title="Permanent link">¶</a></h4>
+<p>B_other counts only a gene of another genome of the same GTDB family (the name exactly,
+suffixes included) that passes check 5.4 itself, so that copies of one contaminant in MAGs
+of different families cannot vouch for each other (three genes close to the mitochondrial
+COX1 of the green alga <em>Ostreococcus tauri</em> would otherwise pass as each other's partners);
+copies in MAGs of the same family still can (see
+<a href="#limitations-open-issues-and-possible-improvements">Limitations</a>). Because a failing gene can take away
+another gene's partner, step 6 and check 5.4 are repeated until nothing changes (2 passes in
+R232). A gene that fails only because of this rule is left out as <code>left_out:5.4_partner_rule</code>:
+in R232 those three (<code>GB_GCA_002726005.1|PBRS01000001.1_23</code>,
+<code>GB_GCA_963999645.1|CAXEUY010000032.1_4</code>, <code>GB_GCA_002700775.1|PAEL01000127.1_2</code>) and <code>GB_GCA_043746065.1|JAYTRS010000187.1_6</code>,
+<code>GB_GCA_043776615.1|JAYVRC010000321.1_1</code> and <code>GB_GCA_913031655.1|CAJWFY010000134.1_4</code>.</p>
+<h3 id="step-6-cleaning-midori2">Step 6. Cleaning MIDORI2<a class="headerlink" href="#step-6-cleaning-midori2" title="Permanent link">¶</a></h3>
+<p>The genes that pass checks 5.1–5.3 are compared with every record of MIDORI2 GB273 (UNIQ
+NUC_SP, which contains every record of the NUC variant). Genuine COI and its bacterial
+homologues are never very close (in development, no eukaryotic sequence was more than 77.6 %
+identical to a bacterial gene), so a record at least 90 % identical to a gene is either a
+bacterial sequence under a eukaryote's name, or the gene is a eukaryotic sequence binned into a
+bacterial genome. Records 80–90 % identical are examined too, under the conditions below. Two
+independent lines of evidence say which side is misfiled:</p>
+<table>
+<thead>
+<tr>
+<th>Evidence</th>
+<th>Bacterial</th>
+<th>Mitochondrial</th>
+<th>None</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the gene's relatives</td>
+<td>closest partner gene (step 5) ≥ 80 % and at least as close as the closest certainly mitochondrial record</td>
+<td>a certainly mitochondrial record ≥ 80 % (over ≥ 300 columns) and closer than any partner gene</td>
+<td>neither</td>
+</tr>
+<tr>
+<td>the record's tryptophan codons</td>
+<td>likelihood ratio ≥ 20 for a bacterial gene</td>
+<td>likelihood ratio ≥ 20 for genuine COI of its lineage</td>
+<td>fewer than 5 tryptophan codons, no lineage share, or a lineage whose mitochondria read TGA as a stop</td>
+</tr>
+</tbody>
+</table>
+<p>Each row gives the conditions under which a line of evidence says bacterial, mitochondrial or nothing. In a
+bacterial gene every tryptophan is TGG, while mitochondria that read TGA as tryptophan use it
+at very different rates (94 % of tryptophan codons in insect records, 21 % in mushrooms, 15 % in
+the liver-fluke family Fasciolidae), so the codons are compared with the TGA share of the
+record's own genus or family (parameters table); 20 is the level Kass and Raftery (1995) call
+strong. Taxa without a mitochondrial code take that of the nearest ancestor (5,565 records;
+5,562 then read TGA as tryptophan). TGA is a stop in the mitochondria of plants, brown algae,
+oomycetes, diatoms, chrysophytes, and green algae such as <em>Micromonas</em>.</p>
+<p><strong>Decision.</strong> A record is removed when the gene's evidence is bacterial, from a gene that passes
+check 5.4, and neither the gene nor the codons say mitochondrial; otherwise it is listed, and
+check 5.4 judges the gene with the record still in MIDORI2. Codons never remove a record on
+their own, because a missing TGA is no evidence in lineages that rarely use TGA; they can only
+prevent a removal. The gene's evidence is needed besides the codons, because codons alone
+would leave bacterial records in MIDORI2, and a single bacterial record left there can
+make check 5.4 reject many genes of its bacterium: MF319222.1 (one TGA among six tryptophan
+codons, 97.9 % identical to a <em>Paenacidovorax</em> gene) made 22 genes of Burkholderiales fail.</p>
+<table>
+<thead>
+<tr>
+<th>Records</th>
+<th>Matched gene</th>
+<th>Evidence</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>six of <em>Rhizoctonia</em>, <em>Ganoderma</em> and <em>Fomes</em> (basidiomycete fungi), 91–98 %</td>
+<td>MAG of a soil archaeon (Nitrososphaeraceae); in fact the first exon of a fungal COX1 read into the open reading frame of its group I intron (two LAGLIDADG motifs, Pfam PF00961); the closest record, KC352446.1, is that intron frame alone, filed as COI</td>
+<td>codons: none (lineages use TGA for 1–5 % of tryptophan codons); gene: no relative in another genome</td>
+<td>listed; check 5.4 removes the gene</td>
+</tr>
+<tr>
+<td>carrion beetle <em>Calosilpha brunnicollis</em>, one TGA among seven tryptophan codons, 96.8 %</td>
+<td><em>Aquirickettsiella</em>, a bacterial pathogen of arthropods</td>
+<td>gene: same-family relative, bacterial; codons: the genus uses TGA for almost every tryptophan codon, they agree</td>
+<td>removed</td>
+</tr>
+<tr>
+<td>three <em>Dinobryon pediforme</em> (chrysophyte), 99.3–99.6 %</td>
+<td>MAG of the Paracaedibacterales, alphaproteobacteria that include endosymbionts of protists</td>
+<td>codons: none (TGA is a stop); gene: same-family relative, bacterial</td>
+<td>removed</td>
+</tr>
+<tr>
+<td><em>Fasciola hepatica</em> (liver fluke), 96.0 %</td>
+<td><em>Neorickettsia findlayensis</em>, an endosymbiont of trematodes, with relatives in two other <em>Neorickettsia</em> genomes (89–90 %)</td>
+<td>codons: none (rare TGA); gene: bacterial</td>
+<td>removed</td>
+</tr>
+</tbody>
+</table>
+<p>Each row is an example from the R232 build: the records, the gene they match, the two lines of
+evidence and the decision. The fungal row shows a gene removed instead of the records.</p>
+<p>In R232, 446 sequences (498 records) were examined: 141 at ≥ 90 % identity to a gene that
+passed check 5.3 and 305 at 80–90 %. 187 sequences (236 records) were removed and 261
+sequences (264 records) listed.</p>
+<table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>Reason</th>
+<th>Sequences</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>removed</td>
+<td>gene looks bacterial</td>
+<td>154</td>
+</tr>
+<tr>
+<td>removed</td>
+<td>gene looks bacterial; codons agree</td>
+<td>26</td>
+</tr>
+<tr>
+<td>removed</td>
+<td>no MIDORI2 relative (isolation line)</td>
+<td>4</td>
+</tr>
+<tr>
+<td>removed</td>
+<td>chimera (window scan)</td>
+<td>3</td>
+</tr>
+<tr>
+<td>listed</td>
+<td>gene looks mitochondrial</td>
+<td>239</td>
+</tr>
+<tr>
+<td>listed</td>
+<td>no evidence either way</td>
+<td>15</td>
+</tr>
+<tr>
+<td>listed</td>
+<td>codons look mitochondrial</td>
+<td>7</td>
+</tr>
+</tbody>
+</table>
+<p>Counts are per sequence and include the chimeric records found by the window scan (below). Of
+the removed sequences, 123 were examined at ≥ 90 % and 61 at 80–90 %; the other 3 are the
+chimeras. Of the 956 genes behind these decisions, 932 look bacterial, 6 mitochondrial and 18
+give no evidence. MIDORI2 itself already excludes 2,215 GenBank records found mislabelled at
+the order, class or phylum level (Leray et al. 2019, 2022); bacterial sequences submitted under
+the host's name are the separate problem this step addresses.</p>
+<h4 id="records-8090-identical-and-the-lineage-guard">Records 80–90 % identical, and the lineage guard<a class="headerlink" href="#records-8090-identical-and-the-lineage-guard" title="Permanent link">¶</a></h4>
+<p>A bacterial record 80–90 % identical to the gene of its own bacterium can make that gene fail
+check 5.4. Records 80–90 % identical, over at least 300 columns, to a gene that passed check
+5.3 are therefore examined when the record's lineage reads TGA as tryptophan. Genuine COI can
+reach 80 % identity to a bacterial gene in some lineages, and where TGA is rare the codons
+cannot prevent a wrong removal; the <strong>lineage guard</strong> therefore skips records whose lineage
+uses TGA for less than 0.05 of its tryptophan codons (the family's share, otherwise the
+genus's; a record whose share is unknown is examined). In R232, 421 sequences were candidates
+at 80–90 %; the guard left out 116 and 305 were examined.</p>
+<table>
+<thead>
+<tr>
+<th>Family of the record</th>
+<th>Sequences left out by the guard</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pleurotaceae (oyster mushrooms)</td>
+<td>42</td>
+</tr>
+<tr>
+<td>Boletaceae (boletes)</td>
+<td>34</td>
+</tr>
+<tr>
+<td>Peronosporaceae (oomycetes)</td>
+<td>24</td>
+</tr>
+<tr>
+<td>Bacillariaceae (diatoms)</td>
+<td>10</td>
+</tr>
+<tr>
+<td>Naviculaceae (diatoms)</td>
+<td>3</td>
+</tr>
+<tr>
+<td>Ceratobasidiaceae (fungi)</td>
+<td>2</td>
+</tr>
+<tr>
+<td>Sarcophytidae (soft corals)</td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+<p>All the families left out use TGA rarely or not at all. On the release, records kept in
+MIDORI2 and genes that pass with bacterial evidence form 695 pairs at ≥ 80 % over at least 300
+columns, between 27 records and 73 genes: 692 pairs with raphidophyte records
+(Raphidophyceae) and 2 with a green-algal record (Picocystophyceae), both of mitochondrial
+code 1 and so not examined, and 1 with a sponge record (Demospongiae), examined and listed.</p>
+<h4 id="isolation-line">Isolation line<a class="headerlink" href="#isolation-line" title="Permanent link">¶</a></h4>
+<p>A bacterial record without TGA, 80–90 % identical to a gene with no partner gene, gives no
+evidence on either side; left in MIDORI2 it would make its gene fail check 5.4, and MetaFlux
+would report the bacterium under the record's eukaryotic name. A genuine COI record usually has
+relatives in MIDORI2. An examined record is therefore removed when no other MIDORI2 record
+reaches 75 % identity to it, confirmed by a search with no limits, and it is at least 80 %
+identical to a released gene, unless its codons or one of its genes look mitochondrial (full
+rule in the parameters table).</p>
+<p>In R232, 12 sequences had no MIDORI2 relative of at least 75 %. Four were removed only through
+this line: AF120671.1 (filed as the shipworm <em>Bankia carinata</em>), HQ198594.1 (the amphipod
+<em>Gammarus komareki</em>), MF743154.1 (a water flea, Daphniidae) and MK308055.1 (the comb jelly
+<em>Beroe ovata</em>). The genes they matched are among those the regression checks expect to be
+kept (step 7).</p>
+<h4 id="chimeric-records">Chimeric records<a class="headerlink" href="#chimeric-records" title="Permanent link">¶</a></h4>
+<p>Some animal COI records in MIDORI2 carry a stretch of the COI homologue of an endosymbiont such
+as <em>Wolbachia</em> or <em>Tisiphia</em>, while the rest reads TGA as tryptophan; such a record can pass as
+certainly mitochondrial.</p>
+<ul>
+<li><strong>Chimera screen.</strong> Every gene–record alignment is scanned in windows of 300 columns; a
+  certainly mitochondrial record with one window at ≥ 90 % and another below 80 % is chimeric,
+  as is one ≥ 90 % identical to a record removed in step 6. Chimeric records are not used as
+  certainly mitochondrial evidence.</li>
+<li><strong>Chimera rule.</strong> A record with such an alignment is removed when its best window is ≥ 95 %
+  identical to a released gene that is not on a mitochondrion-like contig, the whole record is
+  below 90 % identical to that gene, and the window carries no in-frame TGA while the rest of
+  the record does (full rule in the parameters table). Left in MIDORI2, such a record hides the endosymbiont:
+  its ASV matches the stretch as closely as the bacterial gene and stays among the animal
+  ASVs. Other chimeric certainly mitochondrial records stay in MIDORI2 and are listed.</li>
+</ul>
+<p>In R232 the window scan flagged EF518436.1 (filed as the ant <em>Pheidole truncula</em>, <em>Wolbachia</em>
+stretch) and KM679400.1 (<em>Mycetophila lunata</em>, <em>Tisiphia</em> stretch). The chimera rule removed
+both and GU446981.1 (<em>Clastoptera proteus</em>, a stretch 96.0 % identical to a <em>Rickettsia</em>
+gene). The scan sees only alignments above the search cut-off (75 % for the forward search
+against certainly mitochondrial records, 77 % for the others), so a chimera with a smaller
+bacterial stretch is caught only through a removed record ≥ 90 % identical to it; on GB273 the
+two chimeras were reported just above the cut-off (EF518436.1 by 0.0–0.4 points, KM679400.1 by
+1.3–2.5 points).</p>
+<h4 id="removal-by-sequence">Removal by sequence<a class="headerlink" href="#removal-by-sequence" title="Permanent link">¶</a></h4>
+<p>Step 6 decides once per sequence, identified by the SHA-1 of the sequence in upper case, so
+identical records filed under different names are removed or listed together. Of the 2,997,664
+distinct sequences of GB273, 100,255 are carried by two or more records (316,273 records); 52
+rows of the list are identical copies, listed with the decision of their sequence. MetaFlux
+removes by sequence in the same way, so the MIDORI2 it prepares equals the cleaned MIDORI2 of
+the build: 3,213,446 records.</p>
+<h4 id="built-in-stops">Built-in stops<a class="headerlink" href="#built-in-stops" title="Permanent link">¶</a></h4>
+<p>The build stops instead of releasing contradictory decisions, for example a gene whose E is
+below a listed record paired with it, or a removed record without a released gene at its
+examination level; the five stops are in the parameters table. No stop was reached.</p>
+<h4 id="sensitivity-of-step-6-and-check-54">Sensitivity of step 6 and check 5.4<a class="headerlink" href="#sensitivity-of-step-6-and-check-54" title="Permanent link">¶</a></h4>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Value</th>
+<th>Moved to</th>
+<th>Genes</th>
+<th>Records</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>5.3 mitochondrial match (%)</td>
+<td>90</td>
+<td>88</td>
+<td>3</td>
+<td>136</td>
+</tr>
+<tr>
+<td></td>
+<td></td>
+<td>92</td>
+<td>0 (lower bound)</td>
+<td>0</td>
+</tr>
+<tr>
+<td>5.4 closer to eukaryotes (%)</td>
+<td>80</td>
+<td>78</td>
+<td>≥ 18</td>
+<td>0</td>
+</tr>
+<tr>
+<td></td>
+<td></td>
+<td>82</td>
+<td>9</td>
+<td>0</td>
+</tr>
+<tr>
+<td>5.4 GC limit</td>
+<td>0.08</td>
+<td>0.06</td>
+<td>1</td>
+<td>0</td>
+</tr>
+<tr>
+<td></td>
+<td></td>
+<td>0.10</td>
+<td>1</td>
+<td>0</td>
+</tr>
+<tr>
+<td>records examined from (%, any lineage)</td>
+<td>90</td>
+<td>88</td>
+<td>0</td>
+<td>≥ 6</td>
+</tr>
+<tr>
+<td></td>
+<td></td>
+<td>92</td>
+<td>3</td>
+<td>2</td>
+</tr>
+<tr>
+<td>records examined from, below 90 (%)</td>
+<td>80</td>
+<td>78</td>
+<td>0</td>
+<td>≥ 1,284</td>
+</tr>
+<tr>
+<td></td>
+<td></td>
+<td>82</td>
+<td>4</td>
+<td>121</td>
+</tr>
+<tr>
+<td>records below 90 % examined</td>
+<td>yes</td>
+<td>no</td>
+<td>34</td>
+<td>315</td>
+</tr>
+<tr>
+<td>lineage guard (TGA share)</td>
+<td>0.05</td>
+<td>0</td>
+<td>0</td>
+<td>122</td>
+</tr>
+<tr>
+<td></td>
+<td></td>
+<td>0.10</td>
+<td>4</td>
+<td>7</td>
+</tr>
+<tr>
+<td>length floor of the 80 % level (columns)</td>
+<td>300</td>
+<td>200</td>
+<td>4</td>
+<td>25</td>
+</tr>
+<tr>
+<td></td>
+<td></td>
+<td>400</td>
+<td>0</td>
+<td>173</td>
+</tr>
+<tr>
+<td>gene-evidence identity (%)</td>
+<td>80</td>
+<td>78</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td></td>
+<td></td>
+<td>82</td>
+<td>4</td>
+<td>5</td>
+</tr>
+<tr>
+<td>codon error rate</td>
+<td>0.01</td>
+<td>0.003 or 0.03</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>likelihood-ratio threshold</td>
+<td>20</td>
+<td>10 or 50</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>tryptophan codons per lineage</td>
+<td>200</td>
+<td>100</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td></td>
+<td></td>
+<td>500</td>
+<td>0</td>
+<td>41</td>
+</tr>
+<tr>
+<td>tryptophan codons per record</td>
+<td>5</td>
+<td>3</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td></td>
+<td></td>
+<td>10</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>partner rank</td>
+<td>family</td>
+<td>order</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td></td>
+<td></td>
+<td>any genome</td>
+<td>6</td>
+<td>0</td>
+</tr>
+<tr>
+<td>isolation line</td>
+<td>on</td>
+<td>off</td>
+<td>4</td>
+<td>6</td>
+</tr>
+<tr>
+<td>isolation limit (%)</td>
+<td>75</td>
+<td>73</td>
+<td>1</td>
+<td>1</td>
+</tr>
+<tr>
+<td></td>
+<td></td>
+<td>77</td>
+<td>0</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>Each row moves one setting and runs the rules of step 6 and check 5.4 again on the hits of the
+build; "Genes" counts genes whose outcome changes, "Records" MIDORI2 records whose decision
+changes. A count marked ≥ or "lower bound" may be higher, because the searches do not fully
+cover the moved value. No codon setting changes a gene's outcome; the largest changes come from
+the examination below 90 % (34 genes and 315 records when switched off, at least 1,284 records
+at 78 %).</p>
+<h3 id="step-7-final-test">Step 7. Final test<a class="headerlink" href="#step-7-final-test" title="Permanent link">¶</a></h3>
+<p>The final test asks how the set handles bacteria and eukaryotes that the references do not
+contain, on genomes and MIDORI2 records not used to set any rule. It searches at the depth
+MetaFlux uses (256 accepted and 2,048 rejected
+candidates, <code>--id 0.5</code>, whole genes and fragments searched separately), comparing B and E
+unrounded. The rules were fixed before the test, except the chimera rule of step 6, after
+which step 6 and the final test were run again.</p>
+<h4 id="bacterial-amplicons">Bacterial amplicons<a class="headerlink" href="#bacterial-amplicons" title="Permanent link">¶</a></h4>
+<ul>
+<li><strong>Test genomes.</strong> 3,476 R232 species representatives not in the development sample, chosen
+  with the development design and a new seed: all 176 such Rickettsiales (4 of them
+  <em>Wolbachia</em>), 3,000 other bacteria drawn per phylum, and 300 archaea.</li>
+<li><strong>In-silico PCR.</strong> As in development, but with up to three mismatches per primer, on purpose
+  permissive to get more and more distant amplicons. It runs on GTDB's predicted genes; in
+  development this missed only products in genes broken by a frameshift or internal stop (10
+  of 1,259, 0.8 %). Products with an intact reading frame under the bacterial code are the
+  queries: 936 from 738 genomes (803 BF3/BR2, 102 Leray-XT, 31 fwhF2/fwhR2n), 181 of them with
+  at most one mismatch per primer. 928 of the 936 come from subtype A1.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Genomes</th>
+<th>BF3/BR2</th>
+<th>Leray-XT</th>
+<th>fwhF2/fwhR2n</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><em>Wolbachia</em> (4)</td>
+<td>4 (4)</td>
+<td>4 (4)</td>
+<td>3 (0)</td>
+</tr>
+<tr>
+<td>other Rickettsiales (172)</td>
+<td>72 (45)</td>
+<td>73 (31)</td>
+<td>25 (0)</td>
+</tr>
+<tr>
+<td>other bacteria (3,000)</td>
+<td>610 (86)</td>
+<td>17 (3)</td>
+<td>3 (0)</td>
+</tr>
+<tr>
+<td>archaea (300)</td>
+<td>7 (1)</td>
+<td>0</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>Each cell is the number of genomes giving a product with up to three mismatches per primer; in
+brackets, with at most one. With at most one mismatch, BF3/BR2 amplifies 86 of the 3,000 other
+bacteria (2.9 %), close to the 3.2 % of the development table.</p>
+<p>Every test genome is in the set, so its amplicon would find itself at 100 %. B is therefore
+computed without the genes of the amplicon's own species and, in a second run, its genus, and a
+record removed in step 6 whose closest gene belongs to that species (or genus) is put back for
+E. Measured is the share of amplicons with B &gt; E, which MetaFlux would recognise as bacterial.</p>
+<h4 id="eukaryotic-sequences">Eukaryotic sequences<a class="headerlink" href="#eukaryotic-sequences" title="Permanent link">¶</a></h4>
+<p>The test draws MIDORI2 GB273 records not used during development, up to 250 taxa per group
+(arthropods, chordates, other animals, other eukaryotes), at four levels: 1,000 queries at
+species, 1,000 at genus, 858 at family and 478 at order level. The 3,336 queries come from
+3,245 distinct records, because 87 records serve at more than one level. Each query is cut to
+the inserts of the three primer pairs (10,008 inserts). For each
+insert, every record of its own species (genus, family or order) is left out of MIDORI2, and B
+is computed against the whole set. Measured is the share with B &gt; E: genuine eukaryotes that
+MetaFlux would wrongly move to the bacterial table.</p>
+<h4 id="known-contaminants">Known contaminants<a class="headerlink" href="#known-contaminants" title="Permanent link">¶</a></h4>
+<p>The three contaminants found during development (step 5: the thraustochytrid-like COX1 in a
+planctomycete MAG, the copepod COI in a bacterial MAG and the 55-amino-acid fungal COX1 piece
+in a <em>Rickettsia</em> MAG) must still stay out of the set; unlike the other tests, this one uses
+development data.</p>
+<h4 id="release-criteria-and-results">Release criteria and results<a class="headerlink" href="#release-criteria-and-results" title="Permanent link">¶</a></h4>
+<p>The criteria, fixed before the test, are a recognised share, with the species left out, of at
+least 90 % for BF3/BR2, 85 % for Leray-XT and 80 % for fwhF2/fwhR2n, and at most 0.5 % of
+eukaryotic sequences moved at each of the four levels. All criteria were met.</p>
+<table>
+<thead>
+<tr>
+<th>Bacterial amplicons recognised (B &gt; E)</th>
+<th>species left out</th>
+<th>genus left out</th>
+<th>development (species left out)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>all (936)</td>
+<td>98.4 %</td>
+<td>95.7 %</td>
+<td>94 %</td>
+</tr>
+<tr>
+<td>BF3/BR2 (803)</td>
+<td>99.9 %</td>
+<td>98.8 %</td>
+<td>96 %</td>
+</tr>
+<tr>
+<td>Leray-XT (102)</td>
+<td>87.3 %</td>
+<td>77.5 %</td>
+<td>91 %</td>
+</tr>
+<tr>
+<td>fwhF2/fwhR2n (31)</td>
+<td>96.8 %</td>
+<td>77.4 %</td>
+<td>85 %</td>
+</tr>
+<tr>
+<td><em>Wolbachia</em> (11)</td>
+<td>72.7 %</td>
+<td>0 %</td>
+<td>97 %</td>
+</tr>
+<tr>
+<td>other Rickettsiales (178)</td>
+<td>93.3 %</td>
+<td>85.4 %</td>
+<td></td>
+</tr>
+<tr>
+<td>at most 1 mismatch per primer (181)</td>
+<td>94.5 %</td>
+<td>87.8 %</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>Each value is the share of bacterial amplicons with B &gt; E, with the amplicon's species or genus
+left out of the set; the last column gives the share measured during development.</p>
+<ul>
+<li><strong>Eukaryotic sequences moved to the bacterial side:</strong> 0.03 % with the species left out (1
+  insert of 3,000), 0 % with the genus, 0.08 % with the family (2 of 2,574) and 0 % with the
+  order left out (1,434 inserts). All three are far from both
+  references (E 58.5–71.2 %, B 59.9–73.2 %).</li>
+<li><strong>Known contaminants:</strong> all three stay out of the set.</li>
+<li><strong>The <em>Wolbachia</em> figures rest on 11 amplicons from four genomes.</strong> The three missed come
+  from <em>Wolbachia</em> sp964277405, whose own <em>coxA</em> is in MIDORI2 under the pseudoscorpion
+  <em>Neobisium carcinoides</em>; step 6 removes that record, but the test puts it back, and with the
+  species left out the closest bacterial gene is less close than the record. With the genus
+  left out, every <em>Wolbachia</em> record of MIDORI2 comes back and no <em>Wolbachia</em> amplicon wins, as
+  in development (0.7 %): a <em>Wolbachia</em> lineage missing from the set is recognised only if
+  MIDORI2 holds no record of it under an animal's name.</li>
+</ul>
+<h4 id="regression-checks">Regression checks<a class="headerlink" href="#regression-checks" title="Permanent link">¶</a></h4>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>eleven gene–record pairs the searches must find, among them KF697361.1 with <code>GB_GCA_004211595.1|SEDO01000025.1_7</code> (92.2 % over 578 columns) and pairs only the deeper searches find</td>
+<td>all present, within 0.5 points of the expected identity</td>
+</tr>
+<tr>
+<td>the 299 chrysophyte and synurophyte records the build does not remove, each against the cleaned MIDORI2 without itself and against the release</td>
+<td>none with B &gt; E; 1 with B and E below 70 % (no assignment possible)</td>
+</tr>
+<tr>
+<td>eukaryotic test records of the final test</td>
+<td>none removed, by record ID or by sequence</td>
+</tr>
+<tr>
+<td>37 records where genuine COI is close to bacterial genes (27 of them <em>Chattonella</em>, a raphidophyte)</td>
+<td>all stay in MIDORI2; the 72 genes at 80.2–82.2 % to them (69 Pelagibacteraceae) all pass</td>
+</tr>
+<tr>
+<td>16 genes named in advance as genuine, among them those of the isolation line</td>
+<td>all kept</td>
+</tr>
+</tbody>
+</table>
+<p>Each row is a check run with the final test, and its result; all passed. Any rule changed after
+this test makes a new version.</p>
+<h3 id="step-8-release-files">Step 8. Release files<a class="headerlink" href="#step-8-release-files" title="Permanent link">¶</a></h3>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>bacterial_cox1_gtdb-r232.v2.fasta.gz</code></td>
+<td>whole genes that pass all checks; DNA; SINTAX headers</td>
+</tr>
+<tr>
+<td><code>bacterial_cox1_gtdb-r232.v2_fragments.fasta.gz</code></td>
+<td>fragments of at least 200 amino acids that pass all checks</td>
+</tr>
+<tr>
+<td><code>bacterial_cox1_gtdb-r232.v2_metadata.tsv.gz</code></td>
+<td>every candidate gene: genome, lineage, coordinates, scores, residues, family, type, the outcome of every check, E, B_other and the searches that found them, flags and verdict</td>
+</tr>
+<tr>
+<td><code>bacterial_cox1_gtdb-r232.v2_midori2_gb273_records.tsv</code></td>
+<td>the MIDORI2 GB273 records examined in step 6 and the chimeric records, one row per record: the matching gene, the decision (removed or listed) and its reason, the SHA-1 of the sequence (<code>sequence_sha1</code>) and the SHA-256 of the MIDORI2 file (<code>midori2_file_sha256</code>)</td>
+</tr>
+<tr>
+<td><code>README.md</code></td>
+<td>inputs and their checksums, tool and model versions, every VSEARCH search with its settings, the rules of step 6, counts per step, built-in stops, sensitivity of the counts to the thresholds, results of the final test and the regression checks</td>
+</tr>
+<tr>
+<td><code>scripts.zip</code>, <code>environment.yaml</code>, <code>environment_explicit.txt</code>, <code>hmm_models.md5</code></td>
+<td>build scripts as they were run, with unit tests; the conda environment, also with its exact packages; MD5 sums of the nine HMM models; to rebuild the release from the same inputs</td>
+</tr>
+<tr>
+<td><code>SHA256SUMS</code></td>
+<td>checksums of all files</td>
+</tr>
+</tbody>
+</table>
+<p>Each FASTA header carries the gene ID, the GTDB accession, the family and type label and the
+GTDB taxonomy, for example:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>&gt;RS_GCF_000008385.1|NC_006833.1_429;family=A1;type=aa3_caa3;tax=d:Bacteria,p:Pseudomonadota,c:Alphaproteobacteria,o:Rickettsiales,f:Anaplasmataceae,g:Wolbachia,s:Wolbachia_sp000008385
+</code></pre></div>
+<p>The release is named after the GTDB release and a build number (<code>gtdb-r232.v2</code>). A later GTDB
+release, or any change of a rule, produces a new version under the same Zenodo concept DOI
+(10.5281/zenodo.23820759). MetaFlux pins the version DOI and the SHA-256 of the files it
+downloads. The <code>.gz</code> files are written without a time stamp, so a rebuild with the same content
+gives the same SHA-256. The steps up to check 5.2 reuse the outputs of version 1 of the set,
+whose scripts and inputs for those steps are unchanged. If you use
+the set, cite the release by its version DOI, together with GTDB (Parks et al. 2026) and
+MIDORI2 (Leray et al. 2022).</p>
+<h3 id="parameters">Parameters<a class="headerlink" href="#parameters" title="Permanent link">¶</a></h3>
+<p>The table lists the inputs and every threshold of the set, step by step.</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Parameter</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>GTDB gene file</td>
+<td><code>gtdb_proteins_nt_reps_r232.tar.gz</code>, 187 GB (174 GiB), MD5 <code>bd0117f737be1fea6819365f2375c048</code></td>
+</tr>
+<tr>
+<td>0</td>
+<td>MIDORI2</td>
+<td>GB273, <code>MIDORI2_UNIQ_NUC_SP_GB273_CO1_SINTAX.fasta.gz</code>, version DOI 10.5281/zenodo.22685701</td>
+</tr>
+<tr>
+<td>0</td>
+<td>HMMs</td>
+<td>Pfam 38.2: PF00115.26, PF00116.27, PF00510.24, PF00033.25; NCBI hmm_PGAP 20.0: TIGR02891.1, TIGR02843.1, TIGR02882.1, TIGR00780.1, NF050116.1</td>
+</tr>
+<tr>
+<td>1</td>
+<td>genetic code</td>
+<td>table 11; table 4 if &gt; 1 % of the genes with <code>partial=00</code> contain an in-frame TGA before the stop codon</td>
+</tr>
+<tr>
+<td>2</td>
+<td>HMM search</td>
+<td><code>hmmsearch --cut_ga</code> (PF00115 gathering threshold 34.8 bits)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>oxidase</td>
+<td>PF00115 ≥ 100 bits and at most 1 of the 6 ligand histidines replaced</td>
+</tr>
+<tr>
+<td>3</td>
+<td>family A</td>
+<td>Tyr244 with Glu242 (A1) or with Tyr238 and Ser239 (A2)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>type label</td>
+<td>best model at its trusted cutoff (<code>--cut_tc</code>)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>whole gene</td>
+<td><code>partial=00</code>, model coverage ≥ 0.70 (all domain hits together), 400–1,100 amino acids</td>
+</tr>
+<tr>
+<td>4</td>
+<td>fragment</td>
+<td>not whole, ≥ 200 amino acids</td>
+</tr>
+<tr>
+<td>5.1</td>
+<td>reading frame</td>
+<td>length a multiple of 3, no internal stop codon</td>
+</tr>
+<tr>
+<td>5.2</td>
+<td>GC content</td>
+<td>gene and contig within 0.15 of the genome</td>
+</tr>
+<tr>
+<td>5.3</td>
+<td>mitochondrial match</td>
+<td>&lt; 90 % identity over ≥ 80 % of the shorter sequence to certainly mitochondrial MIDORI2 records</td>
+</tr>
+<tr>
+<td>5.3</td>
+<td>chimeric records</td>
+<td>not counted as certainly mitochondrial: a window of 300 columns ≥ 90 % and another &lt; 80 % to a gene, or ≥ 90 % to a removed record</td>
+</tr>
+<tr>
+<td>5.4</td>
+<td>closer to eukaryotes</td>
+<td>run after step 6, on the cleaned MIDORI2 (every record not removed counts); E ≥ 80 % over ≥ 300 columns and above B_other: removed if fragment or GC difference &gt; 0.08, otherwise "review" (left out)</td>
+</tr>
+<tr>
+<td>5.4</td>
+<td>partner rule</td>
+<td>B_other from genes of another genome of the same GTDB family that pass 5.4 themselves; step 6 and 5.4 repeated until nothing changes; a gene that fails only through this rule: <code>left_out:5.4_partner_rule</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td>flags</td>
+<td>cross-phylum cluster at 95 % (a gene joins the closest accepted cluster centre); mitochondrion-like contig &lt; 20 kb; duplicate copy ≥ 99 %</td>
+</tr>
+<tr>
+<td>5–6</td>
+<td>identity</td>
+<td>identical A/C/G/T columns / (A/C/G/T columns + internal gap columns); end gaps and ambiguity codes left out; VSEARCH 2.32.0 <code>--usearch_global</code>, coding strand only, settings in the README</td>
+</tr>
+<tr>
+<td>5–6</td>
+<td>searches</td>
+<td>gene → MIDORI2 (20 accepted, 200 rejected); MIDORI2 → genes (16, 128), again with no accept limit (1,024 rejected) for records with 0–15 hits and with no limit for records with 16; records with &gt; 20 % non-A/C/G/T searched on their own; genes within 3 points of a decision searched with no limit (at most 3 rounds); best alignment per gene–record pair</td>
+</tr>
+<tr>
+<td>5–6</td>
+<td>search copies of MIDORI2</td>
+<td>every ambiguity code replaced by N</td>
+</tr>
+<tr>
+<td>6</td>
+<td>MIDORI2 record examined</td>
+<td>≥ 90 % to a gene that passes 5.1–5.3; or 80–90 % over ≥ 300 columns when the record's lineage reads TGA as tryptophan and uses TGA for at least 0.05 of its tryptophan codons (family's share, otherwise genus's; examined when unknown)</td>
+</tr>
+<tr>
+<td>6</td>
+<td>unit of decision</td>
+<td>the sequence (SHA-1 of the sequence in upper case); every record of a removed sequence is removed</td>
+</tr>
+<tr>
+<td>6</td>
+<td>gene's evidence</td>
+<td>bacterial: closest partner gene (5.4) ≥ 80 % and at least as close as the closest certainly mitochondrial record; mitochondrial: certainly mitochondrial record ≥ 80 % over ≥ 300 columns and closer; otherwise none</td>
+</tr>
+<tr>
+<td>6</td>
+<td>record's evidence</td>
+<td>likelihood ratio of its TGA/TGG counts, bacterial gene (TGA error rate 0.01 per tryptophan codon) vs genuine COI (TGA share of its genus, otherwise its family, each with ≥ 200 tryptophan codons); ≥ 20 bacterial, ≤ 1/20 mitochondrial; none with fewer than 5 tryptophan codons, or where TGA is a mitochondrial stop (code inherited from the nearest ancestor when the taxid has none)</td>
+</tr>
+<tr>
+<td>6</td>
+<td>MIDORI2 record removed</td>
+<td>gene's evidence bacterial, from a gene that passes 5.4, and neither the gene nor the codons mitochondrial; never on codons alone; otherwise listed and kept</td>
+</tr>
+<tr>
+<td>6</td>
+<td>isolation line</td>
+<td>removed: closest other MIDORI2 record &lt; 75 % (identical copies aside; relatives over ≥ 300 columns or 80 % of a shorter record; confirmed by a search with no limits), ≥ 80 % over ≥ 300 columns to a gene that passes 5.4 and is not on a mitochondrion-like contig, codons and genes not mitochondrial</td>
+</tr>
+<tr>
+<td>6</td>
+<td>chimera rule</td>
+<td>removed: chimeric alignment, best window of 300 columns ≥ 95 % to a released gene not on a mitochondrion-like contig, whole alignment &lt; 90 %, in-frame TGA only outside the window (at least 1)</td>
+</tr>
+<tr>
+<td>6</td>
+<td>built-in stops</td>
+<td>E below a listed paired record; listed record ≥ 90 % to a released gene with B_other &lt; E; removed record without a released gene at its examination level; genes near a decision left unsearched; gene passing 5.3 only through a late chimera</td>
+</tr>
+<tr>
+<td>7</td>
+<td>release criteria</td>
+<td>species left out: ≥ 90 % (BF3/BR2), ≥ 85 % (Leray-XT), ≥ 80 % (fwhF2/fwhR2n) recognised; eukaryotes: ≤ 0.5 % moved at each level; searches at MetaFlux's depth (<code>--id 0.5</code>, 256 accepted, 2,048 rejected)</td>
+</tr>
+<tr>
+<td>README</td>
+<td>sensitivity</td>
+<td>verdict changes when each value moves: GC limits ± 0.02, fragment floor ± 50 amino acids, identity limits ± 2 points, model coverage ± 0.10, oxidase score ± 20 bits; step 6: error rate 0.003 and 0.03, likelihood-ratio threshold 10 and 50, 100 and 500 tryptophan codons per lineage, 3 and 10 per record, length floor 200 and 400 columns, lineage guard 0 and 0.10, isolation limit 73 and 77 %, partner rank order and any genome; records below 90 % and the isolation line switched off</td>
+</tr>
+</tbody>
+</table>
+<h2 id="copy-number">Copy number<a class="headerlink" href="#copy-number" title="Permanent link">¶</a></h2>
+<table>
+<thead>
+<tr>
+<th>Near-complete genomes (CheckM2 completeness ≥ 90 %, contamination ≤ 5 %)</th>
+<th>Development sample (weighted to GTDB)</th>
+<th>R232 (120,230 bacterial genomes)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>family A: carriers with one copy</td>
+<td>65 % (35 % with two to five)</td>
+<td>64 % of 71,675 carriers, up to nine</td>
+</tr>
+<tr>
+<td>family A in <em>Wolbachia</em></td>
+<td>all 51 carriers have one copy (99 % of other Rickettsiales)</td>
+<td>55 of 56 genomes have one copy, one has none</td>
+</tr>
+<tr>
+<td>all subunit-I genes: carriers with two or more</td>
+<td>69 %, up to nine</td>
+<td>67 % of 79,032 carriers, up to twelve</td>
+</tr>
+</tbody>
+</table>
+<p>Family A is mostly single-copy; all subunit-I genes together are mostly multi-copy, because
+many bacteria carry several oxidase types, and in 90 % of the multi-copy development genomes
+all copies are less than 80 % identical (distinct genes, not assembly artefacts). All copies
+that pass are kept: MetaFlux uses only the best match of each ASV, so extra copies give a
+bacterial ASV more chances to find a close relative without biasing the result.</p>
+<h2 id="limitations-open-issues-and-possible-improvements">Limitations, open issues and possible improvements<a class="headerlink" href="#limitations-open-issues-and-possible-improvements" title="Permanent link">¶</a></h2>
+<table>
+<thead>
+<tr>
+<th>Limitation</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>coverage of bacterial diversity</td>
+<td>the set contains what GTDB contains: with the genus left out, 95.7 % of the final-test amplicons were recognised (BF3/BR2 98.8 %, Leray-XT 77.5 %, fwhF2/fwhR2n 77.4 %; 98.4 % with only the species left out), and no <em>Wolbachia</em> amplicon, because MIDORI2 holds <em>Wolbachia</em> <em>coxA</em> under animal names; lineages without cultured or assembled members are not represented</td>
+</tr>
+<tr>
+<td>one genome per species</td>
+<td>an amplicon from a divergent strain should be recognised at least as often as one whose whole species is missing (94 % in development); not tested directly</td>
+</tr>
+<tr>
+<td>rules set on the data they apply to</td>
+<td>the residue rule of step 3, the 200-amino-acid floor, check 5.4 with its GC limit of 0.08 and the definition of certainly mitochondrial records were set on the development sample; the evidence rule of step 6 and the rules set later were fixed after looking at the R232 genes and GB273 records, so no independent data have tested them; the README reports the changes when each of twenty settings moves</td>
+</tr>
+<tr>
+<td>contaminants that can pass</td>
+<td>check 5.3 relies on TGA read as tryptophan, so contamination from plants, brown algae, oomycetes, diatoms or thraustochytrids meets only checks 5.2 and 5.4: a contaminant with a GC close to the genome's and no close MIDORI2 relative passes, and so does one in several MAGs of the same GTDB family, each copy being the other's partner</td>
+</tr>
+<tr>
+<td>bacterial records left in MIDORI2</td>
+<td>records of lineages GTDB lacks, below the examination levels of step 6, left out by the lineage guard, or with unclear evidence stay in MIDORI2 and in E (42 records whose codons look bacterial remain); such a record can make check 5.4 reject a genuine gene, as with the <em>Polaromonas</em> fragment in development</td>
+</tr>
+<tr>
+<td>genes left out</td>
+<td>the 9 genes marked "review" and the 6 left out by the partner rule may include genuine genes, leaving their lineages fewer genes on the bacterial side</td>
+</tr>
+<tr>
+<td>eukaryotes moved to the bacterial table</td>
+<td>in development, 0.04 % of animal sequences whose family, and 0.14 % of those whose order, was missing from MIDORI2; in groups MIDORI2 covers poorly, check that table before concluding that a group is absent</td>
+</tr>
+<tr>
+<td>family labels</td>
+<td>one alignment to the Pfam model; divergent sequences can be misaligned, and nitric oxide reductases are not separated from families B and C; the classifier of Sousa et al. (2011) is no longer available at the address given in the paper</td>
+</tr>
+<tr>
+<td>genetic codes</td>
+<td>the table GTDB used is inferred; lineages with code 25 (Gracilibacteria, Absconditabacteria; TGA read as glycine) are predicted under table 4 or 11: under 11 some genes are truncated or missing, under 4 TGA is translated as tryptophan</td>
+</tr>
+<tr>
+<td>the MIDORI2 list is a lower bound</td>
+<td>short records with few tryptophan codons, records whose gene has no partner and whose codons say nothing (unless the isolation line applies), and chimeras with a small bacterial stretch can be missed; mitochondrial sequences that are not COI, such as the intron reading frame of step 6, stay</td>
+</tr>
+<tr>
+<td>three primer pairs, shares of taxa</td>
+<td>recognition rates were measured for BF3/BR2, Leray-XT and fwhF2/fwhR2n only, as shares of genomes or sequences, not reads; a few abundant ASVs, often <em>Wolbachia</em>, can hold most bacterial reads</td>
+</tr>
+<tr>
+<td>what the set does not predict</td>
+<td>how much bacterial DNA a sample yields: the set tells whether an amplicon is bacterial, not how much of a library will be; that depends on primer mismatches, annealing temperature and target DNA, and off-target amplification is usually much larger in eDNA than in bulk animal tissue (Elbrecht et al. 2019; Collins et al. 2019)</td>
+</tr>
+</tbody>
+</table>
+<p>Each row names a limitation of the set or of its tests and what follows from it for a reader
+of MetaFlux results. Possible improvements: placement on a reference tree for ASVs far from
+both references, as DARN does; protein-level comparison for very divergent ASVs; a table of the
+bacterial lineages each common primer pair can amplify; more genomes per species; genomes
+outside GTDB, with genes predicted by Pyrodigal (Larralde 2022), tested to give the same
+predictions as the current Prodigal code (v2.6.3+31b300a) and faster; a curated classifier for
+the oxidase families; sharing the MIDORI2 list with the MIDORI2 maintainers.</p>
+<h2 id="related-pages">Related pages<a class="headerlink" href="#related-pages" title="Permanent link">¶</a></h2>
+<ul>
+<li><a href="../coi/">COI</a></li>
+<li><a href="../../taxon-filter/">Keeping and discarding taxa</a></li>
+<li><a href="../../../reference/output/">Output files</a></li>
+<li><a href="../../../about/citation/">Citation and references</a></li>
+</ul>
+<h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">¶</a></h2>
+<p>References cited on this page. The tools MetaFlux runs, and the references of the COI
+marker itself, are on <a href="../../../about/citation/">Citation and references</a>.</p>
+<ul>
+<li>Baldo, L., et al. (2006). Multilocus sequence typing system for the endosymbiont <em>Wolbachia
+  pipientis</em>. <em>Applied and Environmental Microbiology</em> 72:7098–7110.
+  doi:10.1128/AEM.00731-06</li>
+<li>Buchner, D., Leese, F. (2020). BOLDigger – a Python package to identify and organise
+  sequences with the Barcode of Life Data systems. <em>Metabarcoding and Metagenomics</em> 4:e53535.
+  doi:10.3897/mbmg.4.53535</li>
+<li>Chklovski, A., et al. (2023). CheckM2: a rapid, scalable and accurate tool for assessing
+  microbial genome quality using machine learning. <em>Nature Methods</em> 20:1203–1212.
+  doi:10.1038/s41592-023-01940-w</li>
+<li>Collins, R. A., et al. (2019). Non-specific amplification compromises environmental DNA
+  metabarcoding with COI. <em>Methods in Ecology and Evolution</em> 10:1985–2001.
+  doi:10.1111/2041-210X.13276</li>
+<li>Curd, E. E., et al. (2019). Anacapa Toolkit: an environmental DNA toolkit for processing
+  multilocus metabarcode datasets. <em>Methods in Ecology and Evolution</em> 10:1469–1475.
+  doi:10.1111/2041-210X.13214</li>
+<li>Eddy, S. R. (2011). Accelerated profile HMM searches. <em>PLoS Computational Biology</em>
+  7:e1002195. doi:10.1371/journal.pcbi.1002195</li>
+<li>Edgar, R. C. (2016). SINTAX: a simple non-Bayesian taxonomy classifier for 16S and ITS
+  sequences. <em>bioRxiv</em>. doi:10.1101/074161</li>
+<li>Elbrecht, V., et al. (2019). Validation of COI metabarcoding primers for terrestrial
+  arthropods. <em>PeerJ</em> 7:e7745. doi:10.7717/peerj.7745</li>
+<li>González, A., et al. (2023). VTAM: a robust pipeline for validating metabarcoding data using
+  controls. <em>Computational and Structural Biotechnology Journal</em> 21:1151–1156.
+  doi:10.1016/j.csbj.2023.01.034</li>
+<li>González-Miguéns, R., et al. (2025). A novel taxonomic database for eukaryotic mitochondrial
+  cytochrome oxidase subunit I gene (eKOI), with a focus on protists diversity. <em>Database</em>
+  2025:baaf057. doi:10.1093/database/baaf057</li>
+<li>Hyatt, D., et al. (2010). Prodigal: prokaryotic gene recognition and translation initiation
+  site identification. <em>BMC Bioinformatics</em> 11:119. doi:10.1186/1471-2105-11-119</li>
+<li>Kass, R. E., Raftery, A. E. (1995). Bayes factors. <em>Journal of the American Statistical
+  Association</em> 90:773–795. doi:10.1080/01621459.1995.10476572</li>
+<li>Larralde, M. (2022). Pyrodigal: Python bindings and interface to Prodigal, an efficient
+  method for gene prediction in prokaryotes. <em>Journal of Open Source Software</em> 7(72):4296.
+  doi:10.21105/joss.04296</li>
+<li>Leray, M., et al. (2019). GenBank is a reliable resource for 21st century biodiversity
+  research. <em>PNAS</em> 116:22651–22656. doi:10.1073/pnas.1911714116</li>
+<li>Leray, M., Knowlton, N., Machida, R. J. (2022). MIDORI2: a collection of quality controlled,
+  preformatted, and regularly updated reference databases for taxonomic assignment of
+  eukaryotic mitochondrial sequences. <em>Environmental DNA</em> 4:894–907. doi:10.1002/edn3.303</li>
+<li>Li, W., et al. (2021). RefSeq: expanding the Prokaryotic Genome Annotation Pipeline reach
+  with protein family model curation. <em>Nucleic Acids Research</em> 49(D1):D1020–D1028.
+  doi:10.1093/nar/gkaa1105</li>
+<li>Meglécz, E. (2023). COInr and mkCOInr: building and customizing a nonredundant barcoding
+  reference database from BOLD and NCBI using a semi-automated pipeline. <em>Molecular Ecology
+  Resources</em> 23:933–945. doi:10.1111/1755-0998.13756</li>
+<li>Nowak, K. H., Buczek, M., Marszałek, M., Prus-Frankowska, M., Valdivia, C., Deng, J.,
+  Shropshire, J. D., Łukasik, P. (2026). Insect COI barcoding data as an untapped resource for
+  surveying <em>Wolbachia</em> symbioses. <em>bioRxiv</em> (preprint, not peer reviewed).
+  doi:10.64898/2026.06.24.734267</li>
+<li>Parks, D. H., Imelfort, M., Skennerton, C. T., Hugenholtz, P., Tyson, G. W. (2015). CheckM:
+  assessing the quality of microbial genomes recovered from isolates, single cells, and
+  metagenomes. <em>Genome Research</em> 25:1043–1055. doi:10.1101/gr.186072.114</li>
+<li>Parks, D. H., Chaumeil, P.-A., Mussig, A. J., Rinke, C., Chuvochina, M., Hugenholtz, P.
+  (2026). GTDB release 10: a complete and systematic taxonomy for 715 230 bacterial and 17 245
+  archaeal genomes. <em>Nucleic Acids Research</em> 54(D1):D743–D754. doi:10.1093/nar/gkaf1040
+  (covers releases up to R10-RS226; R232 is release 11)</li>
+<li>Paysan-Lafosse, T., et al. (2025). The Pfam protein families database: embracing AI/ML.
+  <em>Nucleic Acids Research</em> 53(D1):D523–D534. doi:10.1093/nar/gkae997</li>
+<li>Pereira, M. M., Santana, M., Teixeira, M. (2001). A novel scenario for the evolution of
+  haem-copper oxygen reductases. <em>Biochimica et Biophysica Acta</em> 1505:185–208.
+  doi:10.1016/S0005-2728(01)00169-4</li>
+<li>Porter, T. M., Hajibabaei, M. (2018). Automated high throughput animal CO1 metabarcode
+  classification. <em>Scientific Reports</em> 8:4226. doi:10.1038/s41598-018-22505-4</li>
+<li>Porter, T. M., Hajibabaei, M. (2022). MetaWorks: a flexible, scalable bioinformatic pipeline
+  for high-throughput multi-marker biodiversity assessments. <em>PLoS ONE</em> 17:e0274260.
+  doi:10.1371/journal.pone.0274260</li>
+<li>Rognes, T., et al. (2016). VSEARCH: a versatile open source tool for metagenomics. <em>PeerJ</em>
+  4:e2584. doi:10.7717/peerj.2584</li>
+<li>Smith, M. A., et al. (2012). <em>Wolbachia</em> and DNA barcoding insects: patterns, potential, and
+  problems. <em>PLoS ONE</em> 7:e36514. doi:10.1371/journal.pone.0036514</li>
+<li>Sousa, F. L., et al. (2011). A bioinformatics classifier and database for heme-copper oxygen
+  reductases. <em>PLoS ONE</em> 6:e19117. doi:10.1371/journal.pone.0019117</li>
+<li>Sousa, F. L., et al. (2012). The superfamily of heme-copper oxygen reductases: types and
+  evolutionary considerations. <em>Biochimica et Biophysica Acta</em> 1817(4):629–637.
+  doi:10.1016/j.bbabio.2011.09.020</li>
+<li>Straub, D., et al. (2020). Interpretations of environmental microbial community studies are
+  biased by the selected 16S rRNA (gene) amplicon sequencing pipeline. <em>Frontiers in
+  Microbiology</em> 11:550420. doi:10.3389/fmicb.2020.550420</li>
+<li>Wang, Q., et al. (2007). Naïve Bayesian classifier for rapid assignment of rRNA sequences
+  into the new bacterial taxonomy. <em>Applied and Environmental Microbiology</em> 73:5261–5267.
+  doi:10.1128/AEM.00062-07</li>
+<li>Wangensteen, O. S., et al. (2018). DNA metabarcoding of littoral hard-bottom communities:
+  high diversity and database gaps revealed by two molecular markers. <em>PeerJ</em> 6:e4705.
+  doi:10.7717/peerj.4705</li>
+<li>Zafeiropoulos, H., et al. (2021). The Dark mAtteR iNvestigator (DARN) tool: getting to know
+  the known unknowns in COI amplicon data. <em>Metabarcoding and Metagenomics</em> 5:e69657.
+  doi:10.3897/mbmg.5.69657</li>
+<li>Web sources: BGE BioscanFlow COI chapter
+  (<a href="https://bioscanflow.readthedocs.io/en/latest/6bioinfo_COI.html">https://bioscanflow.readthedocs.io/en/latest/6bioinfo_COI.html</a>); MJOLNIR3
+  (<a href="https://github.com/adriantich/MJOLNIR3">https://github.com/adriantich/MJOLNIR3</a>); BOLDigger3
+  (<a href="https://github.com/DominikBuchner/BOLDigger3">https://github.com/DominikBuchner/BOLDigger3</a>); apscale-blast
+  (<a href="https://github.com/TillMacher/apscale_blast">https://github.com/TillMacher/apscale_blast</a>); Pfam models via InterPro
+  (<a href="https://www.ebi.ac.uk/interpro/">https://www.ebi.ac.uk/interpro/</a>); NCBI hmm_PGAP models (<a href="https://ftp.ncbi.nlm.nih.gov/hmm/">https://ftp.ncbi.nlm.nih.gov/hmm/</a>).</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden="">
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"></path></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.instant", "navigation.tracking", "navigation.sections", "navigation.top", "navigation.indexes", "toc.follow", "search.suggest", "search.highlight", "content.code.copy", "content.action.edit"], "search": "../../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+    
+  
+<script id="init-glightbox">const lightbox = GLightbox({"touchNavigation": true, "loop": false, "zoomable": true, "draggable": true, "openEffect": "zoom", "closeEffect": "zoom", "slideEffect": "slide"});
+document$.subscribe(()=>{ lightbox.reload(); });
+</script></body></html>
