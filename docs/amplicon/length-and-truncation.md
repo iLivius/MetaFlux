@@ -231,7 +231,7 @@ The log lists every sample's limit and the share of its reads left out:
 
 ```text
 [pick_trunclen] R1 read-length limit per sample: the length 95% of its reads reach, not counting reads shorter than 216 bp (half the expected amplicon length: a short off-target product, not the target)
-[pick_trunclen]   CABI-SG-cDNA-2.1_R1_stripped: 281 bp (40.13% of its reads are shorter than 216 bp and were left out)
+[pick_trunclen]   soil01_R1_stripped: 281 bp (40.13% of its reads are shorter than 216 bp and were left out)
 ```
 
 !!! warning "There is no value that disables this gate"
