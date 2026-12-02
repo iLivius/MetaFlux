@@ -1,0 +1,189 @@
+Config file config/config.yaml is extended by additional config specified via the command line.
+[MetaFlux] note: amplicon.dada2.learn_errors.max_flat_rounds (20) is not smaller than max_consist (2), so the early stop can never act: it needs more than 20 rounds. Lower max_flat_rounds, or set it to 0 to switch the early stop off.
+[MetaFlux] organelle filter: on — ASVs that Metaxa2 calls mitochondria or chloroplast are removed
+[MetaFlux] 16S reference: SILVA 144 (silva_other: verbatim; trainset silva_nr99_v144_toGenus_7rank_other-verbatim_trainset.fa.gz)
+[MetaFlux v2.6.1] mode=amplicon, input=local, 6 sample(s) in /scrubbed/scrubbed/MetaFlux_run/16S_input
+Assuming unrestricted shared filesystem usage.
+Falling back to greedy scheduler because no ILP solver is found (you have to install pulp and either coincbc or glpk).
+
+SNAKEMAKE
+=========
+  Date: 2026-11-04 18:50:37
+  Workflow ID: 02b904ce-b256-4308-9e40-62963a3569ed
+  Platform: Linux-scrubbed-x86_64
+  Host: scrubbed
+  User: scrubbed
+  Snakemake version: 9.23.1
+  Python version: 3.13.13 | packaged by conda-forge | (main, Apr  8 2026, 02:00:33) [GCC 14.3.0]
+  Command: /scrubbed/snakemake/bin/snakemake --cores 4 --use-conda --conda-prefix /scrubbed/MetaFlux_1.0.0/.snakemake/conda --configfile /scrubbed/stops_and_binned/configs/a_16S_cap2.yaml
+  Snakefile: /scrubbed/MetaFlux/workflow/Snakefile
+  Base directory: /scrubbed/stops_and_binned/MetaFlux/workflow
+  Run directory: /scrubbed/validation/stops_and_binned/MetaFlux
+  Working directory: /scrubbed/validation/stops_and_binned/MetaFlux
+  Config file(s): [PosixPath('/scrubbed/stops_and_binned/configs/a_16S_cap2.yaml'), 'config/config.yaml']
+  Config MD5: 0a59ca082f9a3a6fb45df719bb64a5bd
+
+Building DAG of jobs...
+Using shell: /usr/bin/bash
+Provided cores: 4
+Rules claiming more threads will be scaled down.
+Job stats:
+job                         count
+------------------------  -------
+amplicon_probe                  1
+convert_silva_train             1
+count_reads_raw                 1
+falco                          48
+link_reads                     12
+revcomp_primers                 1
+rm_phix                         6
+convert_silva_sintax            1
+count_reads_nophix              1
+trim_primers                    6
+check_taxonomy_reference        1
+count_reads_stripped            1
+dada_quality_plots              1
+pick_trunclen                   1
+dada_filter                     6
+choose_error_model              1
+learn_errors                    1
+error_model_report              1
+check_error_model               1
+multiqc                         1
+dada_seqtab                     1
+target_extract                  1
+dada_length_filter              1
+assign_taxonomy                 1
+aggregate_read_counts           1
+phylo_input                     1
+phylo_qc                        1
+all                             1
+total                         101
+
+    resources: tmpdir=/tmp, mem_mb=16000, mem=16 GB, mem_mib=15259
+Fontconfig warning: using without calling FcInit()
+[Wed Nov  4 19:00:37 2026]
+Finished jobid: 91 (Rule: error_model_report)
+91 of 101 steps (90%) done
+Select jobs to execute...
+Execute 2 jobs...
+
+[Wed Nov  4 19:00:37 2026]
+localrule multiqc:
+    input: /scrubbed/falco/WTB12_R1_raw/fastqc_data.txt, /scrubbed/falco/WTB12_R2_raw/fastqc_data.txt, /scrubbed/falco/WTB4_R1_raw/fastqc_data.txt, /scrubbed/falco/WTB4_R2_raw/fastqc_data.txt, /scrubbed/falco/WTBP3_R1_raw/fastqc_data.txt, /scrubbed/falco/WTBP3_R2_raw/fastqc_data.txt, /scrubbed/falco/WTBP9_R1_raw/fastqc_data.txt, /scrubbed/falco/WTBP9_R2_raw/fastqc_data.txt, /scrubbed/falco/WTN12_R1_raw/fastqc_data.txt, /scrubbed/falco/WTN12_R2_raw/fastqc_data.txt, /scrubbed/falco/WTN9_R1_raw/fastqc_data.txt, /scrubbed/falco/WTN9_R2_raw/fastqc_data.txt, /scrubbed/falco/WTB12_R1_nophix/fastqc_data.txt, /scrubbed/falco/WTB12_R2_nophix/fastqc_data.txt, /scrubbed/falco/WTB4_R1_nophix/fastqc_data.txt, /scrubbed/falco/WTB4_R2_nophix/fastqc_data.txt, /scrubbed/falco/WTBP3_R1_nophix/fastqc_data.txt, /scrubbed/falco/WTBP3_R2_nophix/fastqc_data.txt, /scrubbed/falco/WTBP9_R1_nophix/fastqc_data.txt, /scrubbed/falco/WTBP9_R2_nophix/fastqc_data.txt, /scrubbed/falco/WTN12_R1_nophix/fastqc_data.txt, /scrubbed/falco/WTN12_R2_nophix/fastqc_data.txt, /scrubbed/falco/WTN9_R1_nophix/fastqc_data.txt, /scrubbed/falco/WTN9_R2_nophix/fastqc_data.txt, /scrubbed/falco/WTB12_R1_stripped/fastqc_data.txt, /scrubbed/falco/WTB12_R2_stripped/fastqc_data.txt, /scrubbed/falco/WTB4_R1_stripped/fastqc_data.txt, /scrubbed/falco/WTB4_R2_stripped/fastqc_data.txt, /scrubbed/falco/WTBP3_R1_stripped/fastqc_data.txt, /scrubbed/falco/WTBP3_R2_stripped/fastqc_data.txt, /scrubbed/falco/WTBP9_R1_stripped/fastqc_data.txt, /scrubbed/falco/WTBP9_R2_stripped/fastqc_data.txt, /scrubbed/falco/WTN12_R1_stripped/fastqc_data.txt, /scrubbed/falco/WTN12_R2_stripped/fastqc_data.txt, /scrubbed/falco/WTN9_R1_stripped/fastqc_data.txt, /scrubbed/falco/WTN9_R2_stripped/fastqc_data.txt, /scrubbed/falco/WTB12_R1_filtered/fastqc_data.txt, /scrubbed/falco/WTB12_R2_filtered/fastqc_data.txt, /scrubbed/falco/WTB4_R1_filtered/fastqc_data.txt, /scrubbed/falco/WTB4_R2_filtered/fastqc_data.txt, /scrubbed/falco/WTBP3_R1_filtered/fastqc_data.txt, /scrubbed/falco/WTBP3_R2_filtered/fastqc_data.txt, /scrubbed/falco/WTBP9_R1_filtered/fastqc_data.txt, /scrubbed/falco/WTBP9_R2_filtered/fastqc_data.txt, /scrubbed/falco/WTN12_R1_filtered/fastqc_data.txt, /scrubbed/falco/WTN12_R2_filtered/fastqc_data.txt, /scrubbed/falco/WTN9_R1_filtered/fastqc_data.txt, /scrubbed/falco/WTN9_R2_filtered/fastqc_data.txt, /scrubbed/stats/cutadapt/WTB12.passA_5prime.cutadapt.json, /scrubbed/stats/cutadapt/WTB12.passA_3prime.cutadapt.json, /scrubbed/stats/cutadapt/WTB4.passA_5prime.cutadapt.json, /scrubbed/stats/cutadapt/WTB4.passA_3prime.cutadapt.json, /scrubbed/stats/cutadapt/WTBP3.passA_5prime.cutadapt.json, /scrubbed/stats/cutadapt/WTBP3.passA_3prime.cutadapt.json, /scrubbed/stats/cutadapt/WTBP9.passA_5prime.cutadapt.json, /scrubbed/stats/cutadapt/WTBP9.passA_3prime.cutadapt.json, /scrubbed/stats/cutadapt/WTN12.passA_5prime.cutadapt.json, /scrubbed/stats/cutadapt/WTN12.passA_3prime.cutadapt.json, /scrubbed/stats/cutadapt/WTN9.passA_5prime.cutadapt.json, /scrubbed/stats/cutadapt/WTN9.passA_3prime.cutadapt.json, /scrubbed/logs/rm_phix/WTB12_phixFilter.log, /scrubbed/logs/rm_phix/WTB4_phixFilter.log, /scrubbed/logs/rm_phix/WTBP3_phixFilter.log, /scrubbed/logs/rm_phix/WTBP9_phixFilter.log, /scrubbed/logs/rm_phix/WTN12_phixFilter.log, /scrubbed/logs/rm_phix/WTN9_phixFilter.log, /scrubbed/dada2/multiqc/error_model_summary_mqc.tsv, /scrubbed/dada2/multiqc/error_model_goodness_of_fit_mqc.tsv, /scrubbed/dada2/multiqc/error_model_fit_R1_mqc.png, /scrubbed/dada2/multiqc/error_model_fit_R2_mqc.png, /scrubbed/dada2/multiqc/error_model_convergence_mqc.png, /scrubbed/dada2/multiqc/error_model_quality_values_mqc.png, /scrubbed/MetaFlux/workflow/multiqc_config.yaml
+    output: /scrubbed/out_a_16S_cap2/multiqc/multiqc_report.html, /scrubbed/out_a_16S_cap2/multiqc/multiqc_data
+    log: /scrubbed/out_a_16S_cap2/logs/multiqc.log
+    jobid: 101
+    reason: Missing output files: /scrubbed/out_a_16S_cap2/multiqc/multiqc_report.html; Input files updated by another job: /scrubbed/falco/WTN9_R2_stripped/fastqc_data.txt, /scrubbed/falco/WTB12_R1_raw/fastqc_data.txt, /scrubbed/dada2/multiqc/error_model_fit_R1_mqc.png, /scrubbed/stats/cutadapt/WTB4.passA_5prime.cutadapt.json, /scrubbed/falco/WTBP3_R1_stripped/fastqc_data.txt, /scrubbed/stats/cutadapt/WTB4.passA_3prime.cutadapt.json, /scrubbed/falco/WTN9_R1_raw/fastqc_data.txt, /scrubbed/falco/WTBP9_R2_nophix/fastqc_data.txt, /scrubbed/falco/WTB4_R1_raw/fastqc_data.txt, /scrubbed/falco/WTB4_R2_raw/fastqc_data.txt, /scrubbed/falco/WTB12_R2_raw/fastqc_data.txt, /scrubbed/falco/WTBP3_R2_stripped/fastqc_data.txt, /scrubbed/falco/WTN9_R1_filtered/fastqc_data.txt, /scrubbed/falco/WTBP9_R2_raw/fastqc_data.txt, /scrubbed/logs/rm_phix/WTB4_phixFilter.log, /scrubbed/falco/WTN12_R1_raw/fastqc_data.txt, /scrubbed/falco/WTB4_R2_filtered/fastqc_data.txt, /scrubbed/falco/WTBP3_R2_filtered/fastqc_data.txt, /scrubbed/falco/WTB4_R1_filtered/fastqc_data.txt, /scrubbed/logs/rm_phix/WTBP9_phixFilter.log, /scrubbed/falco/WTBP9_R1_stripped/fastqc_data.txt, /scrubbed/dada2/multiqc/error_model_quality_values_mqc.png, /scrubbed/falco/WTN9_R2_nophix/fastqc_data.txt, /scrubbed/falco/WTN12_R2_filtered/fastqc_data.txt, /scrubbed/falco/WTBP3_R1_filtered/fastqc_data.txt, /scrubbed/stats/cutadapt/WTB12.passA_5prime.cutadapt.json, /scrubbed/dada2/multiqc/error_model_fit_R2_mqc.png, /scrubbed/falco/WTN12_R2_nophix/fastqc_data.txt, /scrubbed/logs/rm_phix/WTN9_phixFilter.log, /scrubbed/falco/WTB4_R1_stripped/fastqc_data.txt, /scrubbed/dada2/multiqc/error_model_goodness_of_fit_mqc.tsv, /scrubbed/falco/WTB4_R1_nophix/fastqc_data.txt, /scrubbed/falco/WTN9_R1_nophix/fastqc_data.txt, /scrubbed/dada2/multiqc/error_model_convergence_mqc.png, /scrubbed/falco/WTB4_R2_stripped/fastqc_data.txt, /scrubbed/falco/WTB12_R1_filtered/fastqc_data.txt, /scrubbed/falco/WTB12_R2_filtered/fastqc_data.txt, /scrubbed/falco/WTBP3_R1_raw/fastqc_data.txt, /scrubbed/falco/WTN12_R1_filtered/fastqc_data.txt, /scrubbed/falco/WTN12_R2_stripped/fastqc_data.txt, /scrubbed/falco/WTB12_R2_stripped/fastqc_data.txt, /scrubbed/falco/WTB12_R1_nophix/fastqc_data.txt, /scrubbed/falco/WTN12_R1_stripped/fastqc_data.txt, /scrubbed/dada2/multiqc/error_model_summary_mqc.tsv, /scrubbed/stats/cutadapt/WTN9.passA_5prime.cutadapt.json, /scrubbed/falco/WTBP3_R1_nophix/fastqc_data.txt, /scrubbed/falco/WTBP9_R2_stripped/fastqc_data.txt, /scrubbed/falco/WTN9_R2_filtered/fastqc_data.txt, /scrubbed/stats/cutadapt/WTBP3.passA_5prime.cutadapt.json, /scrubbed/falco/WTBP3_R2_raw/fastqc_data.txt, /scrubbed/falco/WTBP9_R1_filtered/fastqc_data.txt, /scrubbed/logs/rm_phix/WTBP3_phixFilter.log, /scrubbed/falco/WTB4_R2_nophix/fastqc_data.txt, /scrubbed/logs/rm_phix/WTN12_phixFilter.log, /scrubbed/falco/WTBP3_R2_nophix/fastqc_data.txt, /scrubbed/falco/WTN9_R2_raw/fastqc_data.txt, /scrubbed/stats/cutadapt/WTBP3.passA_3prime.cutadapt.json, /scrubbed/falco/WTN12_R2_raw/fastqc_data.txt, /scrubbed/falco/WTB12_R2_nophix/fastqc_data.txt, /scrubbed/falco/WTN12_R1_nophix/fastqc_data.txt, /scrubbed/falco/WTBP9_R1_raw/fastqc_data.txt, /scrubbed/falco/WTBP9_R1_nophix/fastqc_data.txt, /scrubbed/stats/cutadapt/WTBP9.passA_5prime.cutadapt.json, /scrubbed/stats/cutadapt/WTN12.passA_5prime.cutadapt.json, /scrubbed/stats/cutadapt/WTN12.passA_3prime.cutadapt.json, /scrubbed/falco/WTN9_R1_stripped/fastqc_data.txt, /scrubbed/stats/cutadapt/WTBP9.passA_3prime.cutadapt.json, /scrubbed/logs/rm_phix/WTB12_phixFilter.log, /scrubbed/stats/cutadapt/WTB12.passA_3prime.cutadapt.json, /scrubbed/falco/WTBP9_R2_filtered/fastqc_data.txt, /scrubbed/falco/WTB12_R1_stripped/fastqc_data.txt, /scrubbed/stats/cutadapt/WTN9.passA_3prime.cutadapt.json
+    threads: 2
+    resources: tmpdir=/tmp, mem_mb=2000, mem=2 GB, mem_mib=1908
+
+[Wed Nov  4 19:00:37 2026]
+localrule check_error_model:
+    input: /scrubbed/stats/dada2/error_model.json, /scrubbed/stats/dada2/error_model_report.json
+    output: /scrubbed/stats/dada2/error_model_check.txt
+    log: /scrubbed/out_a_16S_cap2/logs/check_error_model.log
+    jobid: 92
+    reason: Missing output files: /scrubbed/stats/dada2/error_model_check.txt; Input files updated by another job: /scrubbed/stats/dada2/error_model_report.json, /scrubbed/stats/dada2/error_model.json
+    resources: tmpdir=/tmp
+[check_error_model] STOP: the DADA2 error models of the R1 and R2 reads did not converge (R1:4ebb06f7, R2:a5dd15a5),
+so MetaFlux stops before denoising. What to check, and how to go on with these models, follows;
+the same text is in /scrubbed/out_a_16S_cap2/logs/check_error_model.log.
+
+Your limit of 2 rounds (amplicon.dada2.learn_errors.max_consist) is below MetaFlux's default
+of 200, and some libraries need 20 to 100 rounds. Raise it, or delete the line from your run
+config, and start MetaFlux again; a model that converges within the new limit needs no code.
+
+R1: learnErrors used all 2 rounds it is allowed (amplicon.dada2.learn_errors.max_consist)
+and the model was still changing: by 0.543 in its last round, round 2, against 27.8 in round 1.
+
+R2: learnErrors used all 2 rounds it is allowed (amplicon.dada2.learn_errors.max_consist)
+and the model was still changing: by 0.545 in its last round, round 2, against 28.6 in round 1.
+
+These numbers cannot tell a usable model from one fitted to faulty reads: a library with reads
+of both strands in one file looked just like this. Check the reads first:
+  - /scrubbed/out_a_16S_cap2/logs/pick_trunclen.log
+    a "very short primary cuts" warning can mean that the quality rises along part of the
+    reads, as it does when some of them are reversed;
+  - /scrubbed/falco/<sample>_R1_stripped/fastqc_report.html
+    the per-base quality should fall along the read; a rise from low values at the start is
+    the sign of reversed reads, and flat lines at 2 to 4 values mean binned quality scores;
+  - /scrubbed/stops_and_binned/out_a_16S_cap2/03.stripped
+    the start of the reads: "DADA2's error model never converges" in docs/troubleshooting.md
+    gives a one-line check for primer bases left on the reads;
+  - /scrubbed/stats/dada2/error_model_quality_values.png
+    few quality values (binned) need error_model: binned or auto, not loess.
+If the reads are clean, slow learning is common in very diverse samples (soil, sediment), and
+DADA2's author advises using such a model.
+
+Then look at the model:
+  - /scrubbed/stats/dada2/error_model_fit_R1.png
+    the solid line should follow the filled points and fall as quality rises;
+  - /scrubbed/stats/dada2/error_model_fit_R2.png
+    the solid line should follow the filled points and fall as quality rises;
+  - /scrubbed/stats/dada2/error_model_convergence.png
+    the change per round, the stop and the cap;
+  - /scrubbed/stats/dada2/error_model_fit.tsv and /scrubbed/stats/dada2/error_model.json
+    the numbers.
+How to read them: docs/amplicon/error-model.md, and "DADA2's error model never converges" in
+docs/troubleshooting.md.
+
+To go on with these models, add this line to the run config of this output folder (the file you
+give with --configfile, not config/config.yaml):
+    accept_unconverged: ["R1:4ebb06f7", "R2:a5dd15a5"]
+It belongs under amplicon: -> dada2: -> learn_errors:. Put it inside the amplicon: block your
+run config already has (replace an accept_unconverged line that is already there); do not paste a
+second amplicon: block, because YAML keeps only the last of two blocks with the same name, and your
+other amplicon settings would be lost. In a run config that has none of these blocks yet:
+    amplicon:
+      dada2:
+        learn_errors:
+          accept_unconverged: ["R1:4ebb06f7", "R2:a5dd15a5"]
+Then start MetaFlux again with the same command. The model is not learned again: dada_seqtab and
+the steps after it run. A code names one model: keep the line, and a later rerun of this folder
+goes on; other reads, settings or software, and possibly another type of computer, give another
+model with another code, and the run stops here again.
+(accept_unconverged in this run: [].)
+
+[check_error_model] This text is also in /scrubbed/out_a_16S_cap2/logs/check_error_model.log.
+RuleException:
+CalledProcessError in file "/scrubbed/rules/amplicon/60_dada2.smk", line 395:
+Command 'source /scrubbed/miniconda3/bin/activate '/scrubbed/.snakemake/conda/06ce60df7eb8357ab0bbb4488264dbaf_'; set -euo pipefail;  python /scrubbed/.snakemake/scripts/tmpgsexshm7.60f_check_error_model.py' returned non-zero exit status 1.
+[Wed Nov  4 19:00:37 2026]
+Error in rule check_error_model:
+    message: None
+    jobid: 92
+    input: /scrubbed/stats/dada2/error_model.json, /scrubbed/stats/dada2/error_model_report.json
+    output: /scrubbed/stats/dada2/error_model_check.txt
+    log: /scrubbed/out_a_16S_cap2/logs/check_error_model.log (check log file(s) for error details)
+    conda-env: /scrubbed/.snakemake/conda/06ce60df7eb8357ab0bbb4488264dbaf_
+[Wed Nov  4 19:00:39 2026]
+Finished jobid: 101 (Rule: multiqc)
+92 of 101 steps (91%) done
+Shutting down, this might take some time.
+Exiting because a job execution failed. Look below for error messages
+[Wed Nov  4 19:00:39 2026]
+Error in rule check_error_model:
+    message: None
+    jobid: 92
+    input: /scrubbed/stats/dada2/error_model.json, /scrubbed/stats/dada2/error_model_report.json
+    output: /scrubbed/stats/dada2/error_model_check.txt
+    log: /scrubbed/out_a_16S_cap2/logs/check_error_model.log (check log file(s) for error details)
+    conda-env: /scrubbed/.snakemake/conda/06ce60df7eb8357ab0bbb4488264dbaf_
+Complete log(s): /scrubbed/.snakemake/log/2026-11-04T185036.923138.snakemake.log
+WorkflowError:
+At least one job did not complete successfully.
+
+______  ___    _____       _______________
+___   |/  /______  /______ ___  ____/__  /___  _____  __
+__  /|_/ /_  _ \  __/  __ `/_  /_   __  /_  / / /_  |/_/
+_  /  / / /  __/ /_ / /_/ /_  __/   _  / / /_/ /__>  <
+/_/  /_/  \___/\__/ \__,_/ /_/      /_/  \__,_/ /_/|_|
+
+MetaFlux v2.6.1
+Unified short-read multi-marker amplicon and shotgun taxonomic profiling workflow
+
+scrubbed scrubbed, May 2026
+
+EXIT=1
+SECONDS=603

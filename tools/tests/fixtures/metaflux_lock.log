@@ -1,0 +1,41 @@
+Config file config/config.yaml is extended by additional config specified via the command line.
+[MetaFlux] organelle filter: on — ASVs that Metaxa2 calls mitochondria or chloroplast are removed
+[MetaFlux] 16S reference: SILVA 144 (silva_other: verbatim; trainset silva_nr99_v144_toGenus_7rank_other-verbatim_trainset.fa.gz)
+[MetaFlux v2.6.1] mode=amplicon, input=local, 6 sample(s) in /scrubbed/scrubbed/MetaFlux_run/16S_input
+Assuming unrestricted shared filesystem usage.
+Falling back to greedy scheduler because no ILP solver is found (you have to install pulp and either coincbc or glpk).
+
+SNAKEMAKE
+=========
+  Date: 2026-11-16 12:41:35
+  Workflow ID: 3bed24f0-d6b0-49ea-a2aa-045f0a1715ab
+  Platform: Linux-scrubbed-x86_64
+  Host: scrubbed
+  User: scrubbed
+  Snakemake version: 9.23.1
+  Python version: 3.13.13 | packaged by conda-forge | (main, Apr  8 2026, 02:00:33) [GCC 14.3.0]
+  Command: /scrubbed/snakemake/bin/snakemake --use-conda --conda-prefix /scrubbed/MetaFlux_1.0.0/.snakemake/conda --cores 6 --configfile /scrubbed/kill_resume/kill9_learn_errors/config.yaml
+  Snakefile: /scrubbed/MetaFlux/workflow/Snakefile
+  Base directory: /scrubbed/kill9_learn_errors/MetaFlux/workflow
+  Run directory: /scrubbed/kill_resume/kill9_learn_errors/MetaFlux
+  Working directory: /scrubbed/kill_resume/kill9_learn_errors/MetaFlux
+  Config file(s): [PosixPath('/scrubbed/kill_resume/kill9_learn_errors/config.yaml'), 'config/config.yaml']
+  Config MD5: 715695d76df25e3ce2aeb1a32bda61a0
+
+Building DAG of jobs...
+LockException:
+Error: Directory cannot be locked. Please make sure that no other Snakemake process is trying to create the same files in the following directory:
+/scrubbed/kill_resume/kill9_learn_errors/MetaFlux
+If you are sure that no other instances of snakemake are running on this directory, the remaining lock was likely caused by a kill signal or a power loss. It can be removed with the --unlock argument.
+
+______  ___    _____       _______________
+___   |/  /______  /______ ___  ____/__  /___  _____  __
+__  /|_/ /_  _ \  __/  __ `/_  /_   __  /_  / / /_  |/_/
+_  /  / / /  __/ /_ / /_/ /_  __/   _  / / /_/ /__>  <
+/_/  /_/  \___/\__/ \__,_/ /_/      /_/  \__,_/ /_/|_|
+
+MetaFlux v2.6.1
+Unified short-read multi-marker amplicon and shotgun taxonomic profiling workflow
+
+scrubbed scrubbed, May 2026
+

@@ -1,0 +1,15 @@
+
+______  ___    _____       _______________
+___   |/  /______  /______ ___  ____/__  /___  _____  __
+__  /|_/ /_  _ \  __/  __ `/_  /_   __  /_  / / /_  |/_/
+_  /  / / /  __/ /_ / /_/ /_  __/   _  / / /_/ /__>  <
+/_/  /_/  \___/\__/ \__,_/ /_/      /_/  \__,_/ /_/|_|
+
+MetaFlux v2.6.1
+Unified short-read multi-marker amplicon and shotgun taxonomic profiling workflow
+
+scrubbed scrubbed, May 2026
+
+Config file config/config.yaml is extended by additional config specified via the command line.
+[MetaFlux] warning: mode=shotgun but amplicon.primers fields are set — they will be ignored
+[MetaFlux] 1 sample(s) in /scrubbed/tests/r2_missing_demo/fastq have no _R2 file with the extension of their _R1 file (.fastq.gz): demoS_R2.fastq.gz not found. Every sample needs a _R1 and a _R2 file with the same extension.

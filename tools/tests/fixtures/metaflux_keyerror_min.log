@@ -1,0 +1,107 @@
+Config file config/config.yaml is extended by additional config specified via the command line.
+[MetaFlux] organelle filter: on — ASVs that Metaxa2 calls mitochondria or chloroplast are removed
+[MetaFlux] 16S reference: SILVA 144 (silva_other: verbatim; trainset silva_nr99_v144_toGenus_7rank_other-verbatim_trainset.fa.gz)
+[MetaFlux v2.6.1] mode=amplicon, input=local, 1 sample(s) in /scrubbed/nextseq2000_binned/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/raw
+Assuming unrestricted shared filesystem usage.
+Falling back to greedy scheduler because no ILP solver is found (you have to install pulp and either coincbc or glpk).
+
+SNAKEMAKE
+=========
+  Date: 2026-11-04 20:21:09
+  Workflow ID: 73ff31b6-07f8-4459-9e7e-0c4e54c93adb
+  Platform: Linux-scrubbed-x86_64
+  Host: scrubbed
+  User: scrubbed
+  Snakemake version: 9.23.1
+  Python version: 3.13.13 | packaged by conda-forge | (main, Apr  8 2026, 02:00:33) [GCC 14.3.0]
+  Command: /scrubbed/snakemake/bin/snakemake --sdm conda --cores 6 --conda-prefix /scrubbed/MetaFlux_1.0.0/.snakemake/conda --configfile /scrubbed/hook_gam_runs/configs/c2_zymo_binned_custom_gam_q3.yaml
+  Snakefile: /scrubbed/code/workflow/Snakefile
+  Base directory: /scrubbed/hook_gam_runs/code/workflow
+  Run directory: /scrubbed/errmodel/hook_gam_runs/code
+  Working directory: /scrubbed/errmodel/hook_gam_runs/code
+  Config file(s): [PosixPath('/scrubbed/hook_gam_runs/configs/c2_zymo_binned_custom_gam_q3.yaml'), 'config/config.yaml']
+  Config MD5: 988d2456ffd48064943dae2a85a61adc
+
+Migrating .snakemake folder to new format...
+Migration complete
+Building DAG of jobs...
+Using shell: /usr/bin/bash
+Provided cores: 6
+Rules claiming more threads will be scaled down.
+Job stats:
+job                      count
+---------------------  -------
+pick_trunclen                1
+dada_filter                  1
+falco                        2
+choose_error_model           1
+learn_errors                 1
+error_model_report           1
+check_error_model            1
+multiqc                      1
+dada_seqtab                  1
+target_extract               1
+dada_length_filter           1
+assign_taxonomy              1
+aggregate_read_counts        1
+all                          1
+total                       15
+
+Execute 1 jobs...
+
+[Wed Nov  4 20:23:21 2026]
+localrule dada_length_filter:
+    input: /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/05.dada2/seqs.fasta, /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/05.dada2/seqs_extracted.fasta, /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/05.dada2/seqtab_extracted_head_names.txt, /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/stats/trunclen.json, /scrubbed/refdb/cache/probe_16S_silva_v144_toGenus_excl-chloroplast-eukaryota-mitochondria_6b9fd1466fde.json
+    output: /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/05.dada2/seqs_lenfilt.fasta, /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/05.dada2/seqtab_lenfilt_head_names.txt, /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/05.dada2/seqtab_lenfilt_head_seqs.txt, /scrubbed/stats/dada2/asv_length_stats.json, /scrubbed/stats/dada2/asv_length_hist.png
+    log: /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/logs/dada_length_filter.log
+    jobid: 29
+    reason: Missing output files: /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/05.dada2/seqtab_lenfilt_head_names.txt, /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/05.dada2/seqs_lenfilt.fasta, /scrubbed/stats/dada2/asv_length_hist.png, /scrubbed/stats/dada2/asv_length_stats.json; Input files updated by another job: /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/05.dada2/seqs.fasta, /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/stats/trunclen.json, /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/05.dada2/seqs_extracted.fasta, /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/05.dada2/seqtab_extracted_head_names.txt
+    threads: 2
+    resources: tmpdir=/tmp, mem_mb=4000, mem=4 GB, mem_mib=3815
+[dada_length_filter] amp_type=16S  mode=auto  window_margin=50  extraction_enabled=True
+[dada_length_filter] Pre-extraction (34 ASVs from seqs.fasta): min=305, q1=405, median=422, q3=427, p95=427, max=428, mean=412.91, stdev=22.3
+Traceback (most recent call last):
+  File "/scrubbed/.snakemake/scripts/tmpn5_xnshw.60h_dada_length_filter.py", line 408, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/scrubbed/.snakemake/scripts/tmpn5_xnshw.60h_dada_length_filter.py", line 338, in main
+    f"min={stats_post['min']}, q1={stats_post['q1']}, median={stats_post['median']}, "
+           ~~~~~~~~~~^^^^^^^
+KeyError: 'min'
+RuleException:
+CalledProcessError in file "/scrubbed/rules/amplicon/60_dada2.smk", line 97:
+Command 'source /scrubbed/miniconda3/bin/activate '/scrubbed/.snakemake/conda/06ce60df7eb8357ab0bbb4488264dbaf_'; set -euo pipefail;  python /scrubbed/.snakemake/scripts/tmpn5_xnshw.60h_dada_length_filter.py' returned non-zero exit status 1.
+[Wed Nov  4 20:23:22 2026]
+Error in rule dada_length_filter:
+    message: None
+    jobid: 29
+    input: /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/05.dada2/seqs.fasta, /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/05.dada2/seqs_extracted.fasta, /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/05.dada2/seqtab_extracted_head_names.txt, /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/stats/trunclen.json, /scrubbed/refdb/cache/probe_16S_silva_v144_toGenus_excl-chloroplast-eukaryota-mitochondria_6b9fd1466fde.json
+    output: /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/05.dada2/seqs_lenfilt.fasta, /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/05.dada2/seqtab_lenfilt_head_names.txt, /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/05.dada2/seqtab_lenfilt_head_seqs.txt, /scrubbed/stats/dada2/asv_length_stats.json, /scrubbed/stats/dada2/asv_length_hist.png
+    log: /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/logs/dada_length_filter.log (check log file(s) for error details)
+    conda-env: /scrubbed/.snakemake/conda/06ce60df7eb8357ab0bbb4488264dbaf_
+Shutting down, this might take some time.
+Exiting because a job execution failed. Look below for error messages
+[Wed Nov  4 20:23:22 2026]
+Error in rule dada_length_filter:
+    message: None
+    jobid: 29
+    input: /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/05.dada2/seqs.fasta, /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/05.dada2/seqs_extracted.fasta, /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/05.dada2/seqtab_extracted_head_names.txt, /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/stats/trunclen.json, /scrubbed/refdb/cache/probe_16S_silva_v144_toGenus_excl-chloroplast-eukaryota-mitochondria_6b9fd1466fde.json
+    output: /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/05.dada2/seqs_lenfilt.fasta, /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/05.dada2/seqtab_lenfilt_head_names.txt, /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/05.dada2/seqtab_lenfilt_head_seqs.txt, /scrubbed/stats/dada2/asv_length_stats.json, /scrubbed/stats/dada2/asv_length_hist.png
+    log: /scrubbed/16S-V3V4_Zymo-D6331-gut-standard_SRR38976716/logs/dada_length_filter.log (check log file(s) for error details)
+    conda-env: /scrubbed/.snakemake/conda/06ce60df7eb8357ab0bbb4488264dbaf_
+Complete log(s): /scrubbed/.snakemake/log/2026-11-04T202109.284157.snakemake.log
+WorkflowError:
+At least one job did not complete successfully.
+
+______  ___    _____       _______________
+___   |/  /______  /______ ___  ____/__  /___  _____  __
+__  /|_/ /_  _ \  __/  __ `/_  /_   __  /_  / / /_  |/_/
+_  /  / / /  __/ /_ / /_/ /_  __/   _  / / /_/ /__>  <
+/_/  /_/  \___/\__/ \__,_/ /_/      /_/  \__,_/ /_/|_|
+
+MetaFlux v2.6.1
+Unified short-read multi-marker amplicon and shotgun taxonomic profiling workflow
+
+scrubbed scrubbed, May 2026
+
+EXIT=1
