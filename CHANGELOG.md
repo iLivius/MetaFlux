@@ -6,6 +6,83 @@ what to edit in an existing run config. The documentation site has the details; 
 release notes on GitHub repeat the longer entries. Every release is archived on
 Zenodo; the concept DOI in the README always resolves to the newest one.
 
+## 2.7.1 — [To be settled before release: the date]
+
+### Converted references are put in place only once complete
+
+MetaFlux converts five references after download into the format their classifier
+reads: the training set of SILVA 144 and the SILVA SINTAX file (16S), PR2's SINTAX file
+(18S), the rpoB training set and the MIDORI2 SINTAX file (COI). Up to 2.7.0 each
+conversion wrote straight into its final file, which grew to its full size over the 20 s
+to 4.5 min the conversion takes. A run from another MetaFlux folder that shares
+`refdb_root` and opened the file in that time would classify against part of the
+reference, without an error: given the SILVA 144 files cut at half their compressed
+size, DADA2's `assignTaxonomy` read 321,529 of the 659,032 records of the training set
+and VSEARCH's `--sintax` 320,686 of the 659,032 records of the SINTAX file, and both went
+on to classify.
+
+Each conversion now writes its file in a hidden folder next to it,
+`.<file name>.<host name>.<process number>.tmp/`, and moves it into place in one step
+once it is complete, so a run finds the whole file or no file. Two conversions of the
+same file at the same time each write their own copy, and the one that finishes last
+puts its copy in place. A conversion that stops on an error leaves nothing behind. One
+that is killed outright (by `kill`, a scheduler's time limit, the out-of-memory killer
+or a closed terminal) leaves its hidden folder, which MetaFlux never reads and a later
+conversion of the same file deletes.
+
+While a converted file is made it is still missing, because Snakemake deletes the output
+of a step before the step runs: a run from another MetaFlux folder that reaches a step
+reading the file in that time stops with a missing-file error, and goes through when run
+again after the conversion. The converted files are those of 2.7.0, identical once
+decompressed. The installation page has a new note on a `refdb_root` shared by several
+MetaFlux folders.
+
+### What runs again in a folder made with v2.7.0
+
+- **After a `git pull`** in the MetaFlux folder that made the output folder: MultiQC in
+  every folder, because its settings file, one of its inputs, now names v2.7.1. In
+  amplicon folders whose marker reads a converted reference, also the conversion, whose
+  script changed, and the steps that read the converted file, with every step after them:
+  - **16S**, `method: sintax` (the default): the SINTAX conversion (under SILVA 144 also
+    the conversion of the training set it is made from), the reference check, the
+    taxonomy, the read tracking and, where it is switched on, the phylogeny. With
+    `method: rdp`, the same steps under SILVA 144, starting from the conversion of the
+    training set; under SILVA 138.2 nothing, because both of its `rdp` files are
+    downloads.
+  - **18S**, `method: sintax`: the PR2 conversion, the reference check, the taxonomy and
+    the read tracking. With `method: rdp` nothing.
+  - **rpoB**: the conversion, the reference check, the taxonomy and the read tracking.
+    Where `expected_length: auto` (the default), also the length probe, which reads the
+    converted file, and after it `pick_trunclen` and DADA2 from `dada_filter` on, with
+    Falco on the filtered reads and the four steps of the error model.
+  - **COI**: the MIDORI2 conversion, the reference check, the COI screens, the taxonomy
+    and the read tracking; where `expected_length: auto` (the default), also the length
+    probe and the DADA2 steps listed for rpoB, as in 2.6.1.
+  - **ITS, gyrB and shotgun**: MultiQC only.
+
+  The steps up to primer trimming are kept. A conversion takes, on one core, about 20 s
+  (PR2), 50 s (rpoB), 75 s (training set of SILVA 144), 90 s (MIDORI2) or 4.5 min
+  (SINTAX file of SILVA 144).
+- **From a fresh clone, a release archive or a second worktree**: every step that runs a
+  script, with the steps after it, as at every release.
+- **With a `refdb_root` shared by several MetaFlux folders**, each folder that moves to
+  v2.7.1 (by an update, a clone or an archive) after a converted file was last made
+  makes that file again, and each time the output folders that read it run the steps
+  above again on their next run, whichever MetaFlux folder they are run from, because
+  Snakemake always compares the dates of input files. Moving every MetaFlux folder to
+  v2.7.1 before running any of them keeps it to once.
+- The steps that run again give the results of v2.7.0, as between any two identical
+  runs: the converted references are identical once decompressed.
+- **To skip the reruns**, give `--rerun-triggers mtime params input software-env` to
+  every run on an output folder that uses the same `refdb_root`: the conversions then do
+  not run, and only MultiQC runs again. A single run without it, from any MetaFlux
+  folder, makes the converted files again, and from then on the steps that read them
+  run again in every output folder, whatever `--rerun-triggers` says.
+
+### What to edit in a config written for v2.7.0
+
+Nothing.
+
 ## 2.7.0 — 2026-12-01
 
 ### DADA2's error model: learned in its own step, checked before denoising, shown in the report

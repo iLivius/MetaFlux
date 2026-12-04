@@ -63,11 +63,22 @@ SILVA 138.2 file, a toSpecies file (8 ranks) or a corrupted download:
     in "-ati" under the prokaryote code (Bacillati, Pseudomonadati, ...), possibly
     followed by "--other", or it is "Incertae Sedis". A 138.2 file, whose second
     rank is a phylum (Pseudomonadota, Bacillota, ...), fails here.
+
+WRITTEN IN A HIDDEN FOLDER, THEN MOVED INTO PLACE
+The reference folder (references.refdb_root) can be shared by several MetaFlux
+folders, and a run from one of them may read this training set while a run from
+another rebuilds it. The file is therefore written in a hidden folder next to
+output.fasta and moved there only once complete (write_then_move.py, in this
+folder): a reader finds the complete file or none, never a half-written one.
 """
 import gzip
 import sys
 from collections import Counter
 from pathlib import Path
+
+# write_then_move.py sits next to this script. Snakemake puts the script's folder on
+# Python's module search path, so this import finds it (see that file's docstring).
+from write_then_move import written_in_hidden_folder
 
 sm = snakemake  # noqa: F821 (injected by Snakemake)
 
@@ -125,9 +136,14 @@ kingdom_counts     = Counter()   # kingdom names as written to the output
 # compresslevel 6 instead of Python's default 9: the file is a local cache that is
 # rebuilt on demand, and level 9 makes this step several times slower for a few
 # percent smaller output.
-with (gzip.open(in_path,   "rt") as fi,
-      gzip.open(out_fasta, "wt", compresslevel=6) as fo,
-      log_path.open("w")         as log):
+# written_in_hidden_folder comes first so that it ends last, after the output file
+# is closed: only then does it move the finished training set to out_fasta (see
+# write_then_move.py). A fail() below leaves the with-block through sys.exit, and the
+# incomplete file in the hidden folder is deleted on the way out.
+with (written_in_hidden_folder(out_fasta) as hidden_fasta,
+      gzip.open(in_path,      "rt") as fi,
+      gzip.open(hidden_fasta, "wt", compresslevel=6) as fo,
+      log_path.open("w")            as log):
 
     for line_number, line in enumerate(fi, start=1):
         line = line.rstrip("\n")

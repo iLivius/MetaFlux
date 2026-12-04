@@ -176,6 +176,30 @@ Downloads happen once. A database is a normal Snakemake output: present on disk,
 fetch rule does not run again, so a second project reusing the same `refdb_root`
 starts classifying immediately.
 
+!!! note "A `refdb_root` shared by several MetaFlux folders"
+
+    A MetaFlux folder is the clone, release archive or worktree a run is started from.
+    When the run configs of several MetaFlux folders set `refdb_root` to the same
+    folder, each download is made once for all of them. The built files of the table
+    above are different: a script makes each of them from the downloads, and Snakemake
+    makes such a file again when a run needs it and the script is newer than the file
+    (see [What happens on a re-run](../reference/running.md#what-happens-on-a-re-run)).
+    A new clone, release archive or worktree therefore makes again, once, each built
+    file its runs need, and an update does the same for the built files whose script
+    it changed. With the same script, the new file has the same content as the old one.
+    On their next run, output folders that read the new file run again the steps that
+    read it and every step after them, whichever MetaFlux folder they are run from;
+    where the length probe reads it (COI and rpoB, with `expected_length: auto`), that
+    includes DADA2.
+
+    While a built file is being made, it is missing from `refdb_root`. A run from
+    another MetaFlux folder that reaches a step reading the file in that time stops
+    with a missing-file error; run it again once the file is back. From v2.7.1 on, the
+    script writes the file in a hidden folder next to it and moves it into place once
+    it is complete, so a run never reads a half-written file. A MetaFlux folder of an
+    earlier version writes the file in place, and a run that reads it in the meantime
+    gets part of the reference, without an error.
+
 !!! note "The probe cache is not under `refdb_root`"
 
     The amplicon-length probe result is cached separately, always in `refdb/cache/`

@@ -52,11 +52,23 @@ than passing it through.
 
 INPUT  : the raw FROGS FASTA, extracted from the .tar.gz by rule fetch_rpob_archive.
 OUTPUT : the DADA2 trainset FASTA, used by rule assign_taxonomy for rpoB.
+
+WRITTEN IN A HIDDEN FOLDER, THEN MOVED INTO PLACE
+The reference folder (references.refdb_root) can be shared by several MetaFlux
+folders, and a run from one of them may read this training set while a run from
+another rebuilds it. The file is therefore written in a hidden folder next to
+output.fasta and moved there only once complete (write_then_move.py, in this
+folder): a reader finds the complete file or none, never a half-written one. A
+header that stops the script (see HEADER-SHAPE VALIDATION) leaves nothing behind.
 """
 import gzip
 import re
 import sys
 from pathlib import Path
+
+# write_then_move.py sits next to this script. Snakemake puts the script's folder on
+# Python's module search path, so this import finds it (see that file's docstring).
+from write_then_move import written_in_hidden_folder
 
 sm = snakemake  # noqa: F821 (injected by Snakemake)
 
@@ -98,8 +110,13 @@ n_seq_lines = 0
 out_path.parent.mkdir(parents=True, exist_ok=True)
 log_path.parent.mkdir(parents=True, exist_ok=True)
 
-with (_open_maybe_gzip(in_path, "rt") as fi,
-      gzip.open(out_path, "wt") as fo,
+# written_in_hidden_folder comes first so that it ends last, after the output file
+# is closed: only then does it move the finished training set to out_path (see
+# write_then_move.py). Each sys.exit below leaves the with-block, and the incomplete
+# file in the hidden folder is deleted on the way out.
+with (written_in_hidden_folder(out_path) as hidden_out,
+      _open_maybe_gzip(in_path, "rt") as fi,
+      gzip.open(hidden_out, "wt") as fo,
       log_path.open("w") as log):
 
     # Walk the FASTA one line at a time. A header line (">...") is rewritten

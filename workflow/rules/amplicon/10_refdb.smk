@@ -27,6 +27,12 @@
 #           silva_sintax  ← convert_silva_sintax   (refdb/silva_to_sintax.py)
 #           rpob_frogs    ← convert_rpob_to_dada2   (refdb/frogs_rpob_to_dada2.py)
 #           pr2_sintax    ← convert_pr2_sintax      (refdb/pr2_utax_domain_first.py)
+#           These scripts, and the MIDORI2 conversion (prepare_midori2_coi_sintax),
+#           write their file in a hidden folder next to it and move it into place
+#           once complete (refdb/write_then_move.py), so a run from another checkout
+#           that shares refdb_root never reads a half-written reference. During a
+#           rebuild the file is missing (Snakemake deletes a job's output before the
+#           job), and such a run stops with a missing-file error instead.
 #
 # Whatever its tier, the one file the classifier reads is then checked against the
 # marker pack's ranks before any classification (rule check_taxonomy_reference,
