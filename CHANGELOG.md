@@ -34,8 +34,14 @@ While a converted file is made it is still missing, because Snakemake deletes th
 of a step before the step runs: a run from another MetaFlux folder that reaches a step
 reading the file in that time stops with a missing-file error, and goes through when run
 again after the conversion. The converted files are those of 2.7.0, identical once
-decompressed. The installation page has a new note on a `refdb_root` shared by several
-MetaFlux folders.
+decompressed.
+
+### Documentation
+
+The installation page has a new note on a `refdb_root` shared by several MetaFlux
+folders, and "Running MetaFlux" a note on re-running an output folder made with
+v2.7.0. The workflow figure of the README and the documentation home page now says
+v2.7.1 and is otherwise unchanged.
 
 ### What runs again in a folder made with v2.7.0
 
