@@ -6,7 +6,7 @@ what to edit in an existing run config. The documentation site has the details; 
 release notes on GitHub repeat the longer entries. Every release is archived on
 Zenodo; the concept DOI in the README always resolves to the newest one.
 
-## 2.7.1 — [To be settled before release: the date]
+## 2.7.1 — 2026-12-22
 
 ### Converted references are put in place only once complete
 
