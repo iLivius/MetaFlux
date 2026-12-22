@@ -45,7 +45,7 @@ catches, among others:
 While reading the workflow, MetaFlux also prints a banner line to stderr:
 
 ```text
-[MetaFlux v2.7.0] mode=amplicon, input=local, 24 sample(s) in /data/fastq
+[MetaFlux v2.7.1] mode=amplicon, input=local, 24 sample(s) in /data/fastq
 ```
 
 Before it, an amplicon run prints a line saying whether the organelle filter is on, and
@@ -244,6 +244,41 @@ Each note below covers one update, from the release in its title to the next. Fo
 folder made with an older release, every note from that release on applies: a folder
 made with v2.6.0 and re-run with v2.7.0 runs again what the v2.6.0 and the v2.6.1 notes
 list, and its results change as both describe.
+
+!!! note "Re-running an output folder made with v2.7.0 (update to v2.7.1)"
+
+    - **After a `git pull` in the MetaFlux folder that made the output folder.** MultiQC
+      runs again in every folder, because its settings file now names v2.7.1. The five
+      scripts that convert a downloaded reference changed: each now writes its file in a
+      hidden folder and moves it into place once it is complete. So each converted
+      reference a folder uses is made again, once, with the same content, and the steps
+      that read it run again, with the steps after them (the steps up to primer trimming
+      are kept):
+        - 16S: the reference check, the taxonomy, the read tracking and, where it is
+          switched on, the phylogeny; nothing with `method: rdp` on SILVA 138.2, whose
+          `rdp` files are both downloads;
+        - 18S with `method: sintax`: the reference check, the taxonomy and the read
+          tracking; nothing with `method: rdp`;
+        - rpoB and COI: the reference check, the taxonomy and the read tracking, in COI
+          folders also the COI screens; where `expected_length: auto`, also the length
+          probe, which reads the converted file, `pick_trunclen` and DADA2 from
+          `dada_filter` on;
+        - ITS, gyrB and shotgun: MultiQC only.
+    - **From a fresh clone, a release archive or a second worktree.** Every step that runs
+      a script, with the steps after it, as at every release.
+    - **With a `refdb_root` shared by several MetaFlux folders,** a converted reference
+      made again by one of them is newer than the outputs that the others made from it,
+      so their output folders run the same steps again on their next run (see the note on
+      a shared `refdb_root` under
+      [Marker databases](../getting-started/installation.md#marker-databases-fetched-automatically)).
+    - **`--rerun-triggers mtime params input software-env`** leaves only MultiQC, as long
+      as no run without it has made the converted references again.
+    - **The results** are those of v2.7.0, as between any two identical runs: the
+      converted references are identical once decompressed.
+
+    The 2.7.1 entry of the
+    [CHANGELOG](https://github.com/iLivius/MetaFlux/blob/main/CHANGELOG.md) gives the
+    details; a run config written for v2.7.0 needs no edit.
 
 !!! note "Re-running an output folder made with v2.6.1 (update to v2.7.0)"
 

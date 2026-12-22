@@ -46,6 +46,9 @@ WHAT IS TESTED, AND HOW THE TESTS REACH THE CODE
                     tiny files the test wrote. A script that stops the run calls
                     sys.exit(message); a test catches that as SystemExit and reads
                     the message (the check before denoising, 60f, is tested so).
+                    Like Snakemake, it puts the script's folder on Python's module
+                    search path, so a script can import a module that sits next to
+                    it (the reference conversions import write_then_move.py).
   inline_program()  cuts a Python program out of a rule's shell command (the taxon
                     lookup of the read extraction and the orientation table of
                     primer trimming live there), so it can be run with the Python
@@ -144,8 +147,15 @@ def run_script(script_path, snakemake_object):
     """Run a MetaFlux script top to bottom as Snakemake would, with `snakemake_object`
     standing in for the real one. Returns the script's namespace (its functions and
     variables), so a test can also call a function the script defines. A script that
-    stops the run raises SystemExit, which the test catches."""
+    stops the run raises SystemExit, which the test catches.
+
+    Snakemake adds the folder of the script it runs to the end of sys.path (Python's
+    module search path) before running it, so a script can import a module next to
+    it; this does the same, once per folder."""
     script_path = Path(script_path)
+    script_folder = str(script_path.resolve().parent)
+    if script_folder not in sys.path:
+        sys.path.append(script_folder)
     code = compile(script_path.read_text(), str(script_path), "exec")
     namespace = {"__name__": "__main__", "snakemake": snakemake_object}
     exec(code, namespace)

@@ -49,3 +49,13 @@ rank and quotes example headers. When it matches, the script writes
 - **Rank models stay in the marker packs**, not here. These scripts fix *file
   format*; the number of ranks and the prefix style are marker facts that
   `workflow/markers/*.yaml` owns.
+- **A converted reference appears complete or not at all.** The reference folder
+  (`references.refdb_root`) can be shared by several MetaFlux folders, and both
+  classifiers read a file cut short without an error. The five conversion scripts
+  therefore write their output in a hidden folder next to it
+  (`.<file name>.<host name>.<process number>.tmp/`) and move it into place only
+  once it is complete, with [`write_then_move.py`](write_then_move.py), which they
+  import (it is not a rule's script itself). A conversion that stops leaves nothing
+  behind and does not touch the file that was there, and the folder of a conversion
+  that was killed outright is deleted by the next conversion of the same file. The
+  module docstring gives the details and what it does not cover.

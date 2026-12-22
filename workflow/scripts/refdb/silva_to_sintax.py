@@ -42,10 +42,21 @@ A sequential integer is used as the unique ID — database IDs are only used
 internally by VSEARCH and do not appear in the tabbedout classification output.
 Trailing empty ranks (from the trailing semicolon) and genuinely missing
 higher-level ranks are silently skipped; VSEARCH handles partial lineages fine.
+
+WRITTEN IN A HIDDEN FOLDER, THEN MOVED INTO PLACE
+The reference folder (references.refdb_root) can be shared by several MetaFlux
+folders, and a run from one of them may read this SINTAX file while a run from
+another rebuilds it. The file is therefore written in a hidden folder next to
+output.fasta and moved there only once complete (write_then_move.py, in this
+folder): a reader finds the complete file or none, never a half-written one.
 """
 import gzip
 import sys
 from pathlib import Path
+
+# write_then_move.py sits next to this script. Snakemake puts the script's folder on
+# Python's module search path, so this import finds it (see that file's docstring).
+from write_then_move import written_in_hidden_folder
 
 sm = snakemake  # noqa: F821
 
@@ -79,9 +90,13 @@ seq_id      = 0
 out_path.parent.mkdir(parents=True, exist_ok=True)
 log_path.parent.mkdir(parents=True, exist_ok=True)
 
-with (gzip.open(in_path,  "rt") as fi,
-      gzip.open(out_path, "wt") as fo,
-      log_path.open("w")        as log):
+# written_in_hidden_folder comes first so that it ends last, after the output file
+# is closed: only then does it move the finished SINTAX file to out_path (see
+# write_then_move.py).
+with (written_in_hidden_folder(out_path) as hidden_out,
+      gzip.open(in_path,    "rt") as fi,
+      gzip.open(hidden_out, "wt") as fo,
+      log_path.open("w")          as log):
 
     for line in fi:
         line = line.rstrip("\n")
@@ -109,9 +124,10 @@ with (gzip.open(in_path,  "rt") as fi,
                 f"the rank model of the chosen SILVA release in the 16S marker pack."
             )
             log.write(msg + "\n")
-            log.close()
-            fo.close()
-            out_path.unlink(missing_ok=True)
+            # sys.exit leaves the with-block, which closes the files and deletes the
+            # incomplete output with its hidden folder (write_then_move.py). Nothing
+            # at out_path is deleted: under Snakemake the old file is gone already,
+            # and a file another MetaFlux folder may have put there since is complete.
             sys.exit(msg)
 
         # Pair each rank letter with the lineage value at the same position

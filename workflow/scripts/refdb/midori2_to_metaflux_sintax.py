@@ -85,6 +85,15 @@ OUTPUT : output.fasta  = the MetaFlux SINTAX file (symbol midori2_coi_sintax in
 LOG    : log[0]        = a plain-text log for a human to check after the run: the
                          files read and written and the main counts, or the message
                          the script stopped with; nothing downstream reads it
+
+WRITTEN IN A HIDDEN FOLDER, THEN MOVED INTO PLACE
+The reference folder (references.refdb_root) can be shared by several MetaFlux
+folders, and a run from one of them may read this SINTAX file while a run from
+another rebuilds it. The file is therefore written in a hidden folder next to
+output.fasta and moved there only once complete and checked (write_then_move.py, in
+this folder): a reader finds the complete file or none, never a half-written one,
+and never a file the check of the removal list (section 3) refused. The report is
+written in place, after the move: nothing downstream reads it.
 """
 import gzip
 import hashlib
@@ -92,6 +101,10 @@ import re
 import sys
 from collections import Counter
 from pathlib import Path
+
+# write_then_move.py sits next to this script. Snakemake puts the script's folder on
+# Python's module search path, so this import finds it (see that file's docstring).
+from write_then_move import written_in_hidden_folder
 
 sm = snakemake  # noqa: F821 (injected by Snakemake)
 
@@ -118,9 +131,13 @@ FIELD = re.compile(r"(?:^|,)([kpcofgs]):(.*?)(?=,[kpcofgs]:|$)")
 
 
 def stop(message):
-    """Remove the half-written output, write the message to the log and stop the
-    rule with it."""
-    out_path.unlink(missing_ok=True)
+    """Write the message to the log and stop the rule with it.
+
+    Called during the conversion (section 3), sys.exit leaves the with-block there,
+    which deletes the half-written output with its hidden folder
+    (write_then_move.py). Nothing at out_path is deleted: under Snakemake the old
+    file is gone already, and a file another MetaFlux folder may have put there
+    since is complete."""
     full_message = f"[midori2_to_metaflux_sintax] {message}"
     log_path.parent.mkdir(parents=True, exist_ok=True)
     log_path.write_text(full_message + "\n")
@@ -290,7 +307,14 @@ def write_record(fo, line_no, header, sequence_lines):
     counts["records written"] += 1
 
 
-with gzip.open(in_path, "rt") as fi, gzip.open(out_path, "wt", compresslevel=6) as fo:
+# written_in_hidden_folder comes first so that it ends last, after the output file
+# is closed: only then does it move the finished file to out_path (see
+# write_then_move.py). The check of the removed sequences, at the end of the block,
+# runs before that, so a file it refuses is never put in place: its stop() leaves
+# the block through sys.exit, and the file in the hidden folder is deleted.
+with (written_in_hidden_folder(out_path) as hidden_out,
+      gzip.open(in_path, "rt") as fi,
+      gzip.open(hidden_out, "wt", compresslevel=6) as fo):
     header = None            # the header of the record being read
     header_line_no = 0
     sequence_lines = []
@@ -306,20 +330,20 @@ with gzip.open(in_path, "rt") as fi, gzip.open(out_path, "wt", compresslevel=6) 
     if header is not None:
         write_record(fo, header_line_no, header, sequence_lines)
 
-# --- Removed sequences the file does not hold --------------------------------------
-# A list made from this very file must find every removed sequence in it; anything
-# else means the two do not belong together. A list made from another MIDORI2 file
-# (another release) can name sequences this file lacks: they are counted, and the
-# run goes on with the removals that apply.
-missing = removed_sequences - seen_removed
-input_sha256 = file_sha256(in_path)
-list_matches_file = input_sha256 in list_made_from
-counts["removed sequences in the list"] = len(removed_sequences)
-counts["removed sequences of the list not in this MIDORI2 file"] = len(missing)
-if missing and list_matches_file:
-    stop(f"{len(missing)} removed sequences of {removal_path} are not in {in_path} "
-         f"(for example SHA-1 {sorted(missing)[0]}), although the list was made from this "
-         f"file (SHA-256 {input_sha256}): the list and the file do not match")
+    # --- Removed sequences the file does not hold ----------------------------------
+    # A list made from this very file must find every removed sequence in it;
+    # anything else means the two do not belong together. A list made from another
+    # MIDORI2 file (another release) can name sequences this file lacks: they are
+    # counted, and the run goes on with the removals that apply.
+    missing = removed_sequences - seen_removed
+    input_sha256 = file_sha256(in_path)
+    list_matches_file = input_sha256 in list_made_from
+    counts["removed sequences in the list"] = len(removed_sequences)
+    counts["removed sequences of the list not in this MIDORI2 file"] = len(missing)
+    if missing and list_matches_file:
+        stop(f"{len(missing)} removed sequences of {removal_path} are not in {in_path} "
+             f"(for example SHA-1 {sorted(missing)[0]}), although the list was made from "
+             f"this file (SHA-256 {input_sha256}): the list and the file do not match")
 
 report_path.parent.mkdir(parents=True, exist_ok=True)
 with report_path.open("w") as handle:

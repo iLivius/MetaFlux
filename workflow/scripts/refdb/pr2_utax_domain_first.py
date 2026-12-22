@@ -52,11 +52,22 @@ OUTPUT : output.fasta = the domain-first SINTAX file (symbol pr2_sintax in 18S.y
          read next by rule assign_taxonomy (VSEARCH --sintax, via
          80c_parse_sintax.py) when an 18S run uses taxonomy.method: sintax. The rdp
          path never reads it: it uses PR2's separate DADA2 file.
+
+WRITTEN IN A HIDDEN FOLDER, THEN MOVED INTO PLACE
+The reference folder (references.refdb_root) can be shared by several MetaFlux
+folders, and a run from one of them may read this SINTAX file while a run from
+another rebuilds it. The file is therefore written in a hidden folder next to
+output.fasta and moved there only once complete (write_then_move.py, in this
+folder): a reader finds the complete file or none, never a half-written one.
 """
 import gzip
 import sys
 from collections import Counter
 from pathlib import Path
+
+# write_then_move.py sits next to this script. Snakemake puts the script's folder on
+# Python's module search path, so this import finds it (see that file's docstring).
+from write_then_move import written_in_hidden_folder
 
 sm = snakemake  # noqa: F821 (injected by Snakemake)
 
@@ -97,13 +108,15 @@ def open_utax(path):
     return open(path)
 
 
-def stop(message, log, fo):
-    """Write the problem to the log, remove the half-written output, and stop the
-    rule with the same message, so no truncated reference is ever left behind."""
+def stop(message, log):
+    """Write the problem to the log and stop the rule with the same message.
+
+    sys.exit leaves the with-block below, which closes the files and deletes the
+    half-written output with its hidden folder (write_then_move.py), so no truncated
+    reference is ever left behind. Nothing at out_path is deleted: under Snakemake the
+    old file is gone already, and a file another MetaFlux folder may have put there
+    since is complete."""
     log.write(f"[pr2_utax_domain_first] ERROR: {message}\n")
-    log.close()
-    fo.close()
-    out_path.unlink(missing_ok=True)
     sys.exit(f"[pr2_utax_domain_first] {message}")
 
 
@@ -118,8 +131,12 @@ log_path.parent.mkdir(parents=True, exist_ok=True)
 
 # compresslevel=6 is gzip's usual level. Python's default, 9, makes this file only
 # marginally smaller and takes several times longer to write.
-with (open_utax(in_path) as fi,
-      gzip.open(out_path, "wt", compresslevel=6) as fo,
+# written_in_hidden_folder comes first so that it ends last, after the output file
+# is closed: only then does it move the finished SINTAX file to out_path (see
+# write_then_move.py).
+with (written_in_hidden_folder(out_path) as hidden_out,
+      open_utax(in_path) as fi,
+      gzip.open(hidden_out, "wt", compresslevel=6) as fo,
       log_path.open("w") as log):
 
     # Walk the FASTA one line at a time. A header line (">...") is rewritten below;
@@ -133,7 +150,7 @@ with (open_utax(in_path) as fi,
         header = line.rstrip("\n")
         if ";tax=" not in header:
             stop(f"{in_path}, line {line_no}: no ';tax=' part in the header: {header!r}",
-                 log, fo)
+                 log)
 
         # ">AB353770.1.1740_U" and "k:Eukaryota,d:TSAR,p:...,s:..."
         record_id, tax = header.split(";tax=", 1)
@@ -146,7 +163,7 @@ with (open_utax(in_path) as fi,
         for token in tokens:
             if ":" not in token:
                 stop(f"{in_path}, line {line_no}: the part {token!r} has no "
-                     f"'<letter>:<value>' shape: {header!r}", log, fo)
+                     f"'<letter>:<value>' shape: {header!r}", log)
             letter, value = token.split(":", 1)
             letters.append(letter)
             values.append(value)
@@ -156,14 +173,14 @@ with (open_utax(in_path) as fi,
                  f"{','.join(EXPECTED_LETTERS)} as in PR2 5.1.1. PR2 may have changed "
                  f"its UTAX format, or this file was converted already; check the new "
                  f"file against workflow/markers/18S.yaml and this script: {header!r}",
-                 log, fo)
+                 log)
 
         domain = values[0]
         supergroup = values[1]
         if domain not in DOMAIN_VALUES:
             stop(f"{in_path}, line {line_no}: k: holds {domain!r}, which is not a PR2 "
                  f"domain value ({', '.join(sorted(DOMAIN_VALUES))}): {header!r}",
-                 log, fo)
+                 log)
         records_per_domain[domain] += 1
 
         # The swap: domain under d:, supergroup under k:. The tokens from the third
