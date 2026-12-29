@@ -7,7 +7,7 @@
 # (stage files and log lines as written by the rules in workflow/), checked against the v2.7.1 code.
 # Update this file whenever a rule's output, log line or stop text changes (CONTRIBUTING.md,
 # release checklist).
-template_version: "0.2.0"
+template_version: "0.2.1"
 workflow: metaflux
 
 # MetaFlux writes no run outcome table. status.py finds no file here and takes the verdict from

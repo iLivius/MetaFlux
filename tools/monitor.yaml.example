@@ -1,6 +1,6 @@
-# bioflux-agent-template 0.2.0: copied from the BioFlux repository (templates/workflow-agent); change it there, not here.
+# bioflux-agent-template 0.2.1: copied from the BioFlux repository (templates/workflow-agent); change it there, not here.
 # Copy to tools/monitor.yaml and describe this workflow there; status.py and launch.py read it.
-template_version: "0.2.0"
+template_version: "0.2.1"
 workflow: example                    # lower-case workflow name
 outcome_file: logs/run_outcome.tsv   # the run outcome table, relative to the output folder; it may not exist
 cleanup_scripts: [CLEANUP_SCRIPT_NAME]   # the clean-up scripts the guard refuses with --run; [] when there are none

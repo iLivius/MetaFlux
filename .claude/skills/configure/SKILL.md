@@ -20,7 +20,7 @@ allowed-tools: Bash(snakemake -n *), Bash(python tools/status.py *)
 5. Show the user the planned values for the config: each changed key and its value.
 6. After the user agrees, write a new config file: a copy of the template with every comment kept, and only the agreed keys changed. Never overwrite an existing config. Pick a new file name.
 7. Check that no run is going in the launch folder: `python tools/status.py --launch-dir <launch folder> --json`. If a run is `running` there, stop and tell the user. Make no dry run.
-8. Run the dry run: `snakemake -n --directory <launch folder> -s <Snakefile> --configfile <new config>`. Write `<launch folder>`, `<Snakefile>` and `<new config>` as absolute paths, so the command means the same from any folder. It needs no `cd`. Read the result. A dry run catches many errors before any real work starts.
+8. Run the dry run: `snakemake -n --directory <launch folder> -s <Snakefile> --configfile <new config> --sdm <sdm> --conda-prefix <conda prefix>`, with `<sdm>` from `launch.sdm` in `tools/monitor.yaml` (null: leave `--sdm` out) and `<conda prefix>` from `conda_prefix` in `machine.json` (none recorded: leave that option out). Without these two options Snakemake can list finished steps of an existing output folder as changed. Write `<launch folder>`, `<Snakefile>` and `<new config>` as absolute paths, so the command means the same from any folder. It needs no `cd`. Read the result. A dry run catches many errors before any real work starts.
 9. Report the dry run: what would run, and every NOTE or error. Fix the config and run it again if the user agrees.
 10. Next, suggest the `check-setup` skill, then `run`.
 
@@ -33,7 +33,7 @@ MetaFlux specifics (the questions, in order, in `references/questions.md`):
 - **Sample names:** none of `* # @ % ^ / ! ? & : ; | < >` or a space; names that read as numbers or missing values (`001`, `NA`, `TRUE`) stop amplicon and sylph runs.
 - **Fixed by the marker:** gyrB and rpoB need `amplicon.taxonomy.method: rdp`, COI needs `sintax`; 18S, gyrB, rpoB and COI need `amplicon.extraction.enabled: false`.
 - **Primers:** two FASTA files with the gene-specific part only, 5' to 3' as ordered, the reverse primer not reverse-complemented, IUPAC codes kept. Write them only after the user gives the sequences or confirms a pair named in the manual.
-- **The dry run.** The launch folder is this repository, and the Snakefile is `workflow/Snakefile` in it. MetaFlux's start-up checks run during it and stop with a `[MetaFlux]` line that says what to change. It downloads nothing, except in shotgun BioProject mode, which asks NCBI for the run list.
+- **The dry run.** The launch folder is this repository, the Snakefile is `workflow/Snakefile` in it, and `<sdm>` is `conda`. MetaFlux's start-up checks run during it and stop with a `[MetaFlux]` line that says what to change. It downloads nothing, except in shotgun BioProject mode, which asks NCBI for the run list.
 
 ## Confirm with the user
 
