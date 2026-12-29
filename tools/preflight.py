@@ -31,6 +31,7 @@ from preflight_lib import (
     WARN,
     Check,
     check_command,
+    check_conda_prefix,
     check_free_space,
     check_inputs_protected,
     check_machine_facts,
@@ -601,13 +602,13 @@ def _shotgun_read_length_check(config: dict, reads: dict) -> list[Check]:
 
 # ------------------------------------------------------------------ monitor.yaml
 
-def load_monitor_values() -> tuple[str, int | None, list[str], list[Check]]:
-    """The output folder key, the TMPDIR length limit and the input folder keys from monitor.yaml next to this file."""
+def load_monitor_values() -> tuple[str, int | None, list[str], str | None, list[Check]]:
+    """The output folder key, the TMPDIR length limit, the input folder keys and launch.sdm from monitor.yaml next to this file."""
     path = HERE / "monitor.yaml"
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as exc:
-        return "output.out_dir", None, [], [
+        return "output.out_dir", None, [], None, [
             Check("monitor.yaml", FAIL, f"cannot be read: {exc}", fix="restore tools/monitor.yaml from git")]
     launch = data.get("launch") if isinstance(data, dict) else None
     launch = launch if isinstance(launch, dict) else {}
@@ -615,7 +616,8 @@ def load_monitor_values() -> tuple[str, int | None, list[str], list[Check]]:
     limit = launch.get("tmpdir_max_length")
     inputs = launch.get("input_dir_keys")
     inputs = [k for k in inputs if isinstance(k, str) and k.strip()] if isinstance(inputs, list) else []
-    return key, limit if isinstance(limit, int) else None, inputs, []
+    sdm = launch.get("sdm")
+    return key, limit if isinstance(limit, int) else None, inputs, sdm if isinstance(sdm, str) else None, []
 
 
 def main(argv=None) -> int:
@@ -629,7 +631,7 @@ def main(argv=None) -> int:
     if args.databases_only:
         return report(checks + database_checks(config), WORKFLOW, args.json)
 
-    output_key, tmpdir_limit, input_keys, monitor_checks = load_monitor_values()
+    output_key, tmpdir_limit, input_keys, sdm, monitor_checks = load_monitor_values()
     facts, facts_check = check_machine_facts()
     checks += monitor_checks
     if facts_check is not None:
@@ -638,6 +640,11 @@ def main(argv=None) -> int:
         checks.append(check_protected_roots(facts, repo=REPO_ROOT))
         if input_keys:
             checks += check_inputs_protected(config, input_keys, facts, REPO_ROOT)
+        # Every rule runs in a conda environment: without a shared folder on record, the first run
+        # of a new checkout builds all of them again (about 14 GB).
+        conda_check = check_conda_prefix(facts, sdm)
+        if conda_check is not None:
+            checks.append(conda_check)
     checks.append(check_repo_root(REPO_ROOT))
     checks.append(check_snakemake(MIN_SNAKEMAKE))
     checks.append(check_command("screen", "launch.py starts the run in a detached screen session"))

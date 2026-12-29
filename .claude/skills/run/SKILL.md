@@ -11,19 +11,19 @@ description: "Launches a MetaFlux run the safe way: checks first, shows the exac
 
 ## Steps
 
-1. Run the `check-setup` skill first, with the run config. Do not go on while a FAIL stands. For a WARN, tell the user and let them decide.
+1. Run the `check-setup` skill first, with the run config. Do not go on while a FAIL stands. For a WARN, tell the user and let them decide. Before a first launch on this machine, a `conda_prefix` WARN means the run would build every conda environment anew: go to the machine-folder step of `check-setup` first.
 2. Pick a short run name with the user (letters, digits and dashes). Choose the number of cores with the user. If you do not know the machine's free cores, ask.
 3. Show the plan without starting anything:
    `python tools/launch.py --config <config file> --name <name> --cores <N> --dry-run`
    Add `-- <extra Snakemake arguments>` at the end only when the user asked for them.
-4. Show the user the exact command from the output, the cores, the memory the run needs and the expected duration. Say where the run record will be.
-5. Wait for the user's yes. A yes to the dry run is not a yes to the launch.
-6. Start the run: the same command without `--dry-run`. If the dry run exited 1 because of warnings and the user accepted them, add `--accept-warnings`.
-7. A resume of a stopped or failed run uses the same command with `--resume`. It continues the newest run record and copies the failed rule logs first. Show the plan with `--dry-run --resume` and ask first.
-8. A restart is either `--resume` (continue the newest run record) or a new launch under a new name. Ask the user which one, show the plan with `--dry-run`, and start it only after the user agrees. Never restart with `--forceall`, `--delete-all-output` or by deleting outputs.
-9. Give the user what the command printed: the run record folder, the screen session and how to attach to it (`screen -r <session>`). Detach with Ctrl-A then D. Never close it with Ctrl-C.
-10. Check how it began: `python tools/status.py --record <record>`. Later checks belong to the `monitor` skill.
-11. Exit code 2 from `launch.py` means refused. Tell the user the reason from the output. Do not work around it.
+4. Read the exit code of the dry run. Exit 2 means refused: tell the user the reason from the output, and do not work around it. Exit 1 means the checks gave warnings and the warnings are not accepted yet: the plan is shown all the same. Tell the user the warnings and let them decide.
+5. Show the user the exact command from the output, the cores, the memory the run needs and the expected duration. Say where the run record will be.
+6. Wait for the user's yes. A yes to the dry run is not a yes to the launch.
+7. Start the run: the same command without `--dry-run`. If the dry run exited 1 because of warnings and the user accepted them, add `--accept-warnings`.
+8. A resume of a stopped or failed run uses the same command with `--resume`. It continues the newest run record and copies the failed rule logs first. Show the plan with `--dry-run --resume` and ask first.
+9. A restart is either `--resume` (continue the newest run record) or a new launch under a new name. Ask the user which one, show the plan with `--dry-run`, and start it only after the user agrees. Never restart with `--forceall`, `--delete-all-output` or by deleting outputs.
+10. Give the user what the command printed: the run record folder, the screen session and how to attach to it (`screen -r <session>`). Detach with Ctrl-A then D. Never close it with Ctrl-C.
+11. Check how it began: `python tools/status.py --record <record>`. Later checks belong to the `monitor` skill.
 
 MetaFlux specifics:
 

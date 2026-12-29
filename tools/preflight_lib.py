@@ -1,4 +1,4 @@
-# bioflux-agent-template 0.1.0: copied from the BioFlux repository (templates/workflow-agent); change it there, not here.
+# bioflux-agent-template 0.2.0: copied from the BioFlux repository (templates/workflow-agent); change it there, not here.
 """Shared preflight checks and the PASS/WARN/FAIL report.
 
 Each workflow's own preflight.py imports this module. Standard library only.
@@ -23,7 +23,7 @@ from collections.abc import Iterator
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-TEMPLATE_VERSION = "0.1.0"
+TEMPLATE_VERSION = "0.2.0"
 PASS, WARN, FAIL = "PASS", "WARN", "FAIL"
 GB = 1024**3
 
@@ -84,12 +84,16 @@ def config_dir() -> Path:
 
 def load_machine_facts() -> dict:
     path = config_dir() / "machine.json"
-    if not path.exists():
-        return {}
     try:
+        if not path.exists():
+            return {}
         data = json.loads(path.read_text())
     except json.JSONDecodeError as exc:
         raise ValueError(f"{path} is not valid JSON: {exc}") from exc
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"{path} is not valid UTF-8 text: {exc}") from exc
+    except OSError as exc:
+        raise ValueError(f"{path} cannot be read: {exc}") from exc
     if not isinstance(data, dict):
         raise ValueError(f"{path} must contain a JSON object")  # noqa: TRY004 (brief requires ValueError)
     return data
@@ -204,6 +208,61 @@ def add_protected_roots(paths: list[str], repo: str | Path | None = None) -> Pat
     return save_machine_facts(facts)
 
 
+def remove_protected_roots(paths: list[str]) -> Path:
+    """Remove folders from protected_roots in machine.json; call it only after the user agreed to these exact folders.
+
+    Entries are matched after the normalization add_protected_roots uses. A folder that is not listed
+    is ignored, and every other key is kept. Returns machine.json's path. Raises ValueError, and
+    writes nothing, for a malformed machine.json or a protected_roots that is not a list.
+    """
+    facts = load_machine_facts()
+    entries = facts.get("protected_roots", [])
+    if not isinstance(entries, list):
+        raise ValueError(f"protected_roots in {config_dir() / 'machine.json'} is not a list; "  # noqa: TRY004
+                         "ask the user to repair it")
+    drop = {_absolute(str(path)) for path in paths if str(path).strip()}
+    kept = [entry for entry in entries if not (isinstance(entry, str) and entry.strip() and _absolute(entry) in drop)]
+    if "protected_roots" in facts:
+        facts["protected_roots"] = kept
+    return save_machine_facts(facts)
+
+
+MACHINE_PATH_KEYS = ("conda_prefix", "tmpdir", "downloads_dir")
+
+
+def set_machine_facts(updates: dict[str, str]) -> Path:
+    """Record machine folders (MACHINE_PATH_KEYS) in machine.json; call it only after the user agreed to them.
+
+    Each value is stored as an absolute, normalized path (~ expanded). Every other key is kept, and
+    machine.json is created when missing. Returns its path. Raises ValueError, and writes nothing,
+    for a key outside MACHINE_PATH_KEYS, a value that is not absolute after ~ expansion, or a
+    malformed machine.json.
+    """
+    clean = {}
+    for key, value in updates.items():
+        if key not in MACHINE_PATH_KEYS:
+            raise ValueError(f"{key} is not a machine fact that can be set; the keys are {', '.join(MACHINE_PATH_KEYS)}")
+        expanded = os.path.expanduser(str(value))
+        if not os.path.isabs(expanded):
+            raise ValueError(f"{key}: {value} is not an absolute path; ask the user for the full folder")
+        clean[key] = os.path.normpath(expanded)
+    facts = load_machine_facts()
+    facts.update(clean)
+    return save_machine_facts(facts)
+
+
+def check_conda_prefix(facts: dict, sdm: str | None) -> Check | None:
+    """The shared conda folder is recorded; None when the workflow does not use conda."""
+    if sdm != "conda":
+        return None
+    prefix = facts.get("conda_prefix")
+    if isinstance(prefix, str) and prefix.strip():
+        return Check("conda_prefix", PASS, f"conda_prefix: {prefix}")
+    return Check("conda_prefix", WARN,
+                 "no conda_prefix in machine.json: the first run builds every conda environment anew, often many GB",
+                 fix="record the shared conda folder with the check-setup skill")
+
+
 def _under(path: str, roots: list[str]) -> str | None:
     """The first root that path lies in or under, comparing paths as written and resolved."""
     for root in roots:
@@ -301,6 +360,9 @@ def check_tmpdir(max_length: int | None, need_gb: float) -> Check:
         return Check("TMPDIR", FAIL,
                      f"TMPDIR={tmp} does not exist; Python falls back to /tmp without saying so",
                      fix="create the folder or point TMPDIR at an existing one")
+    if not Path(tmp).is_dir():
+        return Check("TMPDIR", FAIL, f"TMPDIR={tmp} is not a folder",
+                     fix="point TMPDIR at an existing folder")
     if max_length is not None and len(tmp) > max_length:
         return Check("TMPDIR", FAIL, f"TMPDIR is {len(tmp)} characters, limit {max_length}",
                      fix="use a shorter TMPDIR")
@@ -387,7 +449,9 @@ def sample_reads(path: Path, n: int = 2000) -> Iterator[tuple[str, str]]:
             header = handle.readline()
             if not header:
                 return
-            seq = handle.readline().rstrip("\n")
+            seq = handle.readline()
             handle.readline()
-            qual = handle.readline().rstrip("\n")
-            yield seq, qual
+            qual = handle.readline()
+            if not qual:  # a truncated record: stop, do not yield half of it
+                return
+            yield seq.rstrip("\n"), qual.rstrip("\n")

@@ -8,6 +8,7 @@ empty or sparse database files. No real read or database is touched, and nothing
 The generic checks (memory, TMPDIR, protected folders) are tested in test_preflight_lib.py.
 """
 import gzip
+import json
 from pathlib import Path
 
 import pytest
@@ -365,6 +366,20 @@ def test_databases_only_from_the_command_line(tmp_path, capsys):
     code = preflight.main(["--config", str(run_config), "--databases-only"])
     assert code in (0, 1)  # 1 only if this disk happens to be nearly full
     assert "amplicon references" in capsys.readouterr().out
+
+
+# --------------------------------------------------------------- machine folders
+
+@pytest.mark.parametrize("facts, status", [({}, WARN), ({"conda_prefix": "/shared/conda"}, PASS)])
+def test_the_report_asks_for_a_shared_conda_folder(tmp_path, monkeypatch, capsys, facts, status):
+    # A machine.json of our own, so the test never reads the one of the user running it.
+    (tmp_path / "machine.json").write_text(json.dumps(facts))
+    monkeypatch.setenv("BIOFLUX_CONFIG_DIR", str(tmp_path))
+    run_config = tmp_path / "run.yaml"
+    run_config.write_text(f"mode: amplicon\noutput:\n  out_dir: {tmp_path / 'out'}\n")
+    preflight.main(["--config", str(run_config), "--json"])
+    checks = json.loads(capsys.readouterr().out)["checks"]
+    assert [check["status"] for check in checks if check["name"] == "conda_prefix"] == [status]
 
 
 # -------------------------------------------------------------------- versions

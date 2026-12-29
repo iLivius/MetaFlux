@@ -81,13 +81,9 @@ jobs:
         run: pytest tests
       # The agent files' tests (AGENTS.md, tools/). Most of them are copies from the BioFlux
       # template (the files that start with "bioflux-agent-template"); test_preflight.py and
-      # test_monitor_metaflux.py are MetaFlux's own. One template test is left out: it expects
-      # the guard to be given the name of a clean-up script (--cleanup-script), and MetaFlux has
-      # no clean-up script, so .claude/settings.json gives none.
+      # test_monitor_metaflux.py are MetaFlux's own.
       - name: Run the agent files' tests
-        run: >-
-          pytest tools/tests
-          --deselect tools/tests/test_guard.py::test_settings_command_line_runs_the_guard
+        run: pytest tools/tests
 
   dry-runs:
     name: Snakemake lint and dry runs

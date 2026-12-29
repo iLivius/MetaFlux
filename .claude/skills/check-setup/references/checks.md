@@ -2,13 +2,14 @@
 
 `tools/preflight.py --config <run config>` reads the run config laid over the template `config/config.yaml`, as Snakemake does. Each line is PASS, WARN or FAIL, with a fix for WARN and FAIL. It only reads; it never prints a read.
 
-What the preflight leaves to MetaFlux: every start-up check MetaFlux runs while Snakemake reads the workflow (setting values, sample names, marker against method, taxonomy filter tokens against the Kraken2 database, sylph taxonomy names). Run the dry run (`snakemake -n --configfile <run config>`, from the repository) after the preflight: it shows them all, before any job.
+What the preflight leaves to MetaFlux: every start-up check MetaFlux runs while Snakemake reads the workflow (setting values, sample names, marker against method, taxonomy filter tokens against the Kraken2 database, sylph taxonomy names). Run the dry run (skill `configure`, steps 7 and 8) after the preflight: it shows them all, before any job.
 
 ## Machine
 
 | Check | Tests | Fails when | Fix |
 |---|---|---|---|
 | protected roots, input folder | the guard keeps the database and read folders read-only (`machine.json`) | WARN: not listed yet | show the folders, add them after the user's yes (SKILL.md step 5) |
+| conda_prefix | a shared folder for the conda environments is recorded in `machine.json` | WARN: none recorded; the first run then builds every environment again (about 14 GB) | ask for the folder and record it after the user's yes (SKILL.md step 7) |
 | repository root | Claude Code runs inside the repository | WARN: another folder | start Claude Code in the repository |
 | snakemake | version 9 or newer (MetaFlux is tested with 9.23.1) | FAIL: missing or older | activate the launcher environment (`conda activate snakemake`, README) |
 | screen | `launch.py` runs the job in a detached screen session | FAIL: not installed | install screen |

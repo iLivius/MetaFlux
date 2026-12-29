@@ -7,12 +7,22 @@
 # (stage files and log lines as written by the rules in workflow/), checked against the v2.7.0 code.
 # Update this file whenever a rule's output, log line or stop text changes (CONTRIBUTING.md,
 # release checklist).
-template_version: "0.1.0"
+template_version: "0.2.0"
 workflow: metaflux
 
-# MetaFlux v2.7.0 writes no run outcome file. status.py finds no file here and takes the
-# verdict from the console that launch.py captured instead. Keep the key: the template requires it.
-outcome_file: logs/run_outcome.json
+# MetaFlux writes no run outcome table. status.py finds no file here and takes the verdict from
+# the console that launch.py captured instead. Keep the key: the template requires it. The path is
+# the one used by the workflows that do write the table.
+outcome_file: logs/run_outcome.tsv
+
+# The clean-up scripts that the guard hook must refuse to run. MetaFlux has none, so
+# .claude/settings.json gives the guard no script name either; the checker compares the two files.
+cleanup_scripts: []
+
+# What the skills write into this repository, and git must therefore ignore (.gitignore): the run
+# config that configure saves next to the tracked template config/config.yaml, and the primer
+# files written for a run. <run name> stands for any name. The checker asks git about each entry.
+run_files: ["config/<run name>.yaml", "config/primers/"]
 
 launch:
   # MetaFlux reads its output folder from output.out_dir of the run config.
@@ -33,86 +43,106 @@ launch:
   # The read folder. check-setup offers to add it to the guard's protected folders.
   input_dir_keys: [input.fastq_dir]
 
-# Stages in workflow order. The first block is amplicon mode, the second shotgun mode; the stages
-# of the other mode, and of steps switched off in the config (PhiX removal, a profiler that does
-# not run), stay "pending" with "nothing matches" for the whole run. Read the run's state, not
-# these pending lines, to know whether a run finished. {sample} stands for any one sample.
+# Stages in workflow order. The first block is amplicon mode, the second shotgun mode. "when" ties
+# a stage to a value of the run config: status.py leaves out the stages of the mode that does not
+# run. A stage can carry only one such condition, and here that is the mode, so the stages of steps
+# switched off in the config (PhiX removal, a profiler that does not run) stay "pending" with
+# "nothing matches" for the whole run. Read the run's state, not these pending lines, to know
+# whether a run finished. {sample} stands for any one sample.
 stages:
   # ---------------------------------------------------------------- amplicon mode
   - name: "amplicon: reference check"
     done_when: stats/taxonomy_reference_check.json
     finished_rule: check_taxonomy_reference
+    when: {key: mode, in: [amplicon]}
     extract:
       - {label: reference records, file: logs/refdb/check_taxonomy_reference.log, regex: "OK: ([0-9,]+) records"}
   - name: "amplicon: raw reads counted"
     done_when: stats/01.raw_reads.counts
     finished_rule: count_reads_raw
+    when: {key: mode, in: [amplicon]}
     extract:
       - {label: raw read pairs, file: stats/01.raw_reads.counts, regex: "Total read count : ([0-9]+)"}
   - name: "amplicon: PhiX removed (on by default)"
     done_when: stats/02.nophix_reads.counts
     finished_rule: count_reads_nophix
+    when: {key: mode, in: [amplicon]}
     extract:
       - {label: read pairs after PhiX removal, file: stats/02.nophix_reads.counts, regex: "Total read count : ([0-9]+)"}
   - name: "amplicon: primers removed"
     done_when: stats/03.stripped_reads.counts
     finished_rule: count_reads_stripped
+    when: {key: mode, in: [amplicon]}
     extract:
       - {label: read pairs with both primers, file: stats/03.stripped_reads.counts, regex: "Total read count : ([0-9]+)"}
   - name: "amplicon: truncation lengths chosen"
     done_when: stats/trunclen.json
     finished_rule: pick_trunclen
+    when: {key: mode, in: [amplicon]}
     extract:
       - {label: R1 cut, file: logs/pick_trunclen.log, regex: "DONE\\. truncLen=\\(R1=([0-9]+)"}
       - {label: R2 cut, file: logs/pick_trunclen.log, regex: "DONE\\. truncLen=\\(R1=[0-9]+, R2=([0-9]+)"}
   - name: "amplicon: quality filtering (per sample)"
     done_when: stats/dada2/{sample}.quality_values.json
     finished_rule: dada_filter
+    when: {key: mode, in: [amplicon]}
   - name: "amplicon: error models learned"
     done_when: stats/dada2/error_model.json
     finished_rule: learn_errors
+    when: {key: mode, in: [amplicon]}
   - name: "amplicon: error models checked"
     done_when: stats/dada2/error_model_check.txt
     finished_rule: check_error_model
+    when: {key: mode, in: [amplicon]}
   - name: "amplicon: denoising, merging, chimera removal"
     done_when: 05.dada2/seqtab_head_names.txt
     finished_rule: dada_seqtab
+    when: {key: mode, in: [amplicon]}
     extract:
       - {label: non-chimeric ASVs, file: logs/dada_seqtab.log, regex: "Final: ([0-9]+) non-chimeric ASVs"}
   - name: "amplicon: length filter"
     done_when: 05.dada2/seqtab_lenfilt_head_seqs.txt
     finished_rule: dada_length_filter
+    when: {key: mode, in: [amplicon]}
     extract:
       - {label: ASVs in the length window, file: logs/dada_length_filter.log, regex: "DONE\\. ([0-9]+) ASVs retained"}
   - name: "amplicon: taxonomy and taxon filter"
     done_when: 06.taxonomy/asv_table_unfiltered.txt
     finished_rule: assign_taxonomy
+    when: {key: mode, in: [amplicon]}
     extract:
       - {label: ASVs in the final table, file: logs/assign_taxonomy.log, regex: "Final ASV count: ([0-9]+)"}
   # ---------------------------------------------------------------- shotgun mode
   - name: "shotgun: sample manifest"
     done_when: samples.tsv
     finished_rule: samples_manifest
+    when: {key: mode, in: [shotgun]}
   - name: "shotgun: adapter and quality trimming (per sample)"
     done_when: 01.preprocessing/{sample}_fastp.json
     finished_rule: trim_adapters
+    when: {key: mode, in: [shotgun]}
   - name: "shotgun: Kraken2 classification (per sample)"
     done_when: 02.classification/kraken2/{sample}_report.txt
     finished_rule: kraken2
+    when: {key: mode, in: [shotgun]}
   - name: "shotgun: Bracken abundance (per sample)"
     done_when: 03.abundance/{sample}_report.txt
     finished_rule: bracken
+    when: {key: mode, in: [shotgun]}
   - name: "shotgun: Kraken2/Bracken table"
     done_when: 03.abundance/otu_table.tsv
     finished_rule: finalize_otu_table
+    when: {key: mode, in: [shotgun]}
     extract:
       - {label: taxa before the taxon filter, file: logs/finalize_otu_table.log, regex: "([0-9]+) taxa x [0-9]+ samples"}
   - name: "shotgun: sylph profile"
     done_when: 02.classification/sylph/sylph_profile.per_sample.txt
     finished_rule: sylph_profile
+    when: {key: mode, in: [shotgun]}
   - name: "shotgun: sylph tables"
     done_when: 03.abundance/sylph_table.tsv
     finished_rule: sylph_tables
+    when: {key: mode, in: [shotgun]}
   # ---------------------------------------------------------------- both modes
   - name: "read tracking"
     done_when: stats/read_tracking.txt

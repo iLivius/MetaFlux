@@ -1,10 +1,11 @@
-# bioflux-agent-template 0.1.0: copied from the BioFlux repository (templates/workflow-agent); change it there, not here.
+# bioflux-agent-template 0.2.0: copied from the BioFlux repository (templates/workflow-agent); change it there, not here.
 """Where a workflow run stands: steps, stages, the last finished jobs, and a stop or failure with the way on.
 
 Reads a run record written by launch.py (launch.json, console.log with its "### bioflux attempt" lines,
-status.txt), the run outcome file and this repository's tools/monitor.yaml. Without a record it reads the
-newest Snakemake log under the launch folder instead and says what it cannot see. It prints text, or
-JSON with --json, and never writes or deletes anything. Standard library plus PyYAML.
+status.txt), the run outcome table and this repository's tools/monitor.yaml. Without a record it reads the
+newest Snakemake log under the launch folder instead, looks for your own Snakemake processes working in
+that folder on this machine (Linux /proc), and says what it cannot see. It prints text, or JSON with
+--json, and never writes or deletes anything. Standard library plus PyYAML.
 
 Usage: status.py (--record DIR | --output-dir DIR | --launch-dir DIR) [--monitor PATH] [--json]
 """
@@ -12,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import socket
@@ -23,10 +25,15 @@ from pathlib import Path
 
 import yaml
 
-TEMPLATE_VERSION = "0.1.0"
-OUTCOME_FORMAT = "bioflux-run-outcome/1"
+TEMPLATE_VERSION = "0.2.0"
+OUTCOME_COLUMNS = ("finished", "outcome", "failed_jobs", "job_logs", "snakemake_log")
+OUTCOME_VALUES = ("success", "failure", "stopped")  # the values the outcome table's `outcome` column may hold
+# Snakemake's lines when it is told to stop: on Ctrl-C (SIGINT), and on a plain kill (SIGTERM).
+STOP_LINES = ("Terminating processes on user request", "Will exit after finishing currently running jobs")
 TAIL_BYTES = 2 * 1024 * 1024  # rule logs and extract files: only their last 2 MiB are read
-DEGRADED_CANNOT_SEE = ["the console (banner and messages printed outside Snakemake's log)", "the exit code"]
+DEGRADED_CANNOT_SEE = ["the console (banner and messages printed outside Snakemake's log)", "the exit code",
+                       ("a run started on another host or by another user (only your own Snakemake processes on "
+                        "this machine are seen)")]
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 _STAMP = re.compile(r"^\[(\w{3} \w{3} +\d{1,2} \d{2}:\d{2}:\d{2} \d{4})\]$")
@@ -34,7 +41,7 @@ _FINISHED = re.compile(r"^Finished jobid: (\d+) \(Rule: ([^)\s]+)\)")
 _STEPS = re.compile(r"^(\d+) of (\d+) steps \(\d+%\) done")
 _TOTAL = re.compile(r"^total\s+(\d+)$")
 _STATS_ROW = re.compile(r"^(\S+)\s+\d+$")
-_ERROR = re.compile(r"^Error in rule (\S+):$")
+_ERROR = re.compile(r"^Error in (?:rule|group) (\S+):$")  # a group job: its name stands for the rule
 _BLOCK_KEY = re.compile(r"^ {4}(jobid|message|log): ?(.*)$")
 _LOG_SUFFIX = " (check log file(s) for error details)"
 _STARTED = re.compile(r"^started (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})(?:\s.*)?$")
@@ -62,6 +69,7 @@ class ConsoleSummary:
     nothing_to_do: bool
     lines: list[str]
     scheduled: set[str] | None = None  # the rules in the Job stats table, None when no row of one was read
+    told_to_stop: bool = False  # Snakemake printed one of STOP_LINES
 
 
 @dataclass
@@ -149,6 +157,17 @@ def _check_monitor(data) -> None:
     launch["input_dir_keys"] = keys = [] if keys is None else keys
     if not isinstance(keys, list) or not all(isinstance(key, str) and key.strip() for key in keys):
         raise ValueError("launch.input_dir_keys must be a list of dotted config keys (text), or absent")
+    scripts = data.get("cleanup_scripts")  # optional in a filled 0.1.0 file: None means "not declared"
+    data["cleanup_scripts"] = scripts
+    if scripts is not None and (not isinstance(scripts, list)
+                                or not all(isinstance(name, str) and name.strip() for name in scripts)):
+        raise ValueError("cleanup_scripts must be a list of script names (text); [] when the workflow has none")
+    files = data.get("run_files")  # optional in a filled 0.1.0 file: None means "not declared"
+    data["run_files"] = files
+    if files is not None and (not isinstance(files, list) or not all(
+            isinstance(name, str) and name.strip() and not name.startswith("/") and ".." not in Path(name).parts
+            for name in files)):
+        raise ValueError("run_files must list repository paths (relative, without '..'); [] when the skills write none")
     stages = _list(data, "stages", "stages")
     if not stages:
         raise ValueError("stages must list at least one stage")
@@ -160,6 +179,12 @@ def _check_monitor(data) -> None:
             raise ValueError(f"{label}.done_when must be relative to the output folder")
         if stage.setdefault("finished_rule", None) is not None:
             _text(stage, "finished_rule", f"{label}.finished_rule")
+        when = stage.get("when")  # optional: the stage applies only when the run config holds one of these values
+        if "when" in stage and not (
+                isinstance(when, dict) and isinstance(when.get("key"), str) and when["key"].strip()
+                and isinstance(when.get("in"), list) and when["in"]
+                and all(isinstance(v, (str, int, float, bool)) for v in when["in"])):
+            raise ValueError(f"{label}.when must be {{key: <dotted config key>, in: [values]}}")
         stage.setdefault("extract", [])
         for j, entry in enumerate(_list(stage, "extract", f"{label}.extract")):
             where = f"{label}.extract[{j}]"
@@ -236,6 +261,8 @@ def parse_console(lines: list[str]) -> ConsoleSummary:
             summary.errors.append(block)
         elif line.startswith("Exiting because a job execution failed"):
             summary.exiting_failed = True
+        elif line.startswith(STOP_LINES):
+            summary.told_to_stop = True
         elif line.startswith("Nothing to be done"):
             summary.nothing_to_do = True
     if summary.total_steps is None and stats_total is not None:
@@ -279,23 +306,47 @@ def read_status(path: Path) -> list[Attempt]:
     return attempts
 
 
+def _cell_list(text: str) -> list[str]:
+    return [part.strip() for part in text.split(";") if part.strip() and part.strip() != "-"]
+
+
 def read_outcome(output_dir: Path, monitor: dict) -> dict | None:
-    """The run outcome file (bioflux-run-outcome/1), or None when it is missing or unreadable."""
+    """The last row of the run outcome table, or None when the table is missing, unreadable or has no usable row.
+
+    The table is tab-separated: a header line naming the columns in OUTCOME_COLUMNS, then one row per
+    Snakemake start that ran jobs, the latest last. A cell holding "-" is empty; several jobs or logs in one
+    cell are separated by ";". The outcome is one of OUTCOME_VALUES; any other value makes the row unusable.
+    BacFlux v2.3.0 and FunFlux v2.2 write it (templates/run-outcome/README.md).
+    """
     try:
-        data = json.loads((Path(output_dir) / monitor["outcome_file"]).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        text = (Path(output_dir) / monitor["outcome_file"]).read_text(encoding="utf-8", errors="replace")
+    except OSError:
         return None
-    if not isinstance(data, dict) or data.get("format") != OUTCOME_FORMAT:
+    rows = [line.split("\t") for line in text.splitlines() if line.strip()]
+    if len(rows) < 2 or not set(OUTCOME_COLUMNS) <= set(rows[0]) or len(rows[-1]) < len(rows[0]):
+        return None  # no row yet, not the table, or a last row cut off while it was written
+    row = dict(zip(rows[0], rows[-1]))
+    if row["outcome"] not in OUTCOME_VALUES:
         return None
-    return data if data.get("outcome") in ("success", "error") else None
+    snakemake_log = row["snakemake_log"].strip()
+    return {"finished": row["finished"].strip(), "outcome": row["outcome"],
+            "failed_jobs": _cell_list(row["failed_jobs"]), "job_logs": _cell_list(row["job_logs"]),
+            "snakemake_log": snakemake_log if snakemake_log not in ("", "-") else None}
 
 
-def screen_alive(session: str) -> bool:
+def screen_listing() -> str:
+    """The output of `screen -ls`, empty when screen cannot be run."""
     try:
         # screen -ls exits non-zero even when it lists sessions, so the exit code is not checked.
-        listing = subprocess.run(["screen", "-ls"], capture_output=True, text=True, timeout=10, check=False).stdout
+        return subprocess.run(["screen", "-ls"], capture_output=True, text=True, timeout=10, check=False).stdout
     except (OSError, subprocess.SubprocessError):
-        return False
+        return ""
+
+
+def screen_alive(session: str, listing: str | None = None) -> bool:
+    """Whether a screen session is listed; pass a listing to check several sessions with one `screen -ls`."""
+    if listing is None:
+        listing = screen_listing()
     return re.search(rf"^[ \t]*\d+\.{re.escape(session)}\s", listing, re.MULTILINE) is not None
 
 
@@ -305,6 +356,51 @@ def screen_installed() -> bool:
 
 def this_host() -> str:
     return socket.gethostname()
+
+
+def _same_folder(a: str, b: str) -> bool:
+    return bool(a) and bool(b) and Path(a).resolve() == Path(b).resolve()
+
+
+PROC = Path("/proc")
+
+
+def _is_snakemake(words: list[bytes]) -> bool:
+    """Whether a command line is snakemake, or python running it (-m snakemake, or the snakemake script)."""
+    words = [word for word in words if word]
+    if not words:
+        return False
+    program = os.path.basename(words[0])
+    if program == b"snakemake":
+        return True
+    if not program.startswith(b"python"):
+        return False
+    if b"-m" in words[1:-1] and words[words.index(b"-m") + 1] == b"snakemake":
+        return True
+    return len(words) > 1 and os.path.basename(words[1]) == b"snakemake"
+
+
+def live_snakemake_pids(launch_dir: Path) -> list[int]:
+    """PIDs of your own Snakemake processes whose working folder is launch_dir (Linux /proc; [] elsewhere).
+
+    Other users' processes are skipped, never counted and never named."""
+    if not PROC.is_dir():
+        return []
+    found = []
+    for entry in PROC.iterdir():
+        if not entry.name.isdigit() or int(entry.name) == os.getpid():
+            continue
+        try:
+            if entry.stat().st_uid != os.getuid():
+                continue
+            if not _is_snakemake((entry / "cmdline").read_bytes().split(b"\0")):
+                continue
+            cwd = os.readlink(entry / "cwd")
+        except OSError:
+            continue  # unreadable, or a process that has just exited
+        if _same_folder(cwd, str(launch_dir)):
+            found.append(int(entry.name))
+    return sorted(found)
 
 
 def _elapsed(attempt: Attempt) -> int | None:
@@ -490,27 +586,32 @@ def _is_stop(problem: dict | None) -> bool:
 
 
 def _outcome_blocks(outcome: dict) -> list[ErrorBlock]:
-    blocks = []
-    for job in outcome.get("failed_jobs") or []:
-        if isinstance(job, dict) and job.get("rule"):
-            jobid = job.get("jobid")
-            blocks.append(ErrorBlock(str(job["rule"]), jobid if isinstance(jobid, int) else None,
-                                     [str(log) for log in job.get("logs") or []], job.get("message")))
-    return blocks
+    """The failed jobs of an outcome row ("rule (wildcards)"). The row puts the logs of all its jobs in one
+    cell, so they go with a job only when it is the only one."""
+    jobs = outcome["failed_jobs"]
+    logs = outcome["job_logs"] if len(jobs) == 1 else []
+    return [ErrorBlock(job.split(" (", 1)[0], None, list(logs), None) for job in jobs]
 
 
 def _ended_before(outcome: dict, started: str | None) -> bool:
-    """Whether the outcome was written before the reported run started, so it belongs to an earlier run.
+    """Whether the outcome row was written before the reported run started, so it belongs to an earlier run.
 
-    Both are the machine's local wall-clock times; the outcome's offset is dropped, not converted.
+    Both are the machine's local wall-clock times; an offset, if the row has one, is dropped, not converted.
     """
     if not started:
         return False
     try:
-        ended = datetime.fromisoformat(str(outcome.get("ended"))).replace(tzinfo=None)
+        ended = datetime.fromisoformat(str(outcome.get("finished"))).replace(tzinfo=None)
         return ended < datetime.strptime(started, "%Y-%m-%d %H:%M:%S")
     except ValueError:
         return False
+
+
+def _ended_state(problem: dict | None, told_to_stop: bool) -> str:
+    """How a run that did not succeed ended: stopped on purpose, told to stop (Ctrl-C or a kill), or failed."""
+    if _is_stop(problem):
+        return "stopped"
+    return "interrupted" if told_to_stop else "failed"
 
 
 # --------------------------------------------------------------------- summary
@@ -520,9 +621,73 @@ def _newest_snakemake_log(launch_dir: Path) -> Path | None:
     return max(logs, key=lambda path: (path.stat().st_mtime, path.name)) if logs else None
 
 
+def _record_config(record: Path) -> dict | None:
+    """The run config of the record's last attempt, or None when it is missing, unreadable or not a mapping."""
+    attempts = []
+    for path in Path(record).glob("config-attempt-*.yaml"):
+        number = path.stem.rsplit("-", 1)[-1]
+        if number.isascii() and number.isdigit():
+            attempts.append((int(number), path))
+    path = max(attempts)[1] if attempts else Path(record) / "config.yaml"
+    try:
+        data = yaml.safe_load(path.read_text())
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+_MISSING = object()
+
+
+def _config_value(config: dict, dotted: str):
+    node = config
+    for part in dotted.split("."):
+        if not isinstance(node, dict) or part not in node:
+            return _MISSING
+        node = node[part]
+    return node
+
+
+def applicable_stages(monitor: dict, config: dict | None) -> tuple[list[dict], list[str]]:
+    """The stages that apply to this run's config, and the notes for cannot_see.
+
+    A stage without `when` always applies; one with it applies when its config key holds a value in `in`.
+    Stages stay when the config or the key cannot be read, since then nothing says they do not apply.
+    """
+    stages = monitor["stages"]
+    if not any(stage.get("when") for stage in stages):
+        return list(stages), []
+    if config is None:
+        return list(stages), ["the run config, so monitor.yaml's stage conditions are not checked"]
+    kept, notes = [], []
+    for stage in stages:
+        when = stage.get("when")
+        if not when:
+            kept.append(stage)
+            continue
+        value = _config_value(config, when["key"])
+        if value is _MISSING:
+            note = f"{when['key']} in the run config, so the stages that depend on it are shown"
+            if note not in notes:
+                notes.append(note)
+            kept.append(stage)
+        elif any(value == option for option in when["in"]):
+            kept.append(stage)
+    return kept, notes
+
+
+def _record_order(record: Path) -> tuple[str, str, int]:
+    """Sort key for <YYYYmmdd-HHMMSS>-<name>[-<n>]: start time, then the name, then the number (-10 after -2)."""
+    match = re.match(r"(\d{8}-\d{6})-(.*?)(?:-(\d+))?$", record.name)
+    if match is None:
+        return ("", record.name, 0)
+    return (match.group(1), match.group(2), int(match.group(3) or 1))
+
+
 def _newest_record(output_dir: Path) -> Path | None:
+    """The record folder with the latest start time; launches in the same second are told apart by their number."""
     runs = Path(output_dir) / "bioflux" / "runs"
-    records = sorted(path for path in runs.iterdir() if path.is_dir()) if runs.is_dir() else []
+    records = sorted((path for path in runs.iterdir() if path.is_dir()), key=_record_order) if runs.is_dir() else []
     return records[-1] if records else None
 
 
@@ -538,14 +703,21 @@ def _record_output_dir(record: Path, info: dict, launch_dir: Path | None) -> Pat
 def summarize(record: Path | None, output_dir: Path | None, launch_dir: Path | None, monitor: dict) -> dict:
     """The status payload. The state comes from the first of these that applies:
 
-    1. the outcome file (unless it ended before the last attempt started): success is finished; error is
-       stopped for a deliberate stop, else failed;
-    2. without a record (degraded): finished on a 100% line or "Nothing to be done" with no error block,
-       failed or stopped after "Exiting because a job execution failed", else unknown;
-    3. the last attempt's exit line: 0 is finished on a 100% line or "Nothing to be done", else unknown;
-       non-zero is stopped for a deliberate stop, else failed;
-    4. no exit line: unknown when launch.json names another host or screen is not installed here
+    1. without a record (degraded): running while a Snakemake process of yours works in the launch folder
+       on this machine (snakemake_pids names them; a record is never checked this way). Nothing then comes
+       from the newest log, not even its name or start time, which may be an earlier run's: a dry run or an
+       unlock writes none, and a new run writes its own only once it has started. Nor from the outcome
+       table: the run in progress has not ended, so its last row is an earlier run's;
+    2. the outcome table's last row (unless it ended before the last attempt started): success is
+       finished; otherwise the state is stopped for a deliberate stop, interrupted when Snakemake was told
+       to stop (Ctrl-C or a kill: the row says stopped, or the console shows a stop line), else failed;
+    3. without a record: finished on a 100% line or "Nothing to be done" with no error block; after
+       "Exiting because a job execution failed" or a stop line, as for a failure in 2; else unknown;
+    4. the last attempt's exit line: 0 is finished on a 100% line or "Nothing to be done", else unknown;
+       non-zero as for a failure in 2;
+    5. no exit line: unknown when launch.json names another host or screen is not installed here
        (cannot_see says which), else running while the record's screen session lives, else interrupted.
+    The failed jobs come from the console; the outcome row names them only when the console does not.
     """
     record = Path(record) if record else None
     info = _read_json(record / "launch.json") if record else {}
@@ -557,8 +729,9 @@ def summarize(record: Path | None, output_dir: Path | None, launch_dir: Path | N
     output_dir = Path(output_dir) if output_dir else None
     degraded = record is None
     cannot_see = list(DEGRADED_CANNOT_SEE) if degraded else []
-    if degraded:
-        console = _newest_snakemake_log(launch_dir) if launch_dir else None
+    pids = live_snakemake_pids(launch_dir) if degraded and launch_dir else []
+    if degraded:  # see 1. above: a run seen by its process takes nothing from the newest log
+        console = _newest_snakemake_log(launch_dir) if launch_dir and not pids else None
         attempts: list[Attempt] = []
         name = _LOG_NAME.match(console.name) if console else None
         started = f"{name[1]} {name[2]}:{name[3]}:{name[4]}" if name else None
@@ -573,23 +746,27 @@ def summarize(record: Path | None, output_dir: Path | None, launch_dir: Path | N
         cannot_see.append("the output folder (stage files and the outcome file)")
 
     problem = match_problem(monitor, last, launch_dir) if last else None
-    outcome = read_outcome(output_dir, monitor) if output_dir else None
+    outcome = read_outcome(output_dir, monitor) if output_dir and not pids else None  # see 1. above
     if outcome is not None and _ended_before(outcome, started):
         outcome = None  # written by an earlier run in the same output folder
-    if outcome is not None:
+    # Snakemake was told to stop: a stop line in the console, or the outcome row says so
+    told_to_stop = (last is not None and last.told_to_stop) or (outcome is not None and outcome["outcome"] == "stopped")
+    if pids:  # degraded: a run is going in the launch folder, whatever its log or an outcome row says
+        state = "running"
+    elif outcome is not None:
         if outcome["outcome"] == "success":
             state, problem = "finished", None
         else:
-            blocks = _outcome_blocks(outcome)
-            if blocks and not _is_stop(problem):
+            if problem is None:  # the console names no failed job, so the row's jobs are used
+                blocks = _outcome_blocks(outcome)
                 evidence = _Evidence(monitor, last.lines if last else [], launch_dir)
                 problem = evidence.stop(blocks) or evidence.failure(blocks[:1])
-            state = "stopped" if _is_stop(problem) else "failed"
+            state = _ended_state(problem, told_to_stop)
     elif degraded:
         if last and (last.complete_100 or last.nothing_to_do) and not last.errors:
             state, problem = "finished", None
-        elif last and last.exiting_failed:
-            state = "stopped" if _is_stop(problem) else "failed"
+        elif last and (last.exiting_failed or last.told_to_stop):
+            state = _ended_state(problem, told_to_stop)
         else:
             state = "unknown"
     elif attempts and attempts[-1].exit is not None:
@@ -597,7 +774,7 @@ def summarize(record: Path | None, output_dir: Path | None, launch_dir: Path | N
             complete = last is not None and (last.complete_100 or last.nothing_to_do)
             state, problem = ("finished", None) if complete else ("unknown", problem)
         else:
-            state = "stopped" if _is_stop(problem) else "failed"
+            state = _ended_state(problem, told_to_stop)
     else:
         session, host = info.get("screen_session"), info.get("host")
         if isinstance(host, str) and host and host != this_host():
@@ -608,6 +785,10 @@ def summarize(record: Path | None, output_dir: Path | None, launch_dir: Path | N
             cannot_see.append("screen sessions (screen is not installed here)")
         else:
             state = ("running" if screen_alive(session) else "interrupted") if session else "unknown"
+    if state == "interrupted" and told_to_stop and not _is_stop(problem):
+        problem = _problem("stopped_by_signal", None, [],
+                           "Snakemake was told to stop (Ctrl-C, or a kill signal), so the jobs it cut short show as failed",
+                           "Ask the user whether the stop was intended; to go on, resume the run")
     if state == "failed" and problem is None:
         log = (outcome or {}).get("snakemake_log") or (console if lines else None)
         logs = [str(log)] if log else []
@@ -618,8 +799,11 @@ def summarize(record: Path | None, output_dir: Path | None, launch_dir: Path | N
     if output_dir is not None:
         # Jobs finished in earlier attempts count for the stages; failures count from the last attempt only.
         everything = parse_console(lines) if last is not None and len(sections) > 1 else last
-        stages = stage_states(monitor, output_dir, replace(last, finished=everything.finished) if last else None,
-                              state)
+        config = None if degraded else _record_config(record)
+        applicable, notes = applicable_stages(monitor, config)
+        cannot_see.extend(notes)
+        stages = stage_states(dict(monitor, stages=applicable), output_dir,
+                              replace(last, finished=everything.finished) if last else None, state)
 
     done = last.done_steps if last else None
     total = last.total_steps if last else None
@@ -630,6 +814,7 @@ def summarize(record: Path | None, output_dir: Path | None, launch_dir: Path | N
         "output_dir": str(output_dir) if output_dir else None,
         "console": str(console) if console is not None and console.is_file() else None,
         "state": state,
+        "snakemake_pids": pids,
         "attempts": [dict(asdict(attempt), elapsed=_elapsed(attempt)) for attempt in attempts],
         "steps": {"done": done, "total": total,
                   "percent": round(100 * done / total) if done is not None and total else None},
@@ -647,11 +832,15 @@ def summarize(record: Path | None, output_dir: Path | None, launch_dir: Path | N
 
 def render_text(payload: dict) -> str:
     out = [f"{payload['workflow']} run: {payload['state']}"]
-    if payload["degraded"]:
+    if payload["snakemake_pids"]:
+        out.append("degraded: no run record, so the state comes from the live Snakemake process, and no log is read")
+    elif payload["degraded"]:
         out.append("degraded: no run record, so this comes from Snakemake's own log")
     for key, label in (("record", "record"), ("output_dir", "output folder"), ("console", "console")):
         if payload[key]:
             out.append(f"{label}: {payload[key]}")
+    if payload["snakemake_pids"]:
+        out.append(f"live Snakemake process in the launch folder: PID {', '.join(map(str, payload['snakemake_pids']))}")
     steps = payload["steps"]
     if steps["total"] is not None:
         percent = f" ({steps['percent']}%)" if steps["percent"] is not None else ""
@@ -677,7 +866,7 @@ def render_text(payload: dict) -> str:
         out += [f"  log: {log}" for log in problem["logs"]]
         out.append(f"  next step: {problem['next_step']}")
     if payload["outcome"]:
-        out.append(f"outcome file: {payload['outcome']['outcome']}, ended {payload['outcome'].get('ended')}")
+        out.append(f"outcome file: {payload['outcome']['outcome']}, finished {payload['outcome']['finished']}")
     if payload["cannot_see"]:
         out.append("cannot see: " + "; ".join(payload["cannot_see"]))
     return "\n".join(out)

@@ -1,5 +1,8 @@
-# bioflux-agent-template 0.1.0: copied from the BioFlux repository (templates/workflow-agent); change it there, not here.
+# bioflux-agent-template 0.2.0: copied from the BioFlux repository (templates/workflow-agent); change it there, not here.
 import json
+import os
+import re
+import shlex
 import shutil
 import socket
 import subprocess
@@ -36,7 +39,7 @@ def toy(tmp_path, config_dir, monkeypatch):
     (repo / "Snakefile").write_text(TOY_SNAKEFILE)
     (repo / "config.yaml").write_text("out: results\n")
     (repo / "tools/monitor.yaml").write_text(yaml.safe_dump({
-        "template_version": "0.1.0", "workflow": "toyflux", "outcome_file": "logs/run_outcome.json",
+        "template_version": "0.2.0", "workflow": "toyflux", "outcome_file": "logs/run_outcome.tsv",
         "launch": {"output_dir_key": "out", "snakefile": "Snakefile", "cores_key": None, "sdm": "conda",
                    "tmpdir_max_length": None, "exclusive_until_rule": None, "cleaned_marker": "CLEANED"},
         "stages": [{"name": "b", "done_when": "b.txt", "finished_rule": "b"}],
@@ -44,8 +47,9 @@ def toy(tmp_path, config_dir, monkeypatch):
     write_preflight(repo, 0)
     started = []
     monkeypatch.setattr(launch, "start_screen", lambda session, script: started.append((session, script)))
-    monkeypatch.setattr(launch, "screen_alive", lambda session: False)
-    monkeypatch.setattr(launch, "PROC", tmp_path / "no-proc")
+    monkeypatch.setattr(launch, "screen_alive", lambda session, listing=None: False)
+    monkeypatch.setattr(launch, "screen_listing", lambda: "")
+    monkeypatch.setattr(status, "PROC", tmp_path / "no-proc")
     monkeypatch.setattr(launch, "_snakemake_version", lambda python: "9.0.0")
     return repo, started
 
@@ -94,14 +98,25 @@ def test_write_record(tmp_path):
     record.mkdir()
     info = {"workflow": "toyflux", "name": "toy", "launch_dir": str(repo), "output_dir": "x",
             "screen_session": "s", "config": str(config), "conda_prefix": None, "tmpdir": None,
-            "cores": 1, "template_version": "0.1.0"}
+            "cores": 1, "template_version": "0.2.0"}
     launch.write_record(record, argv=["py", "-u", "-m", "snakemake"], config=config, repo=repo, info=info)
     assert (record / "config.yaml").read_text() == "out: x\n"
     assert (record / "command.txt").read_text().strip() == "py -u -m snakemake"
     assert "describe:" in (record / "code.txt").read_text()
     assert json.loads((record / "launch.json").read_text()) == info
     assert (record / "host.txt").read_text().strip()
-    assert "snakemake: unknown" in (record / "code.txt").read_text()  # "py" is no interpreter here
+
+
+def test_write_record_snakemake_unknown_without_interpreter(tmp_path, monkeypatch):
+    config = tmp_path / "run.yaml"
+    config.write_text("out: x\n")
+    record = tmp_path / "record"
+    record.mkdir()
+    empty = tmp_path / "empty-path"
+    empty.mkdir()
+    monkeypatch.setenv("PATH", str(empty))  # no interpreter named "py" can be found
+    launch.write_record(record, argv=["py", "-u", "-m", "snakemake"], config=config, repo=tmp_path, info={})
+    assert "snakemake: unknown" in (record / "code.txt").read_text()
 
 
 def test_snakemake_version_in_code_txt(tmp_path):
@@ -170,7 +185,7 @@ def test_live_lock_refused(toy, monkeypatch, capsys):
     assert launch.main(args(repo)) == 0
     (repo / ".snakemake/locks").mkdir(parents=True)
     (repo / ".snakemake/locks/0.input.lock").write_text("")
-    monkeypatch.setattr(launch, "screen_alive", lambda session: True)
+    monkeypatch.setattr(launch, "screen_alive", lambda session, listing=None: True)
     assert launch.main(args(repo)) == 2 and "already" in capsys.readouterr().out
 
 
@@ -276,17 +291,17 @@ def lock(repo):
 def test_live_snakemake_pids(tmp_path, monkeypatch):
     repo = tmp_path / "repo"
     repo.mkdir()
-    monkeypatch.setattr(launch, "PROC", fake_proc(tmp_path, repo))
+    monkeypatch.setattr(status, "PROC", fake_proc(tmp_path, repo))
     assert launch.live_snakemake_pids(repo) == [4242]
     assert launch.live_snakemake_pids(tmp_path) == []
-    monkeypatch.setattr(launch, "PROC", tmp_path / "missing")
+    monkeypatch.setattr(status, "PROC", tmp_path / "missing")
     assert launch.live_snakemake_pids(repo) == []
 
 
 def test_lock_with_live_snakemake_process_refused(toy, tmp_path, monkeypatch, capsys):
     repo, started = toy
     lock(repo)
-    monkeypatch.setattr(launch, "PROC", fake_proc(tmp_path, repo))
+    monkeypatch.setattr(status, "PROC", fake_proc(tmp_path, repo))
     assert launch.main(args(repo)) == 2
     out = capsys.readouterr().out
     assert "already active" in out and "4242" in out and started == []
@@ -295,7 +310,7 @@ def test_lock_with_live_snakemake_process_refused(toy, tmp_path, monkeypatch, ca
 def test_process_without_snakemake_is_ignored(toy, tmp_path, monkeypatch, capsys):
     repo, _started = toy
     lock(repo)
-    monkeypatch.setattr(launch, "PROC", fake_proc(tmp_path, repo, b"python\x00other.py"))
+    monkeypatch.setattr(status, "PROC", fake_proc(tmp_path, repo, b"python\x00other.py"))
     assert launch.main(args(repo)) == 2
     out = capsys.readouterr().out
     assert "stale lock" in out and "--resume" in out and "already active" not in out
@@ -335,7 +350,7 @@ def test_toy_run_end_to_end(tmp_path, config_dir, monkeypatch):
     for name in ("launch.py", "status.py", "preflight_lib.py"):
         shutil.copy(TOOLS / name, repo / "tools" / name)
     (repo / "tools/monitor.yaml").write_text(yaml.safe_dump({
-        "template_version": "0.1.0", "workflow": "toyflux", "outcome_file": "logs/run_outcome.json",
+        "template_version": "0.2.0", "workflow": "toyflux", "outcome_file": "logs/run_outcome.tsv",
         "launch": {"output_dir_key": "out", "snakefile": "Snakefile", "cores_key": None, "sdm": None,
                    "tmpdir_max_length": None, "exclusive_until_rule": None, "cleaned_marker": None},
         "stages": [{"name": "b", "done_when": "b.txt", "finished_rule": "b"}],
@@ -523,3 +538,308 @@ def test_launch_json_records_the_effective_tmpdir(toy, monkeypatch, given, inher
     record = next((repo / "results/bioflux/runs").iterdir())
     assert json.loads((record / "launch.json").read_text())["tmpdir"] == expected
     assert ("export TMPDIR=" in (record / "run.sh").read_text()) is (expected is not None)
+
+
+# 0.2 Task 6: resume keeps the name, conda prefixes resolve, machine.json is validated, refusals carry the plan.
+
+def test_resume_keeps_the_recorded_name(toy, capsys):
+    repo, started = toy
+    assert launch.main(args(repo)) == 0
+    record = next((repo / "results/bioflux/runs").iterdir())
+    argv = args(repo, "--resume")
+    assert launch.main(argv) == 0  # the same command plus --resume
+    assert json.loads((record / "launch.json").read_text())["name"] == "toy"
+    capsys.readouterr()
+    argv[argv.index("--name") + 1] = "other"
+    assert launch.main(argv) == 2
+    assert "a resumed run keeps its name toy" in capsys.readouterr().out
+    assert json.loads((record / "launch.json").read_text())["name"] == "toy" and len(started) == 2
+
+
+def test_conda_prefix_compared_resolved(toy, monkeypatch, capsys):
+    repo, _started = toy
+    monitor = yaml.safe_load((repo / "tools/monitor.yaml").read_text())
+    monitor["launch"]["exclusive_until_rule"] = "install_signalp6"
+    (repo / "tools/monitor.yaml").write_text(yaml.safe_dump(monitor))
+    other = repo.parent / "other_record"
+    other.mkdir()
+    (other / "console.log").write_text("### bioflux attempt 1 started x\nrule install_signalp6:\n")
+    row = {"record": str(other), "conda_prefix": str(repo / "envs"), "launch_dir": "/elsewhere",
+           "screen_session": "s"}
+    monkeypatch.setattr(launch, "active_runs", lambda: [row])
+    assert launch.main(args(repo, "--conda-prefix", "envs")) == 2  # relative: against the launch folder
+    assert str(other) in capsys.readouterr().out
+    assert launch.main(args(repo, "--conda-prefix", str(repo / "envs") + "/")) == 2
+    capsys.readouterr()
+    row["conda_prefix"] = "envs"  # an older row with a relative prefix, resolved against its own launch folder
+    row["launch_dir"] = str(repo)
+    assert launch.main(args(repo, "--conda-prefix", str(repo / "envs"))) == 2
+    capsys.readouterr()
+    assert launch.main(args(repo, "--conda-prefix", str(repo / "other-envs"))) == 0
+
+
+def test_registry_row_stores_the_resolved_prefix(toy, config_dir):
+    repo, _started = toy
+    assert launch.main(args(repo, "--conda-prefix", "envs")) == 0
+    row = (config_dir / "runs.tsv").read_text().splitlines()[1].split("\t")
+    assert row[6] == str(repo.resolve() / "envs")
+
+
+@pytest.mark.parametrize("key", ["tmpdir", "conda_prefix", "downloads_dir"])
+def test_machine_json_value_must_be_text(toy, config_dir, capsys, key):
+    repo, started = toy
+    config_dir.mkdir(parents=True)
+    (config_dir / "machine.json").write_text(json.dumps({key: 42}))
+    assert launch.main(args(repo)) == 2
+    assert f"machine.json: {key} must be a folder path (text)" in capsys.readouterr().out
+    assert started == [] and not (repo / "results").exists() and not (config_dir / "runs.tsv").exists()
+
+
+def test_resume_unlocks_before_writing_the_record(toy, monkeypatch, capsys):
+    repo, started = toy
+    assert launch.main(args(repo)) == 0
+    record = next((repo / "results/bioflux/runs").iterdir())
+    before = ((record / "command.txt").read_text(), (record / "launch.json").read_text())
+    lock(repo)
+
+    def broken(*a, **k):
+        raise subprocess.CalledProcessError(1, "snakemake", stderr="unlock failed")
+    monkeypatch.setattr(launch, "unlock", broken)
+    assert launch.main(args(repo, "--resume")) == 2
+    assert "unlock failed" in capsys.readouterr().out
+    assert ((record / "command.txt").read_text(), (record / "launch.json").read_text()) == before
+    assert len(started) == 1
+
+
+def test_a_failed_unlock_writes_no_registry_row(toy, config_dir, monkeypatch, capsys):
+    repo, started = toy
+    assert launch.main(args(repo)) == 0
+    rows = (config_dir / "runs.tsv").read_text()
+    lock(repo)
+
+    def broken(*a, **k):
+        raise subprocess.CalledProcessError(1, "snakemake", stderr="unlock failed")
+    monkeypatch.setattr(launch, "unlock", broken)
+    assert launch.main(args(repo, "--resume")) == 2
+    assert "unlock failed" in capsys.readouterr().out
+    assert (config_dir / "runs.tsv").read_text() == rows  # no row for an attempt that never started
+    assert len(started) == 1
+
+
+def test_json_refusal_inside_start_carries_workflow_and_preflight(toy, monkeypatch, capsys):
+    repo, started = toy
+
+    def broken(row):
+        raise OSError("disk quota exceeded")
+    monkeypatch.setattr(launch, "append_registry", broken)
+    assert launch.main(args(repo, "--json")) == 2
+    data = json.loads(capsys.readouterr().out)
+    assert data["workflow"] == "toyflux" and data["preflight"]["checks"][0]["status"] == "PASS"
+    assert "was created" in data["reason"] and started == []
+
+
+def test_json_could_not_start_carries_workflow_and_preflight(toy, monkeypatch, capsys):
+    repo, _started = toy
+
+    def broken(session, script):
+        raise subprocess.CalledProcessError(1, "screen", stderr="no screen")
+    monkeypatch.setattr(launch, "start_screen", broken)
+    assert launch.main(args(repo, "--json")) == 2
+    data = json.loads(capsys.readouterr().out)
+    assert "could not start" in data["reason"] and data["workflow"] == "toyflux" and data["preflight"]["checks"]
+
+
+def test_registry_failure_on_resume_says_reused(toy, monkeypatch, capsys):
+    repo, started = toy
+    assert launch.main(args(repo)) == 0
+
+    def broken(row):
+        raise OSError("disk quota exceeded")
+    monkeypatch.setattr(launch, "append_registry", broken)
+    capsys.readouterr()
+    assert launch.main(args(repo, "--resume")) == 2
+    out = capsys.readouterr().out
+    assert "was reused" in out and "was created" not in out and len(started) == 1
+
+
+# 0.2 Task 6 (J1): gaps in the 0.1.0 tests.
+
+def test_dry_run_writes_no_registry_row_and_no_record(toy, config_dir):
+    repo, started = toy
+    assert launch.main(args(repo, "--dry-run")) == 0
+    assert not (config_dir / "runs.tsv").exists() and not (repo / "results").exists() and started == []
+
+
+def test_resume_passes_rerun_incomplete(toy):
+    repo, _started = toy
+    assert launch.main(args(repo)) == 0
+    assert launch.main(args(repo, "--resume")) == 0
+    record = next((repo / "results/bioflux/runs").iterdir())
+    first, second = (record / "command.txt").read_text().splitlines()
+    assert "--rerun-incomplete" not in first and "--rerun-incomplete" in second
+
+
+def test_resume_starts_a_new_session_and_adds_a_registry_row(toy, config_dir):
+    repo, started = toy
+    assert launch.main(args(repo)) == 0
+    record = next((repo / "results/bioflux/runs").iterdir())
+    (record / "status.txt").write_text("started 2026-11-16 09:00:00\nexit 1 2026-11-16 09:01:00\n")  # run.sh's job
+    assert launch.main(args(repo, "--resume")) == 0
+    assert len(started) == 2 and started[0][0] != started[1][0] and started[1][0].endswith("-a2")
+    rows = (config_dir / "runs.tsv").read_text().splitlines()
+    assert len(rows) == 3 and rows[2].split("\t")[5] == started[1][0]
+
+
+def test_no_record_message(toy, capsys):
+    repo, _started = toy
+    assert launch.main(args(repo, "--resume")) == 2
+    out = capsys.readouterr().out
+    assert f"nothing to resume: no run record under {repo / 'results/bioflux/runs'}" in out
+
+
+# Task 7: provenance and output.
+
+def test_launch_json_records_both_template_versions(toy):
+    repo, _started = toy
+    monitor = yaml.safe_load((repo / "tools/monitor.yaml").read_text())
+    monitor["template_version"] = "0.0.9"
+    (repo / "tools/monitor.yaml").write_text(yaml.safe_dump(monitor))
+    assert launch.main(args(repo)) == 0
+    record = next((repo / "results/bioflux/runs").iterdir())
+    info = json.loads((record / "launch.json").read_text())
+    assert info["template_version"] == launch.TEMPLATE_VERSION == "0.2.0"
+    assert info["monitor_template_version"] == "0.0.9"
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("cff-version: 1.2.0\nversion: 1.4.2\n", "1.4.2"),
+    ("version: '2.0'\n", "2.0"),
+    ('version:"3.1" # note\n', "3.1"),
+    ("title: x\n", "unknown"),
+])
+def test_code_txt_version_from_citation(tmp_path, text, expected):
+    (tmp_path / "CITATION.cff").write_text(text)
+    record = tmp_path / "record"
+    record.mkdir()
+    config = tmp_path / "run.yaml"
+    config.write_text("out: x\n")
+    launch.write_record(record, argv=["py"], config=config, repo=tmp_path, info={})
+    assert f"\nversion: {expected}\n" in (record / "code.txt").read_text()
+
+
+def test_code_txt_version_unknown_without_file(tmp_path):
+    record = tmp_path / "record"
+    record.mkdir()
+    config = tmp_path / "run.yaml"
+    config.write_text("out: x\n")
+    launch.write_record(record, argv=["py"], config=config, repo=tmp_path, info={})
+    assert "version: unknown\n" in (record / "code.txt").read_text()
+
+
+def test_unreadable_citation_never_fails_the_launch(tmp_path):
+    (tmp_path / "CITATION.cff").mkdir()  # reading it raises IsADirectoryError
+    record = tmp_path / "record"
+    record.mkdir()
+    config = tmp_path / "run.yaml"
+    config.write_text("out: x\n")
+    launch.write_record(record, argv=["py"], config=config, repo=tmp_path, info={})
+    assert "version: unknown\n" in (record / "code.txt").read_text()
+
+
+def test_unreadable_preflight_report_shows_its_stderr(toy, capsys):
+    repo, started = toy
+    (repo / "tools/preflight.py").write_text(
+        "import sys\n"
+        "for number in range(30):\n"
+        "    print(f'noise {number}', file=sys.stderr)\n"
+        "print('not json')\n")
+    assert launch.main(args(repo)) == 2
+    captured = capsys.readouterr()
+    out = captured.out + captured.err
+    assert "noise 29" in out and "noise 10" in out and not re.search(r"noise 9\b", out)
+    assert started == []
+
+
+def test_active_runs_lists_screen_once(toy, config_dir, monkeypatch):
+    rows = ["\t".join(launch.REGISTRY_HEADER)]
+    for number in range(5):
+        rows.append("\t".join(["t", "toyflux", "toy", "results", f"rec{number}", f"s{number}", "", "/x"]))
+    config_dir.mkdir(exist_ok=True)
+    (config_dir / "runs.tsv").write_text("\n".join(rows) + "\n")
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return subprocess.CompletedProcess(command, 1, stdout="There are screens on:\n\t12.s3\t(Detached)\n")
+
+    monkeypatch.setattr(launch, "screen_alive", status.screen_alive)  # the fixture's stubs would hide the real ones
+    monkeypatch.setattr(launch, "screen_listing", status.screen_listing)
+    monkeypatch.setattr(status.subprocess, "run", fake_run)
+    found = launch.active_runs()
+    assert [row["screen_session"] for row in found] == ["s3"]
+    assert len(calls) == 1
+
+
+def test_printed_commands_are_quoted(toy, capsys):
+    repo, _started = toy
+    (repo / "config.yaml").write_text("out: my results\n")
+    assert launch.main(args(repo, "--json")) == 0
+    data = json.loads(capsys.readouterr().out)
+    record = data["record"]
+    assert " " in record
+    assert data["status_command"] == f"python tools/status.py --record {shlex.quote(record)}"
+    assert data["status_command"].endswith("'")
+    assert launch.main(args(repo, "--dry-run")) == 0
+    assert "--record '" in capsys.readouterr().out
+
+
+def test_session_name_is_quoted_in_the_attach_command(toy, capsys):
+    repo, _started = toy
+    assert launch.main(args(repo, "--json")) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["attach"] == f"screen -r {shlex.quote(data['session'])}"
+
+
+def test_other_users_snakemake_is_ignored(tmp_path, monkeypatch):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    monkeypatch.setattr(status, "PROC", fake_proc(tmp_path, repo))
+    assert launch.live_snakemake_pids(repo) == [4242]
+    monkeypatch.setattr(launch.os, "getuid", lambda: os.stat(tmp_path).st_uid + 1)
+    assert launch.live_snakemake_pids(repo) == []
+
+
+def test_refusal_does_not_name_another_users_process(toy, tmp_path, monkeypatch, capsys):
+    repo, started = toy
+    lock(repo)
+    monkeypatch.setattr(status, "PROC", fake_proc(tmp_path, repo))
+    monkeypatch.setattr(launch.os, "getuid", lambda: os.stat(tmp_path).st_uid + 1)
+    assert launch.main(args(repo)) == 2
+    out = capsys.readouterr().out
+    assert "4242" not in out and "stale lock" in out
+    assert started == []
+
+
+@pytest.mark.parametrize("cmdline, expected", [
+    (b"/env/bin/snakemake\x00--cores\x001", [4242]),
+    (b"python3.11\x00-u\x00-m\x00snakemake\x00-n", [4242]),
+    (b"/env/bin/python\x00/env/bin/snakemake\x00-n", [4242]),
+    (b"python\x00train.py\x00--tool\x00snakemake", []),
+    (b"vim\x00snakemake.log", []),
+    (b"python\x00-m\x00pytest\x00tests/snakemake_helpers", []),
+    (b"", []),
+])
+def test_live_process_match_is_strict(tmp_path, monkeypatch, cmdline, expected):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    monkeypatch.setattr(status, "PROC", fake_proc(tmp_path, repo, cmdline))
+    assert launch.live_snakemake_pids(repo) == expected
+
+
+def test_resume_picks_the_newest_record_by_suffix_number(toy):
+    repo, _started = toy
+    runs = repo / "results/bioflux/runs"
+    for name in ("20261116-090507-toy", "20261116-090507-toy-2", "20261116-090507-toy-10"):
+        (runs / name).mkdir(parents=True)
+        (runs / name / "launch.json").write_text(json.dumps({"name": "toy", "host": socket.gethostname()}))
+    assert launch._newest_record(repo / "results").name == "20261116-090507-toy-10"

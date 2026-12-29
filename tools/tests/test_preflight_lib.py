@@ -1,4 +1,4 @@
-# bioflux-agent-template 0.1.0: copied from the BioFlux repository (templates/workflow-agent); change it there, not here.
+# bioflux-agent-template 0.2.0: copied from the BioFlux repository (templates/workflow-agent); change it there, not here.
 import gzip
 import json
 from collections import namedtuple
@@ -23,7 +23,7 @@ def test_exit_code_and_text():
 
 def test_render_json():
     data = json.loads(pl.render_json([pl.Check("a", pl.WARN, "m", "f")], "metaflux"))
-    assert data["workflow"] == "metaflux" and data["template_version"] == "0.1.0"
+    assert data["workflow"] == "metaflux" and data["template_version"] == "0.2.0"
     assert data["checks"] == [{"name": "a", "status": "WARN", "message": "m", "fix": "f"}]
     assert data["summary"] == {"pass": 0, "warn": 1, "fail": 0}
 
@@ -105,6 +105,41 @@ def test_sample_reads(tmp_path):
     assert list(pl.sample_reads(reads, 3)) == [("ACGT", "IIII")] * 3
 
 
+def test_sample_reads_stops_at_a_truncated_record(tmp_path):
+    reads = tmp_path / "r.fastq"
+    reads.write_text("@r0\nACGT\n+\nIIII\n@r1\nACGT\n+\n")  # the last record lacks its quality line
+    assert list(pl.sample_reads(reads, 5)) == [("ACGT", "IIII")]
+    reads.write_text("@r0\nACGT\n")
+    assert list(pl.sample_reads(reads, 5)) == []
+
+
+def test_check_tmpdir_fails_when_it_is_a_file(monkeypatch, tmp_path):
+    monkeypatch.setattr(pl.shutil, "disk_usage", lambda p: Usage(1000 * GB, 0, 500 * GB))
+    afile = tmp_path / "tmp"
+    afile.write_text("")
+    monkeypatch.setenv("TMPDIR", str(afile))
+    check = pl.check_tmpdir(None, 4)
+    assert check.status == "FAIL" and "not a folder" in check.message
+
+
+def test_machine_facts_read_errors_become_value_errors(config_dir, monkeypatch):
+    config_dir.mkdir()
+    path = config_dir / "machine.json"
+    path.write_bytes(b'{"tmpdir": "\xff\xfe"}')
+    with pytest.raises(ValueError, match="machine.json"):
+        pl.load_machine_facts()
+    path.write_text("{}")
+
+    def refuse(self, *args, **kwargs):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(pl.Path, "read_text", refuse)
+    with pytest.raises(ValueError, match="machine.json"):
+        pl.load_machine_facts()
+    facts, problem = pl.check_machine_facts()
+    assert facts == {} and problem.status == pl.FAIL and "machine.json" in problem.message
+
+
 def test_check_command_and_snakemake(monkeypatch):
     assert pl.check_command("surely-not-a-command-xyz", "to test").status == "FAIL"
     monkeypatch.setattr(pl, "_snakemake_version", lambda: "9.23.1")
@@ -152,6 +187,53 @@ def test_add_protected_roots(config_dir, tmp_path, monkeypatch):
     pl.add_protected_roots(["/data/kraken2/", str(tmp_path / "reads"), "/data/kraken2", str(tmp_path / "reads")])
     assert pl.load_machine_facts() == {"tmpdir": "/data/tmp",
                                        "protected_roots": ["/data/kraken2", str(tmp_path / "reads")]}
+
+
+def test_set_machine_facts_merges(config_dir):
+    pl.save_machine_facts({"protected_roots": ["/data/db"], "other": 3})
+    assert pl.set_machine_facts({"conda_prefix": "/data/conda"}) == config_dir / "machine.json"
+    pl.set_machine_facts({"tmpdir": "/data/tmp"})
+    assert pl.load_machine_facts() == {"protected_roots": ["/data/db"], "other": 3,
+                                       "conda_prefix": "/data/conda", "tmpdir": "/data/tmp"}
+
+
+@pytest.mark.parametrize("updates,word", [({"colour": "/data/x"}, "colour"), ({"tmpdir": "tmp"}, "tmp"),
+                                          ({"tmpdir": "/ok", "conda_prefix": "rel/env"}, "rel/env")])
+def test_set_machine_facts_rejects_an_unknown_key_and_a_relative_path(config_dir, updates, word):
+    pl.save_machine_facts({"tmpdir": "/old"})
+    with pytest.raises(ValueError, match=word):
+        pl.set_machine_facts(updates)
+    assert pl.load_machine_facts() == {"tmpdir": "/old"}
+
+
+def test_set_machine_facts_normalizes(config_dir, monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    pl.set_machine_facts({"conda_prefix": "~/envs/", "downloads_dir": "/data//dl/./"})
+    assert pl.load_machine_facts() == {"conda_prefix": str(tmp_path / "envs"), "downloads_dir": "/data/dl"}
+
+
+def test_remove_protected_roots(config_dir):
+    pl.save_machine_facts({"tmpdir": "/t", "protected_roots": ["/data/a", "/data/b", "/data/c"]})
+    assert pl.remove_protected_roots(["/data/b/", "/data/absent"]) == config_dir / "machine.json"
+    assert pl.load_machine_facts() == {"tmpdir": "/t", "protected_roots": ["/data/a", "/data/c"]}
+    pl.save_machine_facts({"tmpdir": "/t"})
+    pl.remove_protected_roots(["/data/a"])
+    assert pl.load_machine_facts() == {"tmpdir": "/t"}
+
+
+@pytest.mark.parametrize("facts,sdm,status", [({}, "conda", "WARN"), ({"conda_prefix": "/data/conda"}, "conda", "PASS"),
+                                              ({}, None, None), ({"conda_prefix": "/data/conda"}, "apptainer", None)])
+def test_check_conda_prefix(facts, sdm, status):
+    check = pl.check_conda_prefix(facts, sdm)
+    if status is None:
+        assert check is None
+        return
+    assert check.status == status and check.name == "conda_prefix"
+    if status == "PASS":
+        assert check.message == "conda_prefix: /data/conda"
+    else:
+        assert "first run builds every conda environment anew" in check.message
+        assert check.fix == "record the shared conda folder with the check-setup skill"
 
 
 @pytest.mark.parametrize("facts,paths", [({"protected_roots": "/data/db"}, ["/data/x"]), ({}, [" "])])

@@ -1,4 +1,4 @@
-# bioflux-agent-template 0.1.0: copied from the BioFlux repository (templates/workflow-agent); change it there, not here.
+# bioflux-agent-template 0.2.0: copied from the BioFlux repository (templates/workflow-agent); change it there, not here.
 import json
 from pathlib import Path
 
@@ -9,9 +9,9 @@ import yaml
 FIXTURES = Path(__file__).parent / "fixtures"
 
 MONITOR = yaml.safe_load(r'''
-template_version: "0.1.0"
+template_version: "0.2.0"
 workflow: toy
-outcome_file: logs/run_outcome.json
+outcome_file: logs/run_outcome.tsv
 launch: {output_dir_key: out, snakefile: Snakefile, cores_key: null, sdm: conda,
          tmpdir_max_length: null, exclusive_until_rule: null, cleaned_marker: null}
 stages:
@@ -172,16 +172,32 @@ def test_run_state(tmp_path, monkeypatch, console, lines, alive, state):
     assert status.summarize(record, None, None, MONITOR)["state"] == state
 
 
-def test_outcome_file_decides(tmp_path, monkeypatch):
+OUTCOME_HEADER = "finished\toutcome\tfailed_jobs\tjob_logs\tsnakemake_log\n"
+
+
+def write_outcome(out, *rows):
+    """The outcome table, one line per row: (finished, outcome, failed_jobs, job_logs, snakemake_log)."""
+    (out / "logs").mkdir(exist_ok=True)
+    (out / "logs/run_outcome.tsv").write_text(OUTCOME_HEADER + "".join("\t".join(row) + "\n" for row in rows))
+
+
+def test_outcome_table_decides(tmp_path, monkeypatch):
     record, out = make_record(tmp_path, FINISHED, "started 2026-11-16 09:00:00\n", False, monkeypatch)
-    (out / "logs").mkdir()
-    (out / "logs/run_outcome.json").write_text(json.dumps({
-        "format": "bioflux-run-outcome/1", "workflow": "toy", "workflow_version": "1", "commit": None,
-        "outcome": "error", "ended": "2026-11-16T09:05:00+01:00", "snakemake_version": "9.27.1",
-        "snakemake_log": None, "failed_jobs": [{"rule": "b", "jobid": 2, "logs": ["/x/b.log"], "message": None}]}))
+    write_outcome(out, ("2026-11-16T09:05:00", "failure", "b (sample=S1)", "/x/b.log", "-"))
     payload = status.summarize(record, None, None, MONITOR)
     assert payload["state"] == "failed" and payload["problem"]["rule"] == "b"
-    assert payload["outcome"]["outcome"] == "error"
+    assert payload["problem"]["logs"] == ["/x/b.log"]
+    assert payload["outcome"] == {"finished": "2026-11-16T09:05:00", "outcome": "failure",
+                                  "failed_jobs": ["b (sample=S1)"], "job_logs": ["/x/b.log"], "snakemake_log": None}
+
+
+def test_read_outcome_splits_the_cells(tmp_path):
+    write_outcome(tmp_path, ("2026-11-16T09:05:00", "success", "-", "-", "-"),
+                  ("2026-11-16T10:05:00", "failure", "b (sample=S1);c", "/x/b.log;/x/c.log",
+                   "/x/.snakemake/log/2026-11-16T100000.000000.snakemake.log"))
+    assert status.read_outcome(tmp_path, MONITOR) == {
+        "finished": "2026-11-16T10:05:00", "outcome": "failure", "failed_jobs": ["b (sample=S1)", "c"],
+        "job_logs": ["/x/b.log", "/x/c.log"], "snakemake_log": "/x/.snakemake/log/2026-11-16T100000.000000.snakemake.log"}
 
 
 def test_degraded_mode(tmp_path):
@@ -189,7 +205,7 @@ def test_degraded_mode(tmp_path):
     log_dir.mkdir(parents=True)
     (log_dir / "2026-11-16T090000.000000.snakemake.log").write_text(FINISHED)
     payload = status.summarize(None, tmp_path / "out", tmp_path, MONITOR)
-    assert payload["degraded"] and payload["state"] == "finished" and len(payload["cannot_see"]) == 2
+    assert payload["degraded"] and payload["state"] == "finished" and len(payload["cannot_see"]) == 3
 
 
 def test_real_bacflux_failure():
@@ -234,28 +250,123 @@ def test_cli(tmp_path, monkeypatch, capsys):
 
 # Cases the rules above leave open.
 
-def write_outcome(out, outcome, ended, failed_jobs=()):
-    (out / "logs").mkdir(exist_ok=True)
-    (out / "logs/run_outcome.json").write_text(json.dumps({
-        "format": "bioflux-run-outcome/1", "workflow": "toy", "workflow_version": "1", "commit": None,
-        "outcome": outcome, "ended": ended, "snakemake_version": "9.27.1", "snakemake_log": None,
-        "failed_jobs": list(failed_jobs)}))
-
-
 def test_outcome_from_an_earlier_run_is_ignored(tmp_path, monkeypatch):
     record, out = make_record(tmp_path, FINISHED, "started 2026-11-16 10:00:00\nexit 0 2026-11-16 10:30:00\n",
                               False, monkeypatch)
-    write_outcome(out, "error", "2026-11-16T09:05:00+01:00", [{"rule": "b", "jobid": 2, "logs": [], "message": None}])
+    write_outcome(out, ("2026-11-16T09:05:00", "failure", "b", "-", "-"))
     payload = status.summarize(record, None, None, MONITOR)
     assert (payload["state"], payload["outcome"], payload["problem"]) == ("finished", None, None)
 
 
-def test_outcome_error_with_a_deliberate_stop_is_stopped(tmp_path, monkeypatch):
+def test_outcome_failure_with_a_deliberate_stop_is_stopped(tmp_path, monkeypatch):
     record, out = make_record(tmp_path, STOPPED, "started 2026-11-16 09:00:00\n", False, monkeypatch)
-    write_outcome(out, "error", "2026-11-16T09:10:01+01:00",
-                  [{"rule": "check_error_model", "jobid": 7, "logs": [], "message": None}])
+    write_outcome(out, ("2026-11-16T09:10:01", "failure", "check_error_model", "-", "-"))
     payload = status.summarize(record, None, None, MONITOR)
     assert (payload["state"], payload["problem"]["kind"]) == ("stopped", "deliberate_stop")
+
+
+def test_the_last_row_of_the_outcome_table_counts(tmp_path, monkeypatch):
+    record, out = make_record(tmp_path, FINISHED, "started 2026-11-16 09:00:00\nexit 1 2026-11-16 09:05:00\n"
+                              "started 2026-11-16 09:30:00\n", False, monkeypatch)
+    write_outcome(out, ("2026-11-16T09:05:00", "failure", "b", "/x/b.log", "-"),
+                  ("2026-11-16T09:40:00", "success", "-", "-", "-"))
+    payload = status.summarize(record, None, None, MONITOR)
+    assert (payload["state"], payload["problem"]) == ("finished", None)
+    assert payload["outcome"] is not None and payload["outcome"]["outcome"] == "success"
+
+
+def test_logs_pair_with_a_failed_job_only_when_it_is_alone(tmp_path, monkeypatch):
+    record, out = make_record(tmp_path, FINISHED, "started 2026-11-16 09:00:00\n", False, monkeypatch)
+    write_outcome(out, ("2026-11-16T09:05:00", "failure", "b (sample=S1);c", "/x/b.log;/x/c.log", "-"))
+    problem = status.summarize(record, None, None, MONITOR)["problem"]
+    assert problem is not None and (problem["rule"], problem["logs"]) == ("b", [])
+
+
+@pytest.mark.parametrize("table", [
+    "",
+    OUTCOME_HEADER,
+    "finished\toutcome\n2026-11-16T09:05:00\tfailure\n",
+    OUTCOME_HEADER + "2026-11-16T09:05:00\taborted\t-\t-\t-\n",
+    OUTCOME_HEADER + "2026-11-16T09:05:00\tfailure\n",
+    '{"format": "bioflux-run-outcome/1", "outcome": "error", "ended": "2026-11-16T09:05:00"}\n',
+], ids=["empty", "header only", "columns missing", "unknown outcome", "cut-off row", "retired JSON"])
+def test_an_unreadable_outcome_table_is_ignored(tmp_path, table):
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "logs/run_outcome.tsv").write_text(table)
+    assert status.read_outcome(tmp_path, MONITOR) is None
+
+
+TOLD_TO_STOP = """Building DAG of jobs...
+[Mon Nov 16 09:00:01 2026]
+localrule b:
+    jobid: 2
+{stop_line}
+[Mon Nov 16 09:00:09 2026]
+Error in rule b:
+    message: None
+    jobid: 2
+    log: out/logs/b.log (check log file(s) for error details)
+"""
+STOP_LINES = ["Terminating processes on user request, this might take some time.",
+              "Will exit after finishing currently running jobs (scheduler)."]
+
+
+@pytest.mark.parametrize("stop_line", STOP_LINES, ids=["Ctrl-C", "kill"])
+def test_a_run_told_to_stop_is_interrupted_not_failed(tmp_path, monkeypatch, stop_line):
+    record, _ = make_record(tmp_path, TOLD_TO_STOP.format(stop_line=stop_line),
+                            "started 2026-11-16 09:00:00\nexit 1 2026-11-16 09:00:10\n", False, monkeypatch)
+    payload = status.summarize(record, None, None, MONITOR)
+    assert payload["problem"] is not None
+    assert (payload["state"], payload["problem"]["kind"]) == ("interrupted", "stopped_by_signal")
+
+
+def test_a_failure_row_after_a_stop_is_interrupted(tmp_path, monkeypatch):
+    record, out = make_record(tmp_path, TOLD_TO_STOP.format(stop_line=STOP_LINES[0]),
+                              "started 2026-11-16 09:00:00\n", False, monkeypatch)
+    write_outcome(out, ("2026-11-16T09:00:10", "failure", "b", "out/logs/b.log", "-"))
+    payload = status.summarize(record, None, None, MONITOR)
+    assert payload["problem"] is not None
+    assert (payload["state"], payload["problem"]["kind"]) == ("interrupted", "stopped_by_signal")
+
+
+def test_a_degraded_run_told_to_stop_is_interrupted(tmp_path):
+    log_dir = tmp_path / ".snakemake/log"
+    log_dir.mkdir(parents=True)
+    (log_dir / "2026-11-16T090000.000000.snakemake.log").write_text(TOLD_TO_STOP.format(stop_line=STOP_LINES[0]))
+    payload = status.summarize(None, tmp_path / "out", tmp_path, MONITOR)
+    assert payload["problem"] is not None
+    assert (payload["state"], payload["problem"]["kind"]) == ("interrupted", "stopped_by_signal")
+
+
+def test_read_outcome_accepts_stopped(tmp_path):
+    write_outcome(tmp_path, ("2026-11-16T09:00:10", "stopped", "b", "out/logs/b.log", "-"))
+    row = status.read_outcome(tmp_path, MONITOR)
+    assert row is not None and (row["outcome"], row["failed_jobs"]) == ("stopped", ["b"])
+
+
+def test_a_stopped_row_is_interrupted_without_a_stop_line(tmp_path, monkeypatch):
+    # The writer saw Snakemake's stop lines in its own log; the console here kept none of them.
+    record, out = make_record(tmp_path, FAILED, "started 2026-11-16 09:00:00\nexit 1 2026-11-16 09:00:10\n",
+                              False, monkeypatch)
+    write_outcome(out, ("2026-11-16T09:00:10", "stopped", "b", "out/logs/b.log", "-"))
+    payload = status.summarize(record, None, None, MONITOR)
+    assert payload["problem"] is not None
+    assert (payload["state"], payload["problem"]["kind"]) == ("interrupted", "stopped_by_signal")
+
+
+def test_a_deliberate_stop_outranks_a_stopped_row(tmp_path, monkeypatch):
+    record, out = make_record(tmp_path, STOPPED, "started 2026-11-16 09:00:00\n", False, monkeypatch)
+    write_outcome(out, ("2026-11-16T09:10:01", "stopped", "check_error_model", "-", "-"))
+    payload = status.summarize(record, None, None, MONITOR)
+    assert payload["problem"] is not None
+    assert (payload["state"], payload["problem"]["kind"]) == ("stopped", "deliberate_stop")
+
+
+def test_text_names_the_outcome_row(tmp_path, monkeypatch):
+    record, out = make_record(tmp_path, FINISHED, "started 2026-11-16 09:00:00\n", False, monkeypatch)
+    write_outcome(out, ("2026-11-16T09:05:00", "failure", "b", "/x/b.log", "-"))
+    assert "outcome file: failure, finished 2026-11-16T09:05:00" in status.render_text(
+        status.summarize(record, None, None, MONITOR))
 
 
 @pytest.mark.parametrize("console,state", [
@@ -450,3 +561,326 @@ def test_load_monitor_input_dir_keys(tmp_path):
         path.write_text(yaml.safe_dump(dict(MONITOR, launch=dict(MONITOR["launch"], input_dir_keys=bad))))
         with pytest.raises(ValueError, match=r"m\.yaml: launch\.input_dir_keys"):
             status.load_monitor(path)
+
+
+# D14: the optional cleanup_scripts list.
+
+def test_load_monitor_reads_cleanup_scripts(tmp_path):
+    path = tmp_path / "m.yaml"
+    path.write_text(yaml.safe_dump(dict(MONITOR, cleanup_scripts=["clean_a.sh", "clean_b.sh"])))
+    assert status.load_monitor(path)["cleanup_scripts"] == ["clean_a.sh", "clean_b.sh"]
+    path.write_text(yaml.safe_dump(dict(MONITOR, cleanup_scripts=[])))
+    assert status.load_monitor(path)["cleanup_scripts"] == []
+    path.write_text(yaml.safe_dump(MONITOR))
+    assert status.load_monitor(path)["cleanup_scripts"] is None
+
+
+@pytest.mark.parametrize("bad", ["clean.sh", [""], [3]])
+def test_load_monitor_rejects_bad_cleanup_scripts(tmp_path, bad):
+    path = tmp_path / "m.yaml"
+    path.write_text(yaml.safe_dump(dict(MONITOR, cleanup_scripts=bad)))
+    with pytest.raises(ValueError, match="cleanup_scripts"):
+        status.load_monitor(path)
+
+
+# D15: the optional run_files list.
+
+def test_load_monitor_reads_run_files(tmp_path):
+    path = tmp_path / "m.yaml"
+    path.write_text(yaml.safe_dump(dict(MONITOR, run_files=["runs/", "primer.fa"])))
+    assert status.load_monitor(path)["run_files"] == ["runs/", "primer.fa"]
+    path.write_text(yaml.safe_dump(dict(MONITOR, run_files=[])))
+    assert status.load_monitor(path)["run_files"] == []
+    path.write_text(yaml.safe_dump(MONITOR))
+    assert status.load_monitor(path)["run_files"] is None
+
+
+@pytest.mark.parametrize("bad", [["/abs"], ["../x"], [""]])
+def test_load_monitor_rejects_bad_run_files(tmp_path, bad):
+    path = tmp_path / "m.yaml"
+    path.write_text(yaml.safe_dump(dict(MONITOR, run_files=bad)))
+    with pytest.raises(ValueError, match="run_files must list repository paths"):
+        status.load_monitor(path)
+
+
+def test_a_filled_0_1_0_monitor_still_loads(tmp_path):
+    import subprocess
+    try:
+        old = subprocess.run(["git", "show", "0855387:templates/workflow-agent/tools/monitor.yaml.example"],
+                             check=True, capture_output=True, text=True, cwd=Path(__file__).parent).stdout
+    except (OSError, subprocess.CalledProcessError):
+        pytest.skip("git or commit 0855387 is not available")
+    path = tmp_path / "m.yaml"
+    path.write_text(old)
+    loaded = status.load_monitor(path)
+    assert loaded["cleanup_scripts"] is None and loaded["run_files"] is None
+
+
+# D16: a stage's optional `when` condition, checked against the run config.
+
+def _conditional(when=None):
+    stage = {"name": "shotgun step", "done_when": "s.txt", "finished_rule": None}
+    if when is not None:
+        stage["when"] = when
+    return dict(MONITOR, stages=[MONITOR["stages"][0], stage])
+
+
+SHOTGUN = {"key": "mode", "in": ["shotgun"]}
+
+
+def _summarize_with(tmp_path, monkeypatch, config_text, monitor, attempt_configs=()):
+    record, out = make_record(tmp_path, FINISHED, "started 2026-11-16 09:00:00\n", False, monkeypatch)
+    if config_text is not None:
+        (record / "config.yaml").write_text(config_text)
+    for n, text in attempt_configs:
+        (record / f"config-attempt-{n}.yaml").write_text(text)
+    return status.summarize(record, out, tmp_path, monitor)
+
+
+def _names(payload):
+    return [stage["name"] for stage in payload["stages"]]
+
+
+def test_a_stage_for_another_mode_is_left_out(tmp_path, monkeypatch):
+    payload = _summarize_with(tmp_path, monkeypatch, "mode: amplicon\n", _conditional(SHOTGUN))
+    assert "shotgun step" not in _names(payload) and "first step" in _names(payload)
+
+
+def test_a_stage_for_this_mode_is_kept(tmp_path, monkeypatch):
+    payload = _summarize_with(tmp_path, monkeypatch, "mode: shotgun\n", _conditional(SHOTGUN))
+    assert "shotgun step" in _names(payload)
+    assert not [note for note in payload["cannot_see"] if "stage" in note]
+
+
+def test_without_a_record_conditional_stages_stay_and_cannot_see_says_so(tmp_path):
+    log_dir = tmp_path / ".snakemake/log"
+    log_dir.mkdir(parents=True)
+    (log_dir / "2026-11-16T090000.000000.snakemake.log").write_text(FINISHED)
+    payload = status.summarize(None, tmp_path / "out", tmp_path, _conditional(SHOTGUN))
+    assert "shotgun step" in _names(payload)
+    assert "the run config, so monitor.yaml's stage conditions are not checked" in payload["cannot_see"]
+
+
+def test_a_missing_condition_key_keeps_the_stage(tmp_path, monkeypatch):
+    payload = _summarize_with(tmp_path, monkeypatch, "other: 1\n", _conditional(SHOTGUN))
+    assert "shotgun step" in _names(payload)
+    assert "mode in the run config, so the stages that depend on it are shown" in payload["cannot_see"]
+
+
+def test_the_last_attempts_config_decides(tmp_path, monkeypatch):
+    payload = _summarize_with(tmp_path, monkeypatch, "mode: amplicon\n", _conditional(SHOTGUN),
+                              attempt_configs=[(2, "mode: shotgun\n")])
+    assert "shotgun step" in _names(payload)
+
+
+def test_dotted_keys_numbers_and_booleans_compare_natively():
+    monitor = _conditional({"key": "a.paired", "in": [True]})
+    kept, notes = status.applicable_stages(monitor, {"a": {"paired": True}})
+    assert len(kept) == 2 and notes == []
+    kept, _ = status.applicable_stages(monitor, {"a": {"paired": False}})
+    assert len(kept) == 1
+    assert len(monitor["stages"]) == 2  # the caller's monitor is untouched
+
+
+@pytest.mark.parametrize("bad", ["shotgun", {"key": "mode"}, {"key": "mode", "in": []}, {"key": "", "in": ["a"]}])
+def test_load_monitor_rejects_a_bad_when(tmp_path, bad):
+    path = tmp_path / "m.yaml"
+    path.write_text(yaml.safe_dump(_conditional(bad)))
+    with pytest.raises(ValueError, match=r"stages\[1\]\.when must be \{key: <dotted config key>, in: \[values\]\}"):
+        status.load_monitor(path)
+
+
+def test_newest_record_orders_by_start_then_numeric_suffix(tmp_path):
+    runs = tmp_path / "bioflux/runs"
+    names = ["20261116-090507-toy-10", "20261116-090507-toy-2", "20261116-090507-toy",
+             "20261115-235959-toy-3", "20261116-090506-toy-12"]
+    for name in names:
+        (runs / name).mkdir(parents=True)
+    assert status._newest_record(tmp_path).name == "20261116-090507-toy-10"
+    (runs / "20261116-090508-toy").mkdir()
+    assert status._newest_record(tmp_path).name == "20261116-090508-toy"
+    (runs / "notes.txt").write_text("")
+    (runs / "stray").mkdir()
+    assert status._newest_record(tmp_path).name == "20261116-090508-toy"
+    assert status._newest_record(tmp_path / "missing") is None
+
+
+# Task 8: pinning tests and small fixes.
+
+def test_a_stopped_row_overrides_a_known_failure_signature(tmp_path, monkeypatch):
+    record, out = make_record(tmp_path, FAILED, "started 2026-11-16 09:00:00\nexit 1 2026-11-16 09:00:10\n",
+                              False, monkeypatch)
+    (tmp_path / "out/logs").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "out/logs/b.log").write_text("OSError: AF_UNIX path too long\n")  # the rule log, found from the console
+    control = status.summarize(record, None, None, MONITOR)  # no outcome row yet: the signature matches
+    assert control["problem"] is not None
+    assert (control["state"], control["problem"]["kind"]) == ("failed", "known_failure")
+    write_outcome(out, ("2026-11-16T09:00:10", "stopped", "b", "-", "-"))
+    payload = status.summarize(record, None, None, MONITOR)
+    assert payload["problem"] is not None
+    assert (payload["state"], payload["problem"]["kind"]) == ("interrupted", "stopped_by_signal")
+
+
+def test_a_degraded_run_with_a_deliberate_stop_is_stopped(tmp_path):
+    log_dir = tmp_path / ".snakemake/log"
+    log_dir.mkdir(parents=True)
+    (log_dir / "2026-11-16T090000.000000.snakemake.log").write_text(STOPPED)
+    payload = status.summarize(None, tmp_path / "out", tmp_path, MONITOR)
+    assert payload["problem"] is not None
+    assert (payload["state"], payload["problem"]["kind"]) == ("stopped", "deliberate_stop")
+
+
+def test_ended_before_compares_wall_clock_and_drops_the_offset():
+    # 09:30 at -08:00 is 17:30 UTC; the comparison reads it as 09:30 local, so it is before 10:00.
+    assert status._ended_before({"finished": "2026-11-16T09:30:00-08:00"}, "2026-11-16 10:00:00") is True
+    assert status._ended_before({"finished": "2026-11-16T10:30:00-08:00"}, "2026-11-16 10:00:00") is False
+
+
+def test_parse_console_reads_an_error_in_group():
+    lines = """[Mon Nov 16 09:00:05 2026]
+Error in group grp1:
+    message: None
+    jobs:
+        jobid: 4
+        jobid: 5
+    log: out/logs/g.log (check log file(s) for error details)
+Exiting because a job execution failed. Look above for error messages""".splitlines()
+    summary = status.parse_console(lines)
+    assert summary.exiting_failed
+    assert [(e.rule, e.logs) for e in summary.errors] == [("grp1", ["out/logs/g.log"])]
+
+
+def test_record_config_ignores_non_ascii_digit_attempts(tmp_path):
+    (tmp_path / "config.yaml").write_text("a: 1\n")
+    (tmp_path / "config-attempt-\u0663.yaml").write_text("a: 3\n")  # Arabic-Indic digit three
+    assert status._record_config(tmp_path) == {"a": 1}
+
+
+# Final review I2: without a record, a live Snakemake process of yours in the launch folder means running.
+
+def fake_proc(tmp_path, folder, name="fakeproc"):
+    """A stand-in for /proc with one Snakemake process of yours, PID 4242, working in folder."""
+    proc = tmp_path / name
+    (proc / "4242").mkdir(parents=True)
+    (proc / "4242/cmdline").write_bytes(b"python\x00-u\x00-m\x00snakemake\x00--cores\x001")
+    (proc / "4242/cwd").symlink_to(folder)
+    return proc
+
+
+def _launch_dir(tmp_path, console):
+    launch_dir = tmp_path / "repo"
+    (launch_dir / ".snakemake/log").mkdir(parents=True)
+    if console is not None:
+        (launch_dir / ".snakemake/log/2026-11-16T090000.000000.snakemake.log").write_text(console)
+    return launch_dir
+
+
+DEGRADED_STATES = [(None, "unknown"), (FINISHED, "finished"), (FAILED, "failed"), (STOPPED, "stopped")]
+
+
+@pytest.mark.parametrize("console,state", DEGRADED_STATES, ids=["no log", "finished", "failed", "stopped"])
+def test_degraded_mode_without_a_live_process_keeps_its_states(tmp_path, monkeypatch, console, state):
+    launch_dir = _launch_dir(tmp_path, console)
+    for proc in (tmp_path / "no-proc", fake_proc(tmp_path, tmp_path)):  # no /proc; a process elsewhere
+        monkeypatch.setattr(status, "PROC", proc)
+        payload = status.summarize(None, None, launch_dir, MONITOR)
+        assert (payload["state"], payload["snakemake_pids"]) == (state, [])
+
+
+@pytest.mark.parametrize("console,state", DEGRADED_STATES, ids=["no log", "finished", "failed", "stopped"])
+def test_degraded_mode_with_a_live_process_is_running(tmp_path, monkeypatch, console, state):
+    launch_dir = _launch_dir(tmp_path, console)
+    monkeypatch.setattr(status, "PROC", fake_proc(tmp_path, launch_dir))
+    payload = status.summarize(None, None, launch_dir, MONITOR)
+    assert (payload["state"], payload["snakemake_pids"]) == ("running", [4242])
+    assert "a run started on another host or by another user (only your own Snakemake processes on this " \
+           "machine are seen)" in payload["cannot_see"]
+
+
+EARLIER = """Building DAG of jobs...
+Job stats:
+job      count
+-----  -------
+a            1
+b            1
+total        2
+
+[Mon Nov 16 09:00:01 2026]
+localrule a:
+    jobid: 1
+[Mon Nov 16 09:00:02 2026]
+Finished jobid: 1 (Rule: a)
+1 of 2 steps (50%) done
+[Mon Nov 16 09:00:05 2026]
+Error in rule b:
+    message: None
+    jobid: 2
+    log: out/logs/b.log (check log file(s) for error details)
+Exiting because a job execution failed. Look above for error messages
+"""
+
+
+def test_a_live_process_takes_nothing_from_an_earlier_runs_log(tmp_path, monkeypatch):
+    # Final fix re-review, Minor 2: the newest log can be an earlier run's while a process runs (a dry run or an unlock
+    # writes none, and a new run writes its own only once it has started), so running carries no problem, no step
+    # counts, no finished jobs and no stage state from it. Task 10c, fix round 2: nor the log's name, nor the outcome
+    # row, which the run in progress cannot have written: here an earlier run's, written after that log started.
+    launch_dir = _launch_dir(tmp_path, EARLIER)
+    log = launch_dir / ".snakemake/log/2026-11-16T090000.000000.snakemake.log"
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "a.txt").write_text("lines=3\n")
+    write_outcome(out, ("2026-11-16T09:00:06", "failure", "b", "-", str(log)))
+    monkeypatch.setattr(status, "PROC", tmp_path / "no-proc")
+    ended = status.summarize(None, out, launch_dir, MONITOR)
+    assert (ended["state"], ended["problem"]["rule"], ended["steps"]["done"]) == ("failed", "b", 1)
+    assert [job["rule"] for job in ended["last_finished"]] == ["a"]
+    assert [stage["state"] for stage in ended["stages"]] == ["done", "failed"]
+    assert (ended["console"], ended["outcome"]["finished"]) == (str(log), "2026-11-16T09:00:06")
+    lines = status.render_text(ended).splitlines()
+    assert {"degraded: no run record, so this comes from Snakemake's own log", f"console: {log}",
+            "outcome file: failure, finished 2026-11-16T09:00:06"} <= set(lines)
+    proc = fake_proc(tmp_path, launch_dir)
+    (proc / "4242/cmdline").write_bytes(b"python\x00-m\x00snakemake\x00-n")  # a live dry run
+    monkeypatch.setattr(status, "PROC", proc)
+    running = status.summarize(None, out, launch_dir, MONITOR)
+    assert (running["state"], running["snakemake_pids"], running["problem"]) == ("running", [4242], None)
+    assert running["steps"] == {"done": None, "total": None, "percent": None} and running["last_finished"] == []
+    assert [(stage["state"], stage["evidence"]) for stage in running["stages"]] == [
+        ("done", "a.txt exists"), ("pending", "nothing matches {sample}/b.txt yet")]
+    assert (running["console"], running["outcome"]) == (None, None)
+    text = status.render_text(running)
+    assert "console:" not in text and "outcome file:" not in text and "own log" not in text, text
+    assert "degraded: no run record, so the state comes from the live Snakemake process, and no log is read" in text
+
+
+def test_a_live_process_outranks_the_outcome_row_without_a_record(tmp_path, monkeypatch):
+    launch_dir = _launch_dir(tmp_path, None)
+    (tmp_path / "out").mkdir()
+    write_outcome(tmp_path / "out", ("2026-11-16T09:05:00", "success", "-", "-", "-"))
+    monkeypatch.setattr(status, "PROC", tmp_path / "no-proc")
+    assert status.summarize(None, tmp_path / "out", launch_dir, MONITOR)["state"] == "finished"
+    monkeypatch.setattr(status, "PROC", fake_proc(tmp_path, launch_dir))
+    assert status.summarize(None, tmp_path / "out", launch_dir, MONITOR)["state"] == "running"
+
+
+def test_a_record_is_read_as_before_while_a_process_runs(tmp_path, monkeypatch):
+    record, _ = make_record(tmp_path, FINISHED, "started 2026-11-16 09:00:00\nexit 0 2026-11-16 09:00:03\n",
+                            False, monkeypatch)
+    monkeypatch.setattr(status, "PROC", fake_proc(tmp_path, tmp_path))  # launch.json's launch_dir
+    payload = status.summarize(record, None, None, MONITOR)
+    assert (payload["state"], payload["snakemake_pids"]) == ("finished", [])
+
+
+def test_the_launch_dir_check_reports_a_live_run(tmp_path, monkeypatch, capsys):
+    # The configure skill's step 7: python tools/status.py --launch-dir <launch folder> --json
+    launch_dir = _launch_dir(tmp_path, FINISHED)
+    (tmp_path / "monitor.yaml").write_text(yaml.safe_dump(MONITOR))
+    monkeypatch.setattr(status, "PROC", fake_proc(tmp_path, launch_dir))
+    command = ["--launch-dir", str(launch_dir), "--monitor", str(tmp_path / "monitor.yaml")]
+    assert status.main([*command, "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert (payload["state"], payload["snakemake_pids"]) == ("running", [4242])
+    assert status.main(command) == 0
+    text = capsys.readouterr().out
+    assert text.startswith("toy run: running\n") and "live Snakemake process in the launch folder: PID 4242" in text

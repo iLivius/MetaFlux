@@ -1,9 +1,9 @@
-# bioflux-agent-template 0.1.0: copied from the BioFlux repository (templates/workflow-agent); change it there, not here.
+# bioflux-agent-template 0.2.0: copied from the BioFlux repository (templates/workflow-agent); change it there, not here.
 """Start (or resume) a workflow run inside a screen session, with a run record the status script reads.
 
 The run outlives the agent session that started it. launch.py writes the record into
 <output>/bioflux/runs/<YYYYmmdd-HHMMSS>-<name>/ (command.txt, config.yaml, code.txt, host.txt,
-launch.json, run.sh, console.log, status.txt, summary.json) and one row per started attempt into
+launch.json, run.sh, console.log, status.txt, summary.json) and one row per started attempt (conda prefix stored as a resolved absolute path) into
 $BIOFLUX_CONFIG_DIR/runs.tsv (default ~/.config/bioflux/runs.tsv). It never deletes anything.
 The launch folder is the repository, and the output folder is the config's launch.output_dir_key
 value from tools/monitor.yaml, relative to the repository when not absolute. launch.json records the
@@ -16,8 +16,10 @@ Usage: launch.py --config PATH --name NAME [--cores N] [--resume] [--accept-warn
 Exit 0: started, or shown with --dry-run. Exit 1: the preflight warns and --accept-warnings is missing.
 Exit 2: refused (the message says why). Refusals, in this order: bad arguments, including
 --delete-all-output, --delete-temp-output, --directory or -d after -- (deleting outputs is the user's
-job, and a different folder would move .snakemake away from the lock check); the cleaned marker;
-nothing to resume (--resume without a record), or a resume of a record started on another host whose
+job, and a different folder would move .snakemake away from the lock check); an unusable machine.json
+(a tmpdir, conda_prefix or downloads_dir that is not text); the cleaned marker;
+nothing to resume (--resume without a record), a --name that differs from the resumed run's recorded
+name, or a resume of a record started on another host whose
 last attempt has no exit line; TMPDIR too long; a preflight FAIL (a WARN needs --accept-warnings);
 another active run on the same output folder, or a lock while a run started by launch.py or a
 Snakemake process of yours is active in the launch folder; a stale lock without --resume; an active
@@ -25,7 +27,7 @@ run on the same conda prefix that has not yet finished the exclusive rule. --dry
 read-only preflight and the same refusals, shows the plan beginning "would start" with a preflight block,
 and creates nothing. With unaccepted warnings it still shows the whole plan and exits 1.
 
-With --resume the newest record is reused: the logs of the failed jobs go to failed_logs/attempt-<n>/, a
+With --resume the newest record is reused and keeps its name (a --name equal to it is fine): the logs of the failed jobs go to failed_logs/attempt-<n>/, a
 stale lock is cleared with "snakemake --unlock" (after a second look for live Snakemake), and attempt n+1 runs with --rerun-incomplete.
 launch.json is rewritten with the new attempt's values (its screen session in particular).
 
@@ -67,12 +69,18 @@ from preflight_lib import (
     read_meminfo_total_gb,
 )
 from status import (
+    _newest_record,
+    _same_folder,
+    live_snakemake_pids,
     load_monitor,
     parse_console,
     read_status,
     screen_alive,
+    screen_listing,
     split_attempts,
 )
+
+TEMPLATE_VERSION = "0.2.0"  # the version of the template files this launch.py came from
 
 REGISTRY_HEADER = ["started", "workflow", "name", "output_dir", "record", "screen_session", "conda_prefix",
                    "launch_dir"]
@@ -146,6 +154,16 @@ def _code_text(repo: Path) -> str:
             f"changes: {changes}\n")
 
 
+def _citation_version(repo: Path) -> str:
+    """The version line of the repository's CITATION.cff; "unknown" when the file or the line is missing."""
+    try:
+        text = (Path(repo) / "CITATION.cff").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return "unknown"
+    match = re.search(r"^version:\s*['\"]?([^'\"\s]+)", text, re.MULTILINE)
+    return match.group(1) if match else "unknown"
+
+
 def _snakemake_version(python: str) -> str:
     try:
         proc = subprocess.run([python, "-m", "snakemake", "--version"], capture_output=True, text=True,
@@ -168,7 +186,8 @@ def write_record(record: Path, *, argv: list[str], config: Path, repo: Path, inf
     record = Path(record)
     (record / "command.txt").write_text(shlex.join(argv) + "\n")
     shutil.copyfile(config, record / "config.yaml")
-    (record / "code.txt").write_text(_code_text(repo) + f"snakemake: {_snakemake_version(argv[0])}\n")
+    (record / "code.txt").write_text(_code_text(repo) + f"version: {_citation_version(repo)}\n"
+                                         f"snakemake: {_snakemake_version(argv[0])}\n")
     (record / "host.txt").write_text(_host_text())
     (record / "launch.json").write_text(json.dumps(info, indent=2) + "\n")
 
@@ -249,37 +268,15 @@ def active_runs() -> list[dict]:
     except OSError:
         return []
     rows = []
+    listing = screen_listing()  # one `screen -ls` for every row
     for line in lines[1:]:
         parts = line.split("\t")
         if len(parts) != len(REGISTRY_HEADER):
             continue
         row = dict(zip(REGISTRY_HEADER, parts, strict=True))
-        if row["screen_session"] and screen_alive(row["screen_session"]):
+        if row["screen_session"] and screen_alive(row["screen_session"], listing):
             rows.append(row)
     return rows
-
-
-PROC = Path("/proc")
-
-
-def live_snakemake_pids(launch_dir: Path) -> list[int]:
-    """PIDs of your Snakemake processes whose working folder is launch_dir (Linux /proc; [] elsewhere)."""
-    if not PROC.is_dir():
-        return []
-    found = []
-    for entry in PROC.iterdir():
-        if not entry.name.isdigit() or int(entry.name) == os.getpid():
-            continue
-        try:
-            words = (entry / "cmdline").read_bytes().split(b"\0")
-            if not any(b"snakemake" in word for word in words):
-                continue
-            cwd = os.readlink(entry / "cwd")
-        except OSError:
-            continue  # another user's process, or one that has just exited
-        if _same_folder(cwd, str(launch_dir)):
-            found.append(int(entry.name))
-    return sorted(found)
 
 
 def start_screen(session: str, script: Path) -> None:
@@ -289,14 +286,20 @@ def start_screen(session: str, script: Path) -> None:
 def run_preflight(repo: Path, config: Path, python: str, tmpdir: str | None = None) -> tuple[int, dict]:
     """Run <repo>/tools/preflight.py --json. Anything but a readable report counts as a FAIL."""
     env = dict(os.environ, TMPDIR=tmpdir) if tmpdir else None
+    stderr = ""
     try:
         proc = subprocess.run([python, str(Path(repo) / "tools" / "preflight.py"), "--config", str(config), "--json"],
                               cwd=repo, capture_output=True, text=True, env=env, check=False)
+        stderr = proc.stderr
         report = json.loads(proc.stdout)
         if not isinstance(report, dict) or not isinstance(report.get("checks"), list):
             raise TypeError("no checks in the report")
     except (OSError, ValueError, TypeError) as exc:
-        return 2, {"checks": [{"name": "preflight", "status": "FAIL", "message": f"could not run or read it: {exc}",
+        message = f"could not run or read it: {exc}"
+        tail = "\n".join(stderr.strip().splitlines()[-20:])
+        if tail:
+            message += f"\nits last stderr lines:\n{tail}"
+        return 2, {"checks": [{"name": "preflight", "status": "FAIL", "message": message,
                                "fix": "run tools/preflight.py by hand and fix what it reports"}]}
     return (proc.returncode if proc.returncode in (0, 1, 2) else 2), report
 
@@ -356,12 +359,6 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _newest_record(output_dir: Path) -> Path | None:
-    runs = output_dir / "bioflux" / "runs"
-    records = sorted(path for path in runs.iterdir() if path.is_dir()) if runs.is_dir() else []
-    return records[-1] if records else None
-
-
 def _record_host(record: Path) -> str | None:
     """The host in a record's launch.json, None when it names none."""
     try:
@@ -370,6 +367,16 @@ def _record_host(record: Path) -> str | None:
         return None
     host = info.get("host") if isinstance(info, dict) else None
     return host if isinstance(host, str) and host else None
+
+
+def _record_name(record: Path) -> str | None:
+    """The run name in a record's launch.json, None when it names none."""
+    try:
+        info = json.loads((record / "launch.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    name = info.get("name") if isinstance(info, dict) else None
+    return name if isinstance(name, str) and name else None
 
 
 def refused_extra(extra: list[str]) -> tuple[str, str] | None:
@@ -401,8 +408,12 @@ def _attempts_so_far(record: Path) -> int:
     return max(max(marked, default=0), started)
 
 
-def _same_folder(a: str, b: str) -> bool:
-    return bool(a) and bool(b) and Path(a).resolve() == Path(b).resolve()
+def _resolve_prefix(prefix: str | None, base: str | Path | None) -> str | None:
+    """A conda prefix as an absolute, normalized path: ~ expanded, a relative one taken from base (or the
+    current folder), symbolic links resolved."""
+    if not prefix:
+        return None
+    return os.path.realpath(os.path.join(str(base or "."), os.path.expanduser(prefix)))
 
 
 def _failing_text(report: dict, statuses: tuple[str, ...]) -> str:
@@ -417,7 +428,8 @@ def _failing_text(report: dict, statuses: tuple[str, ...]) -> str:
 
 def _exclusive_refusal(rule: str, record: str, conda_prefix: str | None, others: list[dict]) -> str | None:
     for other in others:
-        if not conda_prefix or other.get("conda_prefix") != conda_prefix or _same_folder(other["record"], record):
+        if (not conda_prefix or _same_folder(other["record"], record)
+                or _resolve_prefix(other.get("conda_prefix"), other.get("launch_dir")) != conda_prefix):
             continue
         try:
             lines = (Path(other["record"]) / "console.log").read_text(encoding="utf-8", errors="replace").splitlines()
@@ -480,6 +492,9 @@ def _make_plan(args: argparse.Namespace, extra: list[str]) -> Plan:
         facts = load_machine_facts()
     except (ValueError, OSError) as exc:
         raise refuse(2, "refused", f"machine.json cannot be used: {exc}; repair or remove the file") from exc
+    for key in ("tmpdir", "conda_prefix", "downloads_dir"):
+        if facts.get(key) is not None and not isinstance(facts[key], str):
+            raise refuse(2, "refused", f"machine.json: {key} must be a folder path (text); repair or remove the file")
     try:
         monitor = load_monitor(args.monitor)
         config = yaml.safe_load(args.config.read_text(encoding="utf-8"))
@@ -500,7 +515,7 @@ def _make_plan(args: argparse.Namespace, extra: list[str]) -> Plan:
     if isinstance(cores, bool) or not isinstance(cores, int) or cores < 1:
         raise refuse(2, "refused", "no usable core count: pass --cores N")
     tmpdir = args.tmpdir or facts.get("tmpdir") or None
-    conda_prefix = args.conda_prefix or facts.get("conda_prefix") or None
+    conda_prefix = _resolve_prefix(args.conda_prefix or facts.get("conda_prefix"), launch_dir)
 
     marker = settings.get("cleaned_marker")
     if marker and (output_dir / marker).exists():
@@ -510,6 +525,9 @@ def _make_plan(args: argparse.Namespace, extra: list[str]) -> Plan:
         resume_record = _newest_record(output_dir)
         if resume_record is None:
             raise refuse(2, "refused", f"nothing to resume: no run record under {output_dir / 'bioflux' / 'runs'}")
+        recorded = _record_name(resume_record)
+        if recorded and recorded != args.name:
+            raise refuse(2, "refused", f"a resumed run keeps its name {recorded}")
         host, attempts = _record_host(resume_record), read_status(resume_record / "status.txt")
         if host and host != socket.gethostname() and (not attempts or attempts[-1].exit is None):
             raise refuse(2, "refused", f"the newest run record {resume_record} was started on the host {host} and "
@@ -549,7 +567,8 @@ def _make_plan(args: argparse.Namespace, extra: list[str]) -> Plan:
     info = {"workflow": monitor["workflow"], "name": args.name, "launch_dir": str(launch_dir),
             "output_dir": out_value, "screen_session": session, "config": str(config_path),
             "conda_prefix": conda_prefix, "tmpdir": effective_tmp, "cores": cores,
-            "template_version": monitor["template_version"], "host": socket.gethostname()}
+            "template_version": TEMPLATE_VERSION,
+            "monitor_template_version": monitor["template_version"], "host": socket.gethostname()}
     return Plan(args.name, monitor["workflow"], attempt, record, session, launch_dir, output_dir, argv, info,
                 unlock=bool(locked and args.resume), resume=args.resume, preflight=report, config=config_path,
                 snakefile=snakefile, python=args.python,
@@ -574,7 +593,10 @@ def _start(plan: Plan, args: argparse.Namespace) -> None:
         pids = live_snakemake_pids(plan.launch_dir)
         if pids:
             raise Refusal(2, "refused", f"a Snakemake process is already active in {plan.launch_dir} "
-                                        f"(PID {', '.join(map(str, pids))}); not unlocking")
+                                        f"(PID {', '.join(map(str, pids))}); not unlocking",
+                          plan.workflow, plan.preflight)
+        # before anything is written: a failed unlock leaves the record and the registry as they were
+        unlock(plan.python, plan.launch_dir, plan.snakefile, plan.config)
     if not plan.resume:
         plan.record = make_record_dir(plan.output_dir, plan.name, datetime.now())
     row = {"started": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "workflow": plan.workflow,
@@ -584,8 +606,9 @@ def _start(plan: Plan, args: argparse.Namespace) -> None:
     try:
         append_registry(row)  # before the start: a run without a row would look like a stale lock
     except OSError as exc:
+        made = "reused" if plan.resume else "created"
         raise Refusal(2, "refused", f"cannot write {registry_path()}: {exc}; the record folder {plan.record} was "
-                                    "created but no run was started") from exc
+                                    f"{made} but no run was started", plan.workflow, plan.preflight) from exc
     if plan.resume:
         record_config = plan.record / "config.yaml"
         if not record_config.exists() or record_config.read_bytes() != plan.config.read_bytes():
@@ -594,8 +617,6 @@ def _start(plan: Plan, args: argparse.Namespace) -> None:
             handle.write(shlex.join(plan.argv) + "\n")
         (plan.record / "launch.json").write_text(json.dumps(plan.info, indent=2) + "\n")
         _copy_failed_logs(plan)
-        if plan.unlock:
-            unlock(plan.python, plan.launch_dir, plan.snakefile, plan.config)
     else:
         write_record(plan.record, argv=plan.argv, config=plan.config, repo=plan.launch_dir, info=plan.info)
     script = plan.record / "run.sh"
@@ -614,8 +635,8 @@ def _payload(result: str, reason: str | None, args: argparse.Namespace, plan: Pl
         data.update(workflow=refusal.workflow, preflight=refusal.preflight)
     if plan is not None:
         data.update(workflow=plan.workflow, attempt=plan.attempt, record=str(plan.record), session=plan.session,
-                    attach=f"screen -r {plan.session}",
-                    status_command=f"python tools/status.py --record {plan.record}",
+                    attach=f"screen -r {shlex.quote(plan.session)}",
+                    status_command=f"python tools/status.py --record {shlex.quote(str(plan.record))}",
                     output_dir=str(plan.output_dir), launch_dir=str(plan.launch_dir), command=plan.argv,
                     unlock=plan.unlock, preflight=plan.preflight)
     return data
@@ -675,7 +696,8 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, subprocess.SubprocessError) as exc:
         detail = getattr(exc, "stderr", None) or exc
         reason = f"could not start: {str(detail).strip()} (record: {plan.record})"
-        emit(_payload("refused", reason, args, None), f"launch.py: {reason}")
+        emit(_payload("refused", reason, args, None, Refusal(2, "refused", reason, plan.workflow, plan.preflight)),
+             f"launch.py: {reason}")
         return 2
     data = _payload("started", None, args, plan)
     emit(data, _text(data, plan))

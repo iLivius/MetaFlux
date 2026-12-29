@@ -22,10 +22,11 @@ allowed-tools: Bash(python tools/preflight.py *)
    1. Show the user the database folders and the input folders, from the run config and the report. Never guess a path.
    2. After the user's yes, add them in a single command: `python -c "import sys; sys.path.insert(0, 'tools'); import preflight_lib; print(preflight_lib.add_protected_roots(['<folder>', '<folder>'], repo='.'))"`
    3. Never hand-edit or replace `machine.json`.
-6. If the report says a protected root is or contains the repository, show the user that entry and, after their yes, remove it from `protected_roots` in `machine.json` by hand: the one case where you edit `machine.json` by hand. If the guard blocks that edit, ask the user to make it.
-7. If a database is missing or incomplete, offer the `get-databases` skill.
-8. After the user fixes something, run the preflight again and report the new result.
-9. Then suggest the dry run, `snakemake -n --configfile <config file>` from this folder: MetaFlux's own start-up checks (settings, sample names, marker and method, filter tokens, sylph taxonomies) run while Snakemake reads the workflow, so the dry run shows every one of them. The preflight does not repeat them.
+6. If the report says a protected root is or contains the repository, show the user that entry and, after their yes, remove it in a single command: `python -c "import sys; sys.path.insert(0, 'tools'); import preflight_lib; print(preflight_lib.remove_protected_roots(['<folder>']))"`
+7. Machine folders. Show the user, read-only, `conda_prefix`, `tmpdir` and `downloads_dir` from `machine.json`, and the conda prefixes earlier runs used (the `conda_prefix` column of `$BIOFLUX_CONFIG_DIR/runs.tsv`). Ask which folders to use; the `conda_prefix` WARN means none is recorded. After the user's yes, record them in a single command: `python -c "import sys; sys.path.insert(0, 'tools'); import preflight_lib; print(preflight_lib.set_machine_facts({'conda_prefix': '<folder>'}))"`. Add `'tmpdir'` or `'downloads_dir'` to the dictionary for those folders. Never guess a folder.
+8. If a database is missing or incomplete, offer the `get-databases` skill.
+9. After the user fixes something, run the preflight again and report the new result.
+10. Then suggest the dry run (skill `configure`, steps 7 and 8): MetaFlux's own start-up checks (settings, sample names, marker and method, filter tokens, sylph taxonomies) run while Snakemake reads the workflow, so the dry run shows every one of them. The preflight does not repeat them.
 
 What MetaFlux's checks mean in practice (details in `references/checks.md`):
 
@@ -40,14 +41,14 @@ What MetaFlux's checks mean in practice (details in `references/checks.md`):
 ## Confirm with the user
 
 - Nothing for the checks themselves: they only read.
-- Adding folders to `protected_roots`: show the folders and ask first.
+- Adding or removing folders in `protected_roots`, and recording `conda_prefix`, `tmpdir` or `downloads_dir`: show the folders and ask first.
 
 ## Never
 
 - Never fix a failure yourself by deleting, moving or editing a database, an input or an output.
 - Never print the value of a licence key or token. Report whether it is present.
 - Never say the machine is ready while a FAIL stands. A WARN needs the user's decision.
-- Never write `machine.json` by hand or replace it, except for the removal in step 6. `add_protected_roots` adds folders and keeps the rest.
+- Never write `machine.json` by hand or replace it. It is changed only through `add_protected_roots`, `remove_protected_roots` and `set_machine_facts`, which keep every other key.
 
 ## References
 

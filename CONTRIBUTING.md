@@ -117,8 +117,8 @@ pytest tests
 
 # 1b. The tests of the agent files under tools/: the pre-launch checks, the run status
 #     read against tools/monitor.yaml, the launcher and the guard hook. Needs pytest and
-#     PyYAML. The deselected test expects a clean-up script, which MetaFlux does not have.
-pytest tools/tests --deselect tools/tests/test_guard.py::test_settings_command_line_runs_the_guard
+#     PyYAML.
+pytest tools/tests
 
 # 2. The dry-run matrix: every marker, method, SILVA release and shotgun profiler
 #    on the tiny data under .test/, plus the configs that must stop, or print a
