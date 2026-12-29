@@ -16,8 +16,9 @@ banner reads v2.6.1.
   metaflux_startup_missing_r2.log   dry run on a folder whose sample has no R2 file: start-up stop
   metaflux_lock.log                 start after a kill -9: Snakemake's LockException
   metaflux_keyerror_min.log         16S run with a 259-character output path: KeyError: 'min'
-The pigz case (Kraken2 got no pairs) has no whole console on record: its test below builds a short
-console around the real pigz line, and says so.
+Two cases have no whole MetaFlux console on record: Kraken2 without read pairs (the pigz line), and a
+converted reference that is missing. Their tests below build a short console around the real lines,
+and say so.
 """
 import json
 from pathlib import Path
@@ -143,6 +144,57 @@ def test_kraken2_with_no_pairs(tmp_path, monkeypatch):
     assert payload["state"] == "failed"
     assert payload["problem"]["kind"] == "known_failure"
     assert "min_read_length" in payload["problem"]["next_step"]
+
+
+# A short console built for this test (not a recorded run). The lines from "Waiting" on are those that
+# Snakemake 9.23.1 printed for a small test workflow whose input was moved away before its step
+# started; the paths and the rule name are MetaFlux's.
+MISSING_REFERENCE_CONSOLE = """Building DAG of jobs...
+Job stats:
+job                count
+---------------  -------
+assign_taxonomy        1
+total                  1
+
+[Tue Dec 29 10:00:00 2026]
+rule assign_taxonomy:
+    log: out/logs/assign_taxonomy.log
+    jobid: 1
+Waiting at most 5 seconds for missing files:
+/shared/refdb/{name} (missing locally)
+"""
+MISSING_REFERENCE_END = """WorkflowError in rule assign_taxonomy in file "/scrubbed/MetaFlux/workflow/rules/amplicon/80_taxonomy.smk", line 124:
+OSError: Missing files after 5 seconds. This might be due to filesystem latency. If that is the case, consider to increase the wait time with --latency-wait:
+/shared/refdb/{name} (missing locally, parent dir contents: .{base}.host.4321.tmp, other_file.fa.gz)
+"""
+
+
+# Every file that a conversion script writes, by its name in workflow/markers/*.yaml ({other} is the
+# setting amplicon.taxonomy.silva_other).
+@pytest.mark.parametrize("name", [
+    "silva/silva_nr99_v144_toGenus_7rank_{other}_trainset.fa.gz",
+    "silva/silva_nr99_v144_7rank_{other}_sintax.fa.gz",
+    "silva/silva_nr99_v138.2_sintax.fa.gz",
+    "pr2/pr2_SSU_UTAX_domain-first.fasta.gz",
+    "rpob/rpob_refseq_cc_20240707_domain-d_dada2.fa.gz",
+    "midori2/GB273/midori2_gb273_uniq_nuc_sp_co1_metaflux_sintax.fasta.gz",
+])
+def test_converted_reference_missing_during_a_rebuild(tmp_path, monkeypatch, name):
+    # Another MetaFlux folder with the same refdb_root is making the reference again.
+    packs = "".join(path.read_text(encoding="utf-8") for path in (TOOLS.parent / "workflow/markers").glob("*.yaml"))
+    assert name in packs  # a renamed reference must be renamed in monitor.yaml's pattern too
+    name = name.replace("{other}", "other-verbatim")
+    text = (MISSING_REFERENCE_CONSOLE + MISSING_REFERENCE_END).format(name=name, base=name.rsplit("/", 1)[-1])
+    payload = status.summarize(make_record(tmp_path, monkeypatch, text, 1), None, None, MONITOR)
+    assert payload["state"] == "failed"
+    assert payload["problem"]["kind"] == "known_failure"
+    assert "refdb_root" in payload["problem"]["reason"] and "resume" in payload["problem"]["next_step"]
+
+
+def test_waiting_for_a_reference_is_not_a_problem_yet(tmp_path):
+    # Snakemake waits a few seconds first; the file may come back, so nothing is reported.
+    text = MISSING_REFERENCE_CONSOLE.format(name="silva/silva_nr99_v138.2_sintax.fa.gz")
+    assert status.match_problem(MONITOR, status.parse_console(text.splitlines()), tmp_path) is None
 
 
 @pytest.mark.parametrize("line", [

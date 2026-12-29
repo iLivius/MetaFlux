@@ -4,7 +4,7 @@
 # failures below and marks each stage done when its file exists and its rule has finished;
 # launch.py takes the output folder key, the Snakefile and the conda setting from "launch".
 # Where the content comes from: the stop tables and milestones collected for MetaFlux v2.7.0
-# (stage files and log lines as written by the rules in workflow/), checked against the v2.7.0 code.
+# (stage files and log lines as written by the rules in workflow/), checked against the v2.7.1 code.
 # Update this file whenever a rule's output, log line or stop text changes (CONTRIBUTING.md,
 # release checklist).
 template_version: "0.2.0"
@@ -261,6 +261,15 @@ failures:
   - {match: "IncompleteFilesException", where: console,
      cause: "files a killed run was writing are marked incomplete",
      fix: "Resume through the run skill: launch.py --resume adds --rerun-incomplete"}
+  # Snakemake deletes a step's old output before the step starts. So while another MetaFlux folder
+  # with the same references.refdb_root makes a converted reference again, the file is gone, and a
+  # step of this run that is about to read it ends the run: Snakemake prints "Missing files after 5
+  # seconds" and, on the next line, the file. The pattern holds the names of the converted
+  # references only (the files the scripts in workflow/scripts/refdb/ write). It needs the words
+  # "parent dir": the same line without them only says that Snakemake is still waiting for the file.
+  - {match: "(_7rank_[^/ ]*_trainset|_sintax|_domain-first|_domain-d_dada2)\\.(fa|fasta)\\.gz \\(missing locally, parent dir", where: console,
+     cause: "a converted reference was missing when a step wanted to read it: most likely another MetaFlux folder with the same references.refdb_root is making it again",
+     fix: "Nothing is damaged. Wait until the file named on that console line is back in references.refdb_root (20 s to 5 min), then resume through the run skill. If no other run is making it, the resume makes it. Never copy, link or delete a file there by hand"}
 
 # Lines that look like problems but are not. They are left out before the stops are matched,
 # so that the start-up stop entry above cannot match a note or a warning.

@@ -79,6 +79,7 @@ Under `profiler: both` the two chains run side by side, so when one stops, the o
 | `File name too long` in `logs/target_extract.log`, then `KeyError: 'min'` in `dada_length_filter` | MetaFlux before v2.7.0 with an output path over 210 bytes: Metaxa2 or ITSx extracted nothing and still exited 0 | a shorter absolute output path, or v2.7.0 |
 | `LockException` | a lock left by a killed run (power cut, out of memory, `kill -9`) | `launch.py --resume` clears it after checking no Snakemake is running |
 | `IncompleteFilesException` | files a killed run was writing are marked incomplete | `launch.py --resume` adds `--rerun-incomplete` |
+| `OSError: Missing files after 5 seconds`, then `<converted reference> (missing locally, parent dir contents: …)` (console, under `WorkflowError in rule <rule>`, without an `Error in rule` block) | another MetaFlux folder with the same `references.refdb_root` is making this reference again, and the file is missing until it is done. It can happen to the 7-rank SILVA 144 training set, the SILVA, PR2 and MIDORI2 SINTAX files and the rpoB training set | wait until the file is back (20 s to 5 min), then `launch.py --resume`; if no other run is making it, the resume makes it. Nothing is damaged; copy, link or delete nothing in `refdb_root`. If the file goes missing just after the step has started, the step's own log names it instead (VSEARCH: `Unable to open input file for reading`); the fix is the same |
 
 ## Lines that look like problems and are not
 
