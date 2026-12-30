@@ -212,6 +212,28 @@ def test_notes_of_a_running_run_are_not_problems(tmp_path, line):
     assert status.match_problem(MONITOR, summary, tmp_path) is None
 
 
+def test_every_console_pattern_starts_at_the_line_start():
+    entries = MONITOR["stops"] + MONITOR["failures"]
+    assert [e["match"] for e in entries if e["where"] == "console" and not e["match"].startswith("^")] == []
+
+
+# Error lines as they reach the console: each starts in the first column. Snakemake also prints the whole
+# script of a failed job, indented. A text that only stands in that script was never printed as an error.
+@pytest.mark.parametrize("line", [
+    "host reference missing: /data/host/genome.fa",
+    "KeyError: 'min'",
+    "ValueError: no 'Input:' and 'Result:' lines in BBDuk log logs/decontam_phix/S.log",
+    "LockException:",
+    "IncompleteFilesException:",
+    "refdb/silva/silva_nr99_v138.2_sintax.fa.gz (missing locally, parent dir contents: )",
+])
+def test_an_error_line_counts_but_not_the_same_text_in_a_script(tmp_path, line):
+    printed = status.parse_console(["Building DAG of jobs...", line])
+    assert status.match_problem(MONITOR, printed, tmp_path) is not None
+    in_a_script = status.parse_console(["Building DAG of jobs...", f'            echo "{line}" >&2'])
+    assert status.match_problem(MONITOR, in_a_script, tmp_path) is None
+
+
 def test_every_stage_file_is_relative():
     for stage in MONITOR["stages"]:
         assert not stage["done_when"].startswith("/"), stage["name"]

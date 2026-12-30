@@ -156,6 +156,9 @@ stages:
 # terminal output that launch.py captures (MetaFlux's own messages never reach .snakemake/log/);
 # "rule_log" means the log named in the "Error in rule" block, for the rules whose reason is
 # written only there.
+# A console pattern starts with ^ and the first words of the message. Snakemake prints the whole
+# script of a failed job, indented; without ^ a text that only stands in that script would count
+# as a printed message.
 stops:
   # ---- amplicon, error model (the stop a user meets most often)
   - {rule: check_error_model, match: "^\\[check_error_model\\] STOP:", where: console,
@@ -230,7 +233,7 @@ stops:
   - {rule: finalize_otu_table, match: "^\\[finalize_otu_table\\] ", where: console,
      reason: "the Bracken reports cannot be combined into one table (format, database mismatch, or the taxon filter removed every taxon)",
      way_on: "Read logs/finalize_otu_table.log"}
-  - {rule: fetch_host_refs, match: "host reference missing:", where: console,
+  - {rule: fetch_host_refs, match: "^host reference missing:", where: console,
      reason: "a local path in shotgun.decontamination.host_genomes does not exist",
      way_on: "Correct the path in the config, after the user agrees"}
   # ---- start-up stops: before any job, no "Error in rule" block, exit 1
@@ -249,16 +252,16 @@ failures:
   # Before v2.7.0 a too-long output path made Metaxa2 fail to create its temporary folder ("File
   # name too long" in logs/target_extract.log) while still exiting 0; the failure shows only here,
   # one rule later, so this console line is the signature to match.
-  - {match: "KeyError: 'min'", where: console,
+  - {match: "^KeyError: 'min'", where: console,
      cause: "the length filter found no extracted ASV: Metaxa2 extracted nothing (before v2.7.0, an output path over 210 bytes; otherwise no 16S recognised)",
      fix: "Read logs/target_extract.log for 'File name too long' and '0 ASV(s) extracted'. Too long a path: a shorter output folder (at most 210 bytes, absolute), or MetaFlux v2.7.0 or later"}
-  - {match: "no 'Input:' and 'Result:' lines in BBDuk log", where: console,
+  - {match: "^ValueError: no 'Input:' and 'Result:' lines in BBDuk log", where: console,
      cause: "the read tracking found an incomplete PhiX-removal log (BBDuk) for a shotgun sample, so it cannot count that sample's reads",
      fix: "Read the BBDuk log the message names (logs/decontam_phix/<sample>.log). Do not delete anything; show the user the log and ask how to go on"}
-  - {match: "LockException", where: console,
+  - {match: "^LockException:", where: console,
      cause: "a lock left by a run that was killed (power cut, out of memory, kill -9)",
      fix: "Resume through the run skill: launch.py --resume clears the stale lock after checking that no Snakemake is running"}
-  - {match: "IncompleteFilesException", where: console,
+  - {match: "^IncompleteFilesException:", where: console,
      cause: "files a killed run was writing are marked incomplete",
      fix: "Resume through the run skill: launch.py --resume adds --rerun-incomplete"}
   # Snakemake deletes a step's old output before the step starts. So while another MetaFlux folder
@@ -267,7 +270,8 @@ failures:
   # seconds" and, on the next line, the file. The pattern holds the names of the converted
   # references only (the files the scripts in workflow/scripts/refdb/ write). It needs the words
   # "parent dir": the same line without them only says that Snakemake is still waiting for the file.
-  - {match: "(_7rank_[^/ ]*_trainset|_sintax|_domain-first|_domain-d_dada2)\\.(fa|fasta)\\.gz \\(missing locally, parent dir", where: console,
+  # The line starts with the file's path, which differs from run to run: ^\S.* stands for it.
+  - {match: "^\\S.*(_7rank_[^/ ]*_trainset|_sintax|_domain-first|_domain-d_dada2)\\.(fa|fasta)\\.gz \\(missing locally, parent dir", where: console,
      cause: "a converted reference was missing when a step wanted to read it: most likely another MetaFlux folder with the same references.refdb_root is making it again",
      fix: "Nothing is damaged. Wait until the file named on that console line is back in references.refdb_root (20 s to 5 min), then resume through the run skill. If no other run is making it, the resume makes it. Never copy, link or delete a file there by hand"}
 
