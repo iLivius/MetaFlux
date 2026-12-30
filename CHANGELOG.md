@@ -6,6 +6,18 @@ what to edit in an existing run config. The documentation site has the details; 
 release notes on GitHub repeat the longer entries. Every release is archived on
 Zenodo; the concept DOI in the README always resolves to the newest one.
 
+## 2.7.2 — [To be settled before release: the date]
+
+### Files that let Claude Code help with a run
+
+Claude Code, started inside the MetaFlux folder, now finds instructions for MetaFlux
+there: `AGENTS.md`, six skills in `.claude/skills/` and the scripts in `tools/`. With them
+it checks the machine and the databases, writes a run config after asking the questions
+it needs, starts the run, says where it stands or why it stopped, and summarizes the
+results. It asks before every run, download and config change, and a hook keeps
+databases, inputs and run outputs read-only. The workflow is the same with and without
+these files, and they make nothing run again in an existing output folder.
+
 ## 2.7.1 — 2026-12-22
 
 ### Converted references are put in place only once complete
