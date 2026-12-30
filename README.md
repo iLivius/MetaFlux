@@ -132,6 +132,11 @@ placeholders. A common pattern is to copy it to `config/config.local.yaml`
 template untouched.
 Full details in the [configuration reference](https://iLivius.github.io/MetaFlux/reference/configuration/).
 
+**With Claude Code.** Start Claude Code inside this folder, with the launcher environment
+active. `AGENTS.md` and the skills in `.claude/skills/` then guide it through checking the
+machine and databases, writing a run config, launching, following the run and reading the
+results. It asks before every run, download and config change.
+
 ## Reference databases
 
 Amplicon reference databases download automatically the first time they are needed and

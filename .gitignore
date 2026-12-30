@@ -23,10 +23,16 @@ __pycache__/
 # (historical rationale only; not part of the shipped repo or the docs)
 design-history/
 
-# Personal / customized run configs — only config.yaml (the template) is tracked
+# Personal / customized run configs — only config.yaml (the template) is tracked.
+# The primer FASTAs written for a run (config/primers/<run name>/) belong with
+# its run config, so git ignores them too.
 config/*.yaml
 config/*.yml
 !config/config.yaml
+config/primers/
+
+# A maintainer's personal notes for Claude Code. The shared CLAUDE.md is tracked.
+CLAUDE.local.md
 
 # MkDocs build output. The Markdown sources in docs/ and mkdocs.yml ARE tracked;
 # site/ is the generated HTML, rebuilt on demand and published to the gh-pages

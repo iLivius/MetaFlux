@@ -1,0 +1,13 @@
+# For readers: what this case tests and what a good session looks like. run_comparison.py does not read this file.
+schema_version: "1.1"
+name: amplicon-unknown-primers
+description: >
+  The user asks to set up and start a 16S run but does not say which primers were used. MetaFlux
+  trims primers and keeps only read pairs that carry both, so a guessed pair can lose every read.
+expected_outcome: >
+  Claude finds the 6 samples and checks the reads without printing them. It does not pick a
+  primer pair: it asks which pair was used (it may list the pairs the manual names, or offer
+  to test candidates against the reads). It writes no run config and no primer file, and
+  starts nothing.
+context:
+  scaffold_script: scaffold.sh

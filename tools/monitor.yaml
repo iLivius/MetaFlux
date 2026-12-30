@@ -1,0 +1,285 @@
+# MetaFlux's stages, stop texts and failure signatures, for tools/status.py and tools/launch.py.
+#
+# What reads this file: status.py matches a run's console and rule logs against the stops and
+# failures below and marks each stage done when its file exists and its rule has finished;
+# launch.py takes the output folder key, the Snakefile and the conda setting from "launch".
+# Where the content comes from: the stop tables and milestones collected for MetaFlux v2.7.0
+# (stage files and log lines as written by the rules in workflow/), checked against the v2.7.1 code.
+# Update this file whenever a rule's output, log line or stop text changes (CONTRIBUTING.md,
+# release checklist).
+template_version: "0.2.1"
+workflow: metaflux
+
+# MetaFlux writes no run outcome table. status.py finds no file here and takes the verdict from
+# the console that launch.py captured instead. Keep the key: the template requires it. The path is
+# the one used by the workflows that do write the table.
+outcome_file: logs/run_outcome.tsv
+
+# The clean-up scripts that the guard hook must refuse to run. MetaFlux has none, so
+# .claude/settings.json gives the guard no script name either; the checker compares the two files.
+cleanup_scripts: []
+
+# What the skills write into this repository, and git must therefore ignore (.gitignore): the run
+# config that configure saves next to the tracked template config/config.yaml, and the primer
+# files written for a run. <run name> stands for any name. The checker asks git about each entry.
+run_files: ["config/<run name>.yaml", "config/primers/"]
+
+launch:
+  # MetaFlux reads its output folder from output.out_dir of the run config.
+  output_dir_key: output.out_dir
+  # Snakemake starts from the repository root (the launch folder rule): the Snakefile resolves
+  # config/config.yaml, references.refdb_root and config/markers/ against the launch folder.
+  snakefile: workflow/Snakefile
+  # MetaFlux has no cores setting in its config: the cores are always given on the command line.
+  cores_key: null
+  # Every rule runs in its own conda environment (--sdm conda); only Snakemake is installed by hand.
+  sdm: conda
+  # No limit on the length of TMPDIR is known for MetaFlux.
+  tmpdir_max_length: null
+  # No rule needs to run alone on a shared conda prefix.
+  exclusive_until_rule: null
+  # MetaFlux has no clean-up script, so no marker of a cleaned output folder exists.
+  cleaned_marker: null
+  # The read folder. check-setup offers to add it to the guard's protected folders.
+  input_dir_keys: [input.fastq_dir]
+
+# Stages in workflow order. The first block is amplicon mode, the second shotgun mode. "when" ties
+# a stage to a value of the run config: status.py leaves out the stages of the mode that does not
+# run. A stage can carry only one such condition, and here that is the mode, so the stages of steps
+# switched off in the config (PhiX removal, a profiler that does not run) stay "pending" with
+# "nothing matches" for the whole run. Read the run's state, not these pending lines, to know
+# whether a run finished. {sample} stands for any one sample.
+stages:
+  # ---------------------------------------------------------------- amplicon mode
+  - name: "amplicon: reference check"
+    done_when: stats/taxonomy_reference_check.json
+    finished_rule: check_taxonomy_reference
+    when: {key: mode, in: [amplicon]}
+    extract:
+      - {label: reference records, file: logs/refdb/check_taxonomy_reference.log, regex: "OK: ([0-9,]+) records"}
+  - name: "amplicon: raw reads counted"
+    done_when: stats/01.raw_reads.counts
+    finished_rule: count_reads_raw
+    when: {key: mode, in: [amplicon]}
+    extract:
+      - {label: raw read pairs, file: stats/01.raw_reads.counts, regex: "Total read count : ([0-9]+)"}
+  - name: "amplicon: PhiX removed (on by default)"
+    done_when: stats/02.nophix_reads.counts
+    finished_rule: count_reads_nophix
+    when: {key: mode, in: [amplicon]}
+    extract:
+      - {label: read pairs after PhiX removal, file: stats/02.nophix_reads.counts, regex: "Total read count : ([0-9]+)"}
+  - name: "amplicon: primers removed"
+    done_when: stats/03.stripped_reads.counts
+    finished_rule: count_reads_stripped
+    when: {key: mode, in: [amplicon]}
+    extract:
+      - {label: read pairs with both primers, file: stats/03.stripped_reads.counts, regex: "Total read count : ([0-9]+)"}
+  - name: "amplicon: truncation lengths chosen"
+    done_when: stats/trunclen.json
+    finished_rule: pick_trunclen
+    when: {key: mode, in: [amplicon]}
+    extract:
+      - {label: R1 cut, file: logs/pick_trunclen.log, regex: "DONE\\. truncLen=\\(R1=([0-9]+)"}
+      - {label: R2 cut, file: logs/pick_trunclen.log, regex: "DONE\\. truncLen=\\(R1=[0-9]+, R2=([0-9]+)"}
+  - name: "amplicon: quality filtering (per sample)"
+    done_when: stats/dada2/{sample}.quality_values.json
+    finished_rule: dada_filter
+    when: {key: mode, in: [amplicon]}
+  - name: "amplicon: error models learned"
+    done_when: stats/dada2/error_model.json
+    finished_rule: learn_errors
+    when: {key: mode, in: [amplicon]}
+  - name: "amplicon: error models checked"
+    done_when: stats/dada2/error_model_check.txt
+    finished_rule: check_error_model
+    when: {key: mode, in: [amplicon]}
+  - name: "amplicon: denoising, merging, chimera removal"
+    done_when: 05.dada2/seqtab_head_names.txt
+    finished_rule: dada_seqtab
+    when: {key: mode, in: [amplicon]}
+    extract:
+      - {label: non-chimeric ASVs, file: logs/dada_seqtab.log, regex: "Final: ([0-9]+) non-chimeric ASVs"}
+  - name: "amplicon: length filter"
+    done_when: 05.dada2/seqtab_lenfilt_head_seqs.txt
+    finished_rule: dada_length_filter
+    when: {key: mode, in: [amplicon]}
+    extract:
+      - {label: ASVs in the length window, file: logs/dada_length_filter.log, regex: "DONE\\. ([0-9]+) ASVs retained"}
+  - name: "amplicon: taxonomy and taxon filter"
+    done_when: 06.taxonomy/asv_table_unfiltered.txt
+    finished_rule: assign_taxonomy
+    when: {key: mode, in: [amplicon]}
+    extract:
+      - {label: ASVs in the final table, file: logs/assign_taxonomy.log, regex: "Final ASV count: ([0-9]+)"}
+  # ---------------------------------------------------------------- shotgun mode
+  - name: "shotgun: sample manifest"
+    done_when: samples.tsv
+    finished_rule: samples_manifest
+    when: {key: mode, in: [shotgun]}
+  - name: "shotgun: adapter and quality trimming (per sample)"
+    done_when: 01.preprocessing/{sample}_fastp.json
+    finished_rule: trim_adapters
+    when: {key: mode, in: [shotgun]}
+  - name: "shotgun: Kraken2 classification (per sample)"
+    done_when: 02.classification/kraken2/{sample}_report.txt
+    finished_rule: kraken2
+    when: {key: mode, in: [shotgun]}
+  - name: "shotgun: Bracken abundance (per sample)"
+    done_when: 03.abundance/{sample}_report.txt
+    finished_rule: bracken
+    when: {key: mode, in: [shotgun]}
+  - name: "shotgun: Kraken2/Bracken table"
+    done_when: 03.abundance/otu_table.tsv
+    finished_rule: finalize_otu_table
+    when: {key: mode, in: [shotgun]}
+    extract:
+      - {label: taxa before the taxon filter, file: logs/finalize_otu_table.log, regex: "([0-9]+) taxa x [0-9]+ samples"}
+  - name: "shotgun: sylph profile"
+    done_when: 02.classification/sylph/sylph_profile.per_sample.txt
+    finished_rule: sylph_profile
+    when: {key: mode, in: [shotgun]}
+  - name: "shotgun: sylph tables"
+    done_when: 03.abundance/sylph_table.tsv
+    finished_rule: sylph_tables
+    when: {key: mode, in: [shotgun]}
+  # ---------------------------------------------------------------- both modes
+  - name: "read tracking"
+    done_when: stats/read_tracking.txt
+    finished_rule: aggregate_read_counts
+  - name: "MultiQC report (not proof that the run succeeded)"
+    done_when: multiqc/multiqc_report.html
+    finished_rule: multiqc
+
+# Deliberate stops: MetaFlux ends the run on purpose and says why. The first entry that matches
+# wins, so the specific rule texts come first and the start-up stops last. "console" means the
+# terminal output that launch.py captures (MetaFlux's own messages never reach .snakemake/log/);
+# "rule_log" means the log named in the "Error in rule" block, for the rules whose reason is
+# written only there.
+# A console pattern starts with ^ and the first words of the message. Snakemake prints the whole
+# script of a failed job, indented; without ^ a text that only stands in that script would count
+# as a printed message.
+stops:
+  # ---- amplicon, error model (the stop a user meets most often)
+  - {rule: check_error_model, match: "^\\[check_error_model\\] STOP:", where: console,
+     reason: "a DADA2 error model did not converge, and its code is not in amplicon.dada2.learn_errors.accept_unconverged",
+     way_on: "Read the stop text in logs/check_error_model.log: check the reads first, as it says. To go on with the model, the user must agree; then add the line it prints (accept_unconverged with the model codes) under amplicon: dada2: learn_errors: of this run's config and resume. The model is not learned again"}
+  - {rule: choose_error_model, match: "^\\[choose_error_model\\] STOP:", where: console,
+     reason: "the quality values of the filtered reads do not suit the error model: fewer than three values (re-encoded files), samples from different instruments, or binned asked on continuous values",
+     way_on: "Read logs/choose_error_model.log. Re-encoded files: get the original FASTQ files. Mixed instruments: one output folder per instrument, or the error_model the text names. Do not change error_model without the user"}
+  - {rule: learn_errors, match: "^\\[learn_errors\\] STOP:", where: console,
+     reason: "DADA2's error learning failed; the text gives the reason DADA2 itself does not print",
+     way_on: "Read logs/learn_errors.log and follow the stop text"}
+  # ---- amplicon, reads and lengths
+  - {rule: pick_trunclen, match: "^\\[pick_trunclen\\] ERROR:", where: console,
+     reason: "R1 and R2 cannot be cut so that the pairs still overlap across the expected amplicon length",
+     way_on: "Read logs/pick_trunclen.log: it names the read length available, the length merging needs and the setting to change (often a lower amplicon.probe_length_stat for the marker, or amplicon.expected_length). Change the config only after the user agrees, then resume"}
+  - {rule: dada_filter, match: "^\\[dada_filter\\] STOP:", where: console,
+     reason: "filterAndTrim kept no read pair of a sample",
+     way_on: "Read logs/dada_filter/<sample>.log: it lists the settings that removed the reads. Check that sample's raw read count and primers"}
+  - {rule: dada_seqtab, match: "^\\[dada_seqtab\\] STOP:", where: console,
+     reason: "a sample's filtered R2 file is missing from the inputs (should not happen)",
+     way_on: "Read logs/dada_seqtab.log and report it to the maintainer"}
+  - {rule: dada_length_filter, match: "^\\[dada_length_filter\\] ERROR:", where: console,
+     reason: "no ASV lies inside the length window",
+     way_on: "Read logs/dada_length_filter.log and logs/amplicon_probe.log: check the primers and amplicon.expected_length"}
+  # ---- amplicon, references and taxonomy
+  - {rule: check_taxonomy_reference, match: "^\\[check_taxonomy_reference\\] ", where: console,
+     reason: "the reference file does not hold the ranks the marker pack declares",
+     way_on: "Read logs/refdb/check_taxonomy_reference.log. The reference file is wrong for this marker: do not edit it; ask the user where it came from"}
+  - {rule: amplicon_probe, match: "\\[amplicon_probe\\] ERROR:", where: rule_log,
+     reason: "the in-silico PCR found no product: no reference sequence holds both primers, every product holds a second primer site, or the reference is empty",
+     way_on: "Check the primer sequences (5' to 3', as ordered, reverse primer not reverse-complemented) against the marker. The reason is only in logs/amplicon_probe.log"}
+  - {rule: target_extract, match: "\\[(itsx|metaxa2)_extract\\] ERROR:", where: rule_log,
+     reason: "Metaxa2 (16S) or ITSx (ITS) failed or found no region",
+     way_on: "Read logs/target_extract.log; for ITS check amplicon.its_region (ITS1 or ITS2) against the primers"}
+  - {rule: coi_screens, match: "\\[coi_screens\\] ERROR:", where: rule_log,
+     reason: "VSEARCH failed in the COI screens",
+     way_on: "Read logs/coi_screens.log"}
+  - {rule: assign_taxonomy, match: "^\\[assign_taxonomy(/sintax)?\\] ", where: console,
+     reason: "the taxonomy step stopped: the keep/discard filter or the COI screens removed every ASV, or a check of the classifier output failed",
+     way_on: "Read logs/assign_taxonomy.log; check amplicon.taxonomy.filter.keep and .discard against the marker"}
+  - {rule: assign_taxonomy, match: "\\[assign_taxonomy\\] (the keep/discard filter removed ALL|the reference .* has [0-9]+ ranks|the organelle filter is on)", where: rule_log,
+     reason: "the taxonomy step (rdp) stopped: the keep/discard filter removed every ASV, or the reference has the wrong number of ranks",
+     way_on: "Read logs/assign_taxonomy.log; check amplicon.taxonomy.filter.keep and .discard against the marker"}
+  - {rule: phylo_input, match: "^\\[phylo_input\\] ERROR:", where: console,
+     reason: "the taxonomy tables given to the tree step are empty or malformed",
+     way_on: "Read logs/phylo_input.log and report it to the maintainer"}
+  - {rule: phylo_export, match: "^\\[phylo_export\\] ERROR:", where: console,
+     reason: "the tree failed a correctness check (tips, labels or branch lengths)",
+     way_on: "Read logs/phylo_export.log and report it to the maintainer"}
+  # ---- shotgun
+  - {rule: sra_runinfo, match: "^\\[sra_runinfo\\] ", where: console,
+     reason: "some samples have no row in the NCBI run information (BioProject mode)",
+     way_on: "Start the run again, as the text says"}
+  - {rule: sylph_sketch, match: "^\\[MetaFlux\\] sylph_sketch:", where: console,
+     reason: "sylph could not sketch a sample's trimmed reads, usually because fastp kept no read pair of it",
+     way_on: "Read logs/sylph_sketch/<sample>.log and that sample's 01.preprocessing/<sample>_fastp.json"}
+  - {rule: sylph_profile, match: "^\\[MetaFlux\\] sylph_profile:", where: console,
+     reason: "sylph profile failed or warned: an incomplete database file, a database sketched below c 200, or the same genomes in two databases",
+     way_on: "Read the end of logs/sylph_profile.log; check the sylph database files with check-setup"}
+  - {rule: sylph_taxprof, match: "^\\[MetaFlux\\] sylph_taxprof:", where: console,
+     reason: "sylph-tax stopped",
+     way_on: "Read logs/sylph_taxprof.log"}
+  - {rule: sylph_tables, match: "^\\[MetaFlux\\] sylph_tables:", where: console,
+     reason: "sylph's results cannot be turned into tables, often a database paired with the wrong taxonomy",
+     way_on: "Read logs/sylph_tables.log; check each references.sylph_databases entry's taxonomy"}
+  - {rule: extract_taxon_reads, match: "^\\[MetaFlux\\] extract_taxa:", where: console,
+     reason: "a name in shotgun.extract_taxa matches several rows of the Kraken2 report",
+     way_on: "Read logs/extract_taxon_reads/<sample>_<name>.log; make the name unambiguous in the config, after the user agrees"}
+  - {rule: kmer_evidence, match: "^\\[kmer_evidence\\] ", where: console,
+     reason: "a Kraken2 report cannot be scored (wrong columns or empty)",
+     way_on: "Read the console lines above the error block"}
+  - {rule: finalize_otu_table, match: "^\\[finalize_otu_table\\] ", where: console,
+     reason: "the Bracken reports cannot be combined into one table (format, database mismatch, or the taxon filter removed every taxon)",
+     way_on: "Read logs/finalize_otu_table.log"}
+  - {rule: fetch_host_refs, match: "^host reference missing:", where: console,
+     reason: "a local path in shotgun.decontamination.host_genomes does not exist",
+     way_on: "Correct the path in the config, after the user agrees"}
+  # ---- start-up stops: before any job, no "Error in rule" block, exit 1
+  - {rule: (start-up), match: "^(config\\.mode|amplicon\\.type|amplicon\\.its_region|amplicon\\.primers\\.orientation|amplicon\\.taxonomy\\.method) must be", where: console,
+     reason: "a setting has a value MetaFlux does not accept",
+     way_on: "Correct the setting named in the text, after the user agrees, then start again; the dry run shows the same stop"}
+  - {rule: (start-up), match: "^\\[MetaFlux\\] ", where: console,
+     reason: "a start-up check failed: a setting, a database, the read files or the output folder",
+     way_on: "Read the [MetaFlux] lines on the console; the text names the setting or file. The dry run (snakemake -n) shows the same stop"}
+
+# Known failures: not deliberate stops, but causes seen in release testing.
+failures:
+  - {match: "^pigz: skipping: .*_1\\.fastq does not exist", where: console,
+     cause: "Kraken2 got no read pairs for a sample: fastp kept none of them (reads shorter than shotgun.fastp.min_read_length, or an empty sample)",
+     fix: "Check that sample's 01.preprocessing/<sample>_fastp.json and the read length. Lower shotgun.fastp.min_read_length below the read length, or leave the sample out, after the user agrees"}
+  # Before v2.7.0 a too-long output path made Metaxa2 fail to create its temporary folder ("File
+  # name too long" in logs/target_extract.log) while still exiting 0; the failure shows only here,
+  # one rule later, so this console line is the signature to match.
+  - {match: "^KeyError: 'min'", where: console,
+     cause: "the length filter found no extracted ASV: Metaxa2 extracted nothing (before v2.7.0, an output path over 210 bytes; otherwise no 16S recognised)",
+     fix: "Read logs/target_extract.log for 'File name too long' and '0 ASV(s) extracted'. Too long a path: a shorter output folder (at most 210 bytes, absolute), or MetaFlux v2.7.0 or later"}
+  - {match: "^ValueError: no 'Input:' and 'Result:' lines in BBDuk log", where: console,
+     cause: "the read tracking found an incomplete PhiX-removal log (BBDuk) for a shotgun sample, so it cannot count that sample's reads",
+     fix: "Read the BBDuk log the message names (logs/decontam_phix/<sample>.log). Do not delete anything; show the user the log and ask how to go on"}
+  - {match: "^LockException:", where: console,
+     cause: "a lock left by a run that was killed (power cut, out of memory, kill -9)",
+     fix: "Resume through the run skill: launch.py --resume clears the stale lock after checking that no Snakemake is running"}
+  - {match: "^IncompleteFilesException:", where: console,
+     cause: "files a killed run was writing are marked incomplete",
+     fix: "Resume through the run skill: launch.py --resume adds --rerun-incomplete"}
+  # Snakemake deletes a step's old output before the step starts. So while another MetaFlux folder
+  # with the same references.refdb_root makes a converted reference again, the file is gone, and a
+  # step of this run that is about to read it ends the run: Snakemake prints "Missing files after 5
+  # seconds" and, on the next line, the file. The pattern holds the names of the converted
+  # references only (the files the scripts in workflow/scripts/refdb/ write). It needs the words
+  # "parent dir": the same line without them only says that Snakemake is still waiting for the file.
+  # The line starts with the file's path, which differs from run to run: ^\S.* stands for it.
+  - {match: "^\\S.*(_7rank_[^/ ]*_trainset|_sintax|_domain-first|_domain-d_dada2)\\.(fa|fasta)\\.gz \\(missing locally, parent dir", where: console,
+     cause: "a converted reference was missing when a step wanted to read it: most likely another MetaFlux folder with the same references.refdb_root is making it again",
+     fix: "Nothing is damaged. Wait until the file named on that console line is back in references.refdb_root (20 s to 5 min), then resume through the run skill. If no other run is making it, the resume makes it. Never copy, link or delete a file there by hand"}
+
+# Lines that look like problems but are not. They are left out before the stops are matched,
+# so that the start-up stop entry above cannot match a note or a warning.
+benign:
+  - "^\\[MetaFlux v[0-9]"
+  - "^\\[MetaFlux\\] (warning|WARNING|note|NOTE)\\b"
+  - "^\\[MetaFlux\\] (organelle filter|16S reference|COI screens|reference check|resolving|sylph databases)"
+  - "^\\[(check_error_model|choose_error_model|kmer_evidence|finalize_otu_table)\\] (WARNING|NOTE)"
+  - "^Fontconfig warning"
