@@ -28,11 +28,11 @@ otherwise unchanged.
 
 ### Before a `git pull`: Claude Code files of your own
 
-If the MetaFlux folder already holds a `CLAUDE.md` or a `.claude/settings.json` of your
-own, `git pull` stops, names the files and changes nothing, because the release brings
-files with these names. Rename yours to `CLAUDE.local.md` and
-`.claude/settings.local.json`, which Claude Code reads together with the new ones, and
-pull again.
+The release brings a `CLAUDE.md` and a `.claude/settings.json`. If the MetaFlux folder
+already holds files of your own with these names, rename them to `CLAUDE.local.md` and
+`.claude/settings.local.json` before you pull; Claude Code reads yours together with the
+new ones. Without the renaming, `git pull` stops, names the files and changes nothing. A
+file that you told git to ignore, however, is replaced without a warning.
 
 ### What runs again in a folder made with v2.7.1
 
