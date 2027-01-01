@@ -6,7 +6,7 @@ what to edit in an existing run config. The documentation site has the details; 
 release notes on GitHub repeat the longer entries. Every release is archived on
 Zenodo; the concept DOI in the README always resolves to the newest one.
 
-## 2.7.2 — [To be settled before release: the date]
+## 2.7.2 — 2027-01-01
 
 ### Files that let Claude Code help with a run
 
