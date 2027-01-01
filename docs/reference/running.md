@@ -45,7 +45,7 @@ catches, among others:
 While reading the workflow, MetaFlux also prints a banner line to stderr:
 
 ```text
-[MetaFlux v2.7.1] mode=amplicon, input=local, 24 sample(s) in /data/fastq
+[MetaFlux v2.7.2] mode=amplicon, input=local, 24 sample(s) in /data/fastq
 ```
 
 Before it, an amplicon run prints a line saying whether the organelle filter is on, and
@@ -244,6 +244,15 @@ Each note below covers one update, from the release in its title to the next. Fo
 folder made with an older release, every note from that release on applies: a folder
 made with v2.6.0 and re-run with v2.7.0 runs again what the v2.6.0 and the v2.6.1 notes
 list, and its results change as both describe.
+
+!!! note "Re-running an output folder made with v2.7.1 (update to v2.7.2)"
+
+    - **After a `git pull` in the MetaFlux folder that made the output folder.** Only
+      MultiQC runs again, in every folder, because its settings file now names v2.7.2.
+    - **From a fresh clone, a release archive or a second worktree.** Every step that runs
+      a script, with the steps after it, as at every release.
+    - **The results** are those of v2.7.1, as between any two identical runs; a run config
+      written for v2.7.1 needs no edit.
 
 !!! note "Re-running an output folder made with v2.7.0 (update to v2.7.1)"
 

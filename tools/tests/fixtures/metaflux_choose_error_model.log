@@ -1,0 +1,112 @@
+Config file config/config.yaml is extended by additional config specified via the command line.
+[MetaFlux] organelle filter: on — ASVs that Metaxa2 calls mitochondria or chloroplast are removed
+[MetaFlux] 16S reference: SILVA 144 (silva_other: verbatim; trainset silva_nr99_v144_toGenus_7rank_other-verbatim_trainset.fa.gz)
+[MetaFlux v2.6.1] mode=amplicon, input=local, 2 sample(s) in /scrubbed/validation/stops_and_binned/inputs_d_mixed
+Assuming unrestricted shared filesystem usage.
+Falling back to greedy scheduler because no ILP solver is found (you have to install pulp and either coincbc or glpk).
+
+SNAKEMAKE
+=========
+  Date: 2026-11-04 19:34:54
+  Workflow ID: a35d9f7e-15ac-442d-a0f3-0d65f577b426
+  Platform: Linux-scrubbed-x86_64
+  Host: scrubbed
+  User: scrubbed
+  Snakemake version: 9.23.1
+  Python version: 3.13.13 | packaged by conda-forge | (main, Apr  8 2026, 02:00:33) [GCC 14.3.0]
+  Command: /scrubbed/snakemake/bin/snakemake --cores 4 --use-conda --conda-prefix /scrubbed/MetaFlux_1.0.0/.snakemake/conda --configfile /scrubbed/stops_and_binned/configs/d_mixed_auto.yaml
+  Snakefile: /scrubbed/MetaFlux/workflow/Snakefile
+  Base directory: /scrubbed/stops_and_binned/MetaFlux/workflow
+  Run directory: /scrubbed/validation/stops_and_binned/MetaFlux
+  Working directory: /scrubbed/validation/stops_and_binned/MetaFlux
+  Config file(s): [PosixPath('/scrubbed/stops_and_binned/configs/d_mixed_auto.yaml'), 'config/config.yaml']
+  Config MD5: 6a920659aa58a0331a42e6b61dc1bfb5
+
+Building DAG of jobs...
+Using shell: /usr/bin/bash
+Provided cores: 4
+Rules claiming more threads will be scaled down.
+Job stats:
+job                         count
+------------------------  -------
+check_taxonomy_reference        1
+count_reads_raw                 1
+falco                          16
+link_reads                      4
+revcomp_primers                 1
+rm_phix                         2
+count_reads_nophix              1
+trim_primers                    2
+count_reads_stripped            1
+dada_quality_plots              1
+pick_trunclen                   1
+dada_filter                     2
+choose_error_model              1
+learn_errors                    1
+error_model_report              1
+check_error_model               1
+multiqc                         1
+dada_seqtab                     1
+target_extract                  1
+dada_length_filter              1
+assign_taxonomy                 1
+aggregate_read_counts           1
+all                             1
+total                          44
+
+
+[Wed Nov  4 19:36:15 2026]
+localrule choose_error_model:
+    input: /scrubbed/stats/dada2/SRR38976714.filter_stats.json, /scrubbed/stats/dada2/SRR38976716.filter_stats.json, /scrubbed/falco/SRR38976714_R1_filtered/fastqc_report.html, /scrubbed/falco/SRR38976714_R2_filtered/fastqc_report.html, /scrubbed/falco/SRR38976716_R1_filtered/fastqc_report.html, /scrubbed/falco/SRR38976716_R2_filtered/fastqc_report.html
+    output: /scrubbed/stats/dada2/error_model_choice.json, /scrubbed/stats/dada2/quality_values.tsv
+    log: /scrubbed/out_d_mixed_auto/logs/choose_error_model.log
+    jobid: 37
+    reason: Missing output files: /scrubbed/stats/dada2/error_model_choice.json; Input files updated by another job: /scrubbed/stats/dada2/SRR38976714.filter_stats.json, /scrubbed/falco/SRR38976714_R1_filtered/fastqc_report.html, /scrubbed/falco/SRR38976716_R2_filtered/fastqc_report.html, /scrubbed/falco/SRR38976716_R1_filtered/fastqc_report.html, /scrubbed/stats/dada2/SRR38976716.filter_stats.json, /scrubbed/falco/SRR38976714_R2_filtered/fastqc_report.html
+    resources: tmpdir=/tmp
+[choose_error_model] STOP: the voting samples do not share one kind of quality values in the R1 reads: 1 sample(s) carry binned values (9, 20, 34) and 1 carry continuous ones (26 values, 12-39); they were probably sequenced on different instruments. DADA2 learns one error model per read direction for all samples of a run, so they cannot be denoised as one run. Run the groups in separate output folders, or add error_model: loess or error_model: binned under amplicon: -> dada2: -> learn_errors: in your run config, knowing that one model then serves both kinds of reads.
+  R1  sample       reads scanned  votes  quality values above Q2
+  R1  SRR38976714         100000  yes    26 values, 12-39
+  R1  SRR38976716         100000  yes    9, 20, 34
+
+[choose_error_model] STOP: the voting samples do not share one kind of quality values in the R2 reads: 1 sample(s) carry binned values (9, 20, 34) and 1 carry continuous ones (26 values, 12-39); they were probably sequenced on different instruments. DADA2 learns one error model per read direction for all samples of a run, so they cannot be denoised as one run. Run the groups in separate output folders, or add error_model: loess or error_model: binned under amplicon: -> dada2: -> learn_errors: in your run config, knowing that one model then serves both kinds of reads.
+  R2  sample       reads scanned  votes  quality values above Q2
+  R2  SRR38976714         100000  yes    26 values, 12-39
+  R2  SRR38976716         100000  yes    9, 20, 34
+RuleException:
+CalledProcessError in file "/scrubbed/rules/amplicon/60_dada2.smk", line 242:
+Command 'source /scrubbed/miniconda3/bin/activate '/scrubbed/.snakemake/conda/06ce60df7eb8357ab0bbb4488264dbaf_'; set -euo pipefail;  python /scrubbed/.snakemake/scripts/tmp9n4ugt4p.60c_choose_error_model.py' returned non-zero exit status 1.
+[Wed Nov  4 19:36:16 2026]
+Error in rule choose_error_model:
+    message: None
+    jobid: 37
+    input: /scrubbed/stats/dada2/SRR38976714.filter_stats.json, /scrubbed/stats/dada2/SRR38976716.filter_stats.json, /scrubbed/falco/SRR38976714_R1_filtered/fastqc_report.html, /scrubbed/falco/SRR38976714_R2_filtered/fastqc_report.html, /scrubbed/falco/SRR38976716_R1_filtered/fastqc_report.html, /scrubbed/falco/SRR38976716_R2_filtered/fastqc_report.html
+    output: /scrubbed/stats/dada2/error_model_choice.json, /scrubbed/stats/dada2/quality_values.tsv
+    log: /scrubbed/out_d_mixed_auto/logs/choose_error_model.log (check log file(s) for error details)
+    conda-env: /scrubbed/.snakemake/conda/06ce60df7eb8357ab0bbb4488264dbaf_
+Shutting down, this might take some time.
+Exiting because a job execution failed. Look below for error messages
+[Wed Nov  4 19:36:16 2026]
+Error in rule choose_error_model:
+    message: None
+    jobid: 37
+    input: /scrubbed/stats/dada2/SRR38976714.filter_stats.json, /scrubbed/stats/dada2/SRR38976716.filter_stats.json, /scrubbed/falco/SRR38976714_R1_filtered/fastqc_report.html, /scrubbed/falco/SRR38976714_R2_filtered/fastqc_report.html, /scrubbed/falco/SRR38976716_R1_filtered/fastqc_report.html, /scrubbed/falco/SRR38976716_R2_filtered/fastqc_report.html
+    output: /scrubbed/stats/dada2/error_model_choice.json, /scrubbed/stats/dada2/quality_values.tsv
+    log: /scrubbed/out_d_mixed_auto/logs/choose_error_model.log (check log file(s) for error details)
+    conda-env: /scrubbed/.snakemake/conda/06ce60df7eb8357ab0bbb4488264dbaf_
+Complete log(s): /scrubbed/.snakemake/log/2026-11-04T193453.948950.snakemake.log
+WorkflowError:
+At least one job did not complete successfully.
+
+______  ___    _____       _______________
+___   |/  /______  /______ ___  ____/__  /___  _____  __
+__  /|_/ /_  _ \  __/  __ `/_  /_   __  /_  / / /_  |/_/
+_  /  / / /  __/ /_ / /_/ /_  __/   _  / / /_/ /__>  <
+/_/  /_/  \___/\__/ \__,_/ /_/      /_/  \__,_/ /_/|_|
+
+MetaFlux v2.6.1
+Unified short-read multi-marker amplicon and shotgun taxonomic profiling workflow
+
+scrubbed scrubbed, May 2026
+
+EXIT=1
+SECONDS=84

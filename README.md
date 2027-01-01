@@ -7,7 +7,7 @@ __  /|_/ /_  _ \  __/  __ `/_  /_   __  /_  / / /_  |/_/
 _  /  / / /  __/ /_ / /_/ /_  __/   _  / / /_/ /__>  <
 /_/  /_/  \___/\__/ \__,_/ /_/      /_/  \__,_/ /_/|_|
 
-v2.7.1
+v2.7.2
 ```
 
 **Unified short-read multi-marker amplicon and shotgun taxonomic profiling workflow.**
@@ -131,6 +131,14 @@ placeholders. A common pattern is to copy it to `config/config.local.yaml`
 (git-ignored) and run with `--configfile config/config.local.yaml`, leaving the
 template untouched.
 Full details in the [configuration reference](https://iLivius.github.io/MetaFlux/reference/configuration/).
+
+**With Claude Code.** Start Claude Code in this folder itself, with the launcher environment
+active. `AGENTS.md` and the skills in `.claude/skills/` guide it through checking the
+machine and databases, writing a run config, launching, following the run and reading the
+results. It asks before every run, download and config change. A hook also refuses the
+usual commands that would delete or change the outputs of a run started this way, or the
+database and read folders on your list, which the setup check offers to fill. In a
+subfolder Claude Code finds the instructions, but not this hook.
 
 ## Reference databases
 

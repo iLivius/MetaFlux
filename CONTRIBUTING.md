@@ -115,6 +115,11 @@ The same checks run on GitHub for every push and pull request
 #    (see tests/helpers.py); the CI skips them.
 pytest tests
 
+# 1b. The tests of the agent files under tools/: the pre-launch checks, the run status
+#     read against tools/monitor.yaml, the launcher and the guard hook. Needs pytest and
+#     PyYAML.
+pytest tools/tests
+
 # 2. The dry-run matrix: every marker, method, SILVA release and shotgun profiler
 #    on the tiny data under .test/, plus the configs that must stop, or print a
 #    warning, at start-up.
@@ -152,6 +157,14 @@ the jobs without running them, so no R script runs. Yet one sample is exactly wh
 DADA2 behaves differently: given one sample, `derepFastq()`, `dada()` and
 `mergePairs()` return that sample's result on its own instead of a list with one
 result per sample, and `dada_seqtab` has to put it back into a list.
+
+Before a release, also bring the agent files up to date: `AGENTS.md`, the skills in
+`.claude/skills/` and the scripts in `tools/`, which tell Claude Code how to run
+MetaFlux. A changed output file, log line or stop text goes into `tools/monitor.yaml`;
+a changed config key, default, database or version rule into `tools/preflight.py` and
+the skill that explains it. The files that start with "bioflux-agent-template" are
+copies from the BioFlux template and are updated from there, not edited here. Then run
+the agent files' tests (step 1b above).
 
 ## How the code is written
 
