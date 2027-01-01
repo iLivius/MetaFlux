@@ -10,7 +10,7 @@ Zenodo; the concept DOI in the README always resolves to the newest one.
 
 ### Files that let Claude Code help with a run
 
-Claude Code, started inside the MetaFlux folder, now finds instructions for MetaFlux
+Claude Code, started in the MetaFlux folder itself, now finds instructions for MetaFlux
 there: `AGENTS.md`, six skills in `.claude/skills/` and the scripts in `tools/`. With them
 it checks the machine and the databases, writes a run config after asking the questions
 it needs, starts the run, says where it stands or why it stopped, and summarizes the
