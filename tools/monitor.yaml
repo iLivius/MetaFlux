@@ -4,7 +4,7 @@
 # failures below and marks each stage done when its file exists and its rule has finished;
 # launch.py takes the output folder key, the Snakefile and the conda setting from "launch".
 # Where the content comes from: the stop tables and milestones collected for MetaFlux v2.7.0
-# (stage files and log lines as written by the rules in workflow/), checked against the v2.7.1 code.
+# (stage files and log lines as written by the rules in workflow/), checked against the v2.7.2 code.
 # Update this file whenever a rule's output, log line or stop text changes (CONTRIBUTING.md,
 # release checklist).
 template_version: "0.3.0"

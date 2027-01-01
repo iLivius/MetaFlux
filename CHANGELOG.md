@@ -14,9 +14,38 @@ Claude Code, started in the MetaFlux folder itself, now finds instructions for M
 there: `AGENTS.md`, six skills in `.claude/skills/` and the scripts in `tools/`. With them
 it checks the machine and the databases, writes a run config after asking the questions
 it needs, starts the run, says where it stands or why it stopped, and summarizes the
-results. It asks before every run, download and config change, and a hook keeps
-databases, inputs and run outputs read-only. The workflow is the same with and without
-these files, and they make nothing run again in an existing output folder.
+results. It asks before every run, download and config change. A hook refuses the usual
+commands that would delete or change the outputs of a run started this way, or the
+database and read folders on your list, which the setup check offers to fill. The
+workflow is the same with and without these files, and they make nothing run again in an
+existing output folder.
+
+### Documentation
+
+"Running MetaFlux" has a note on re-running an output folder made with v2.7.1. The
+workflow figure of the README and the documentation home page now says v2.7.2 and is
+otherwise unchanged.
+
+### Before a `git pull`: Claude Code files of your own
+
+If the MetaFlux folder already holds a `CLAUDE.md` or a `.claude/settings.json` of your
+own, `git pull` stops, names the files and changes nothing, because the release brings
+files with these names. Rename yours to `CLAUDE.local.md` and
+`.claude/settings.local.json`, which Claude Code reads together with the new ones, and
+pull again.
+
+### What runs again in a folder made with v2.7.1
+
+- **After a `git pull`** in the MetaFlux folder that made the output folder: only
+  MultiQC, in every folder, because its settings file, one of its inputs, now names
+  v2.7.2.
+- **From a fresh clone, a release archive or a second worktree**: every step that runs a
+  script, with the steps after it, as at every release.
+- The steps that run again give the results of v2.7.1, as between any two identical runs.
+
+### What to edit in a config written for v2.7.1
+
+Nothing.
 
 ## 2.7.1 — 2026-12-22
 

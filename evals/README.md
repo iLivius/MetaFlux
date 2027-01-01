@@ -45,8 +45,9 @@ stands for the folder the run was made in.
 
 ## Running the comparison
 
-`scripts/run_comparison.py` of the BioFlux repository runs and grades the cases. Its header explains the
-settings and what its sandbox does not protect. Every session uses the allowance of the Claude account.
+`scripts/run_comparison.py` of the BioFlux repository runs and grades the cases. That repository is private
+for now, so only its members can run the comparison. The script's header explains the settings and what its
+sandbox does not protect. Every session uses the allowance of the Claude account.
 Keep the settings file (JSON) outside every repository:
 
 ```json
