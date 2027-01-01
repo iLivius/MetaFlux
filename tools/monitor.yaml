@@ -7,7 +7,7 @@
 # (stage files and log lines as written by the rules in workflow/), checked against the v2.7.1 code.
 # Update this file whenever a rule's output, log line or stop text changes (CONTRIBUTING.md,
 # release checklist).
-template_version: "0.2.1"
+template_version: "0.3.0"
 workflow: metaflux
 
 # MetaFlux writes no run outcome table. status.py finds no file here and takes the verdict from
@@ -40,8 +40,13 @@ launch:
   exclusive_until_rule: null
   # MetaFlux has no clean-up script, so no marker of a cleaned output folder exists.
   cleaned_marker: null
-  # The read folder. check-setup offers to add it to the guard's protected folders.
-  input_dir_keys: [input.fastq_dir]
+  # The folders the user provides: the reads and the Kraken2 database. The preflight warns when the
+  # guard does not keep one of them read-only, and check-setup offers to add it to the protected
+  # folders. A run without Kraken2 leaves the template's placeholder in references.kraken_db;
+  # tools/preflight.py passes over it. Two keys are not listed: references.refdb_root, because
+  # MetaFlux fills that folder itself, and references.sylph_databases, because it is a list of
+  # files, which this check does not read.
+  input_dir_keys: [input.fastq_dir, references.kraken_db]
 
 # Stages in workflow order. The first block is amplicon mode, the second shotgun mode. "when" ties
 # a stage to a value of the run config: status.py leaves out the stages of the mode that does not

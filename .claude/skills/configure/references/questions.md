@@ -72,7 +72,7 @@ Optional, only if the user raises them: `shotgun.bracken.tax_lev: G` for a shall
 
 ## Writing the file
 
-- Copy `config/config.yaml` to `config/<run name>.yaml` and change only the agreed keys. Keep every comment.
+- Copy `config/config.yaml` to `config/<run name>.yaml` and change only the agreed keys. Keep every comment. For a resume, copy the run's own config instead (step 1 of the skill).
 - A key written twice in one block stops the run at start-up.
 - A block whose lines are all commented out replaces the template's block with nothing; for `dada2:` and `learn_errors:` that stops the run.
 - A list replaces the whole list: `max_ee: [1]` drops the R2 value.

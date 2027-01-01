@@ -59,7 +59,8 @@ def test_monitor_yaml_is_valid():
     # load_monitor raised at import time if a key were missing; check what MetaFlux needs.
     assert MONITOR["workflow"] == "metaflux"
     assert MONITOR["launch"]["output_dir_key"] == "output.out_dir"
-    assert MONITOR["launch"]["input_dir_keys"] == ["input.fastq_dir"]
+    # The folders the guard should protect; test_preflight.py tests what the preflight says about them.
+    assert MONITOR["launch"]["input_dir_keys"] == ["input.fastq_dir", "references.kraken_db"]
     # The generic start-up stop must stay last: the first matching stop wins.
     assert MONITOR["stops"][-1]["match"] == "^\\[MetaFlux\\] "
 

@@ -132,10 +132,11 @@ placeholders. A common pattern is to copy it to `config/config.local.yaml`
 template untouched.
 Full details in the [configuration reference](https://iLivius.github.io/MetaFlux/reference/configuration/).
 
-**With Claude Code.** Start Claude Code inside this folder, with the launcher environment
-active. `AGENTS.md` and the skills in `.claude/skills/` then guide it through checking the
-machine and databases, writing a run config, launching, following the run and reading the
-results. It asks before every run, download and config change.
+**With Claude Code.** Start Claude Code in this folder itself, with the launcher environment
+active. In a subfolder it finds the instructions, but not the hook that keeps databases,
+inputs and run outputs read-only. `AGENTS.md` and the skills in `.claude/skills/` guide it
+through checking the machine and databases, writing a run config, launching, following the
+run and reading the results. It asks before every run, download and config change.
 
 ## Reference databases
 

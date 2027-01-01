@@ -85,6 +85,25 @@ def test_unreadable_config_is_a_fail(tmp_path):
     assert merged == {} and problems[0].status == FAIL
 
 
+def test_unreadable_config_is_reported_without_its_text(tmp_path):
+    # The quote in line 2 is never closed. The message gives the line, not what stands in it.
+    run_config = tmp_path / "run.yaml"
+    run_config.write_text("mode: shotgun\ntoken: 'my-secret\n")
+    problem = preflight.load_config(run_config)[1][0]
+    assert "line 2" in problem.message
+    assert "my-secret" not in problem.message + problem.fix
+
+
+@pytest.mark.parametrize("line", [b"mode: caf\xe9\n", b"date: 2026-13-45\n"])
+def test_bad_characters_or_an_impossible_date_are_a_fail(tmp_path, line):
+    # A file that is not UTF-8, and a 13th month. Both used to end the preflight with a Python error
+    # and exit code 1, which the run skill reads as "warnings only".
+    run_config = tmp_path / "run.yaml"
+    run_config.write_bytes(line)
+    merged, problems = preflight.load_config(run_config)
+    assert merged == {} and problems[0].status == FAIL
+
+
 # --------------------------------------------------------------------- the reads
 
 def test_find_read_pairs_r1_r2_naming(tmp_path):
@@ -380,6 +399,27 @@ def test_the_report_asks_for_a_shared_conda_folder(tmp_path, monkeypatch, capsys
     preflight.main(["--config", str(run_config), "--json"])
     checks = json.loads(capsys.readouterr().out)["checks"]
     assert [check["status"] for check in checks if check["name"] == "conda_prefix"] == [status]
+
+
+@pytest.mark.parametrize("database, protected, status", [
+    ("own", True, PASS),      # the Kraken2 database is in a folder that machine.json lists
+    ("own", False, WARN),     # it is not: the guard would let it be changed
+    ("placeholder", False, None),  # no Kraken2 database in this run: no line at all
+])
+def test_the_report_says_whether_the_kraken2_database_is_protected(tmp_path, monkeypatch, capsys,
+                                                                   database, protected, status):
+    # A machine.json of our own again, which lists the folder of the database or nothing.
+    shared = tmp_path / "shared"
+    db = kraken_db(shared / "k2", 1024)
+    (tmp_path / "machine.json").write_text(json.dumps({"protected_roots": [str(shared)] if protected else []}))
+    monkeypatch.setenv("BIOFLUX_CONFIG_DIR", str(tmp_path))
+    run_config = tmp_path / "run.yaml"
+    path = db if database == "own" else "/path/to/kraken2_db"  # as in config/config.yaml
+    run_config.write_text(f"mode: shotgun\nreferences:\n  kraken_db: {path}\n")
+    preflight.main(["--config", str(run_config), "--json"])
+    checks = json.loads(capsys.readouterr().out)["checks"]
+    found = [check["status"] for check in checks if check["name"] == "database folder references.kraken_db"]
+    assert found == ([status] if status else [])
 
 
 # -------------------------------------------------------------------- versions

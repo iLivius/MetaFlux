@@ -13,7 +13,17 @@ allowed-tools: Bash(snakemake -n *), Bash(python tools/status.py *)
 
 ## Steps
 
-1. Find the template config in this repository. A new config is always made from it. Never write one from scratch.
+1. Find the template config in this repository. The config of a new run is always made from it. Never write one from scratch.
+
+   **For a resume (a stopped or failed run is to go on with a changed setting), never start from the template: the run's own settings would be lost without a word. These points then replace what the steps say:**
+   - Start from the config that the run's last attempt ran with. Run `python tools/status.py --output-dir <output folder> --json`: `record` is the newest run record, and n is the number of entries in `attempts`. The config is `config-attempt-<n>.yaml` in that record, the copy of the last attempt, else `config.yaml`. A copy with a higher number is from a start that failed: do not use it. If `record` is null, or is another run's than the one that is to go on, ask the user for the config that run was started with.
+   - Steps 2 and 3: skip the interview, ask only about the change.
+   - Step 5: show the old and the new value of each changed key. The output folder (`output.out_dir`), the read folder (`input.fastq_dir`) and every other key that names the run's folders stay as they are: with another value the finished work is not found, and the run starts from zero.
+   - Step 6: the new file is a copy of the run's config.
+   - Step 8: add `--rerun-incomplete`, or the dry run ends at the files that the stopped run left unfinished.
+   - Step 9: say which finished steps would run again because of the change.
+   - Step 10: the `run` skill then resumes the run (`--resume`) with the new file and the run's old name. If the user had to give you the config, it is not a resume: the `run` skill starts it with the new file under a new name, with the same output folder and with `-- --rerun-incomplete` at the end of the command (step 8 of the `run` skill says when `launch.py` refuses that). Never use `--resume` there: it finds no run, or goes on with the other one. If a refusal over a stale lock offers it, the user clears the lock instead, once no run is going in the launch folder: `python -m snakemake --unlock -s workflow/Snakefile --configfile <config>`, typed there.
+
 2. List the input folder (file names only). Infer what the names reveal: the mode, the samples, the read file extension and the pairing. Do not open read files.
 3. Ask the user only what you cannot infer. Ask few questions at a time, and state your inference so the user can correct it.
 4. Leave the settings alone that the references list as not to be touched.
@@ -26,7 +36,7 @@ allowed-tools: Bash(snakemake -n *), Bash(python tools/status.py *)
 
 MetaFlux specifics (the questions, in order, in `references/questions.md`):
 
-- **The template** is `config/config.yaml`. Save the new config as `config/<run name>.yaml`: git ignores every `config/*.yaml` except the template, so real paths are never committed. Snakemake always loads the template underneath the run config.
+- **The template** is `config/config.yaml`. Save the new config as `config/<run name>.yaml`, and one for a resume beside it under a new name: git ignores every `config/*.yaml` except the template, so real paths are never committed. Snakemake always loads the template underneath the run config.
 - **Never infer the mode.** MetaFlux never detects it, both modes accept `<sample>_R1/_R2` files, and a wrong mode runs to the end with a meaningless table. State a hint if the names suggest one; the user decides.
 - **What the file names reveal:** the samples (the part before `_R1`/`_1`), the extension (one for all files: `fastq.gz`, `fq.gz`, `fastq` or `fq`), the pairing (every R1 needs its R2), `_1/_2` naming (shotgun only). Illumina names such as `S1_L001_R1_001.fastq.gz` match neither naming: propose links named `<sample>_R1.fastq.gz` in a new folder. Not revealed: the marker, the primers, the ITS region, the host.
 - **What the reads reveal, through the preflight** (`check-setup`, never by opening a read file): whether the primers sit at the read starts, the orientation, the read length and the kind of quality values (binned or continuous).

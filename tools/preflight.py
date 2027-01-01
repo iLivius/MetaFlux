@@ -45,6 +45,7 @@ from preflight_lib import (
     read_meminfo_total_gb,
     report,
     sample_reads,
+    yaml_problem,
 )
 
 WORKFLOW = "MetaFlux"
@@ -119,11 +120,13 @@ def load_config(path: Path) -> tuple[dict, list[Check]]:
     """The run config laid over the template config/config.yaml.
 
     Input: the run config the user named. Output: the merged settings every check below reads.
-    A run config that cannot be read is a FAIL; a missing template only means no defaults."""
+    A run config that cannot be read is a FAIL; a missing template only means no defaults.
+    The FAIL says what is wrong and in which line, but never quotes the line (yaml_problem): a line
+    of a config can hold a token."""
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError) as exc:
-        return {}, [Check("run config", FAIL, f"{path} cannot be read: {exc}", fix="give the path of a valid YAML run config")]
+    except (OSError, ValueError, yaml.YAMLError) as exc:  # a ValueError: not UTF-8, or an impossible date
+        return {}, [Check("run config", FAIL, f"{path} cannot be read: {yaml_problem(exc)}", fix="give the path of a valid YAML run config")]
     if not isinstance(data, dict):
         return {}, [Check("run config", FAIL, f"{path} is not a YAML mapping", fix="give the path of a valid YAML run config")]
     try:
@@ -638,6 +641,12 @@ def main(argv=None) -> int:
         checks.append(facts_check)
     else:
         checks.append(check_protected_roots(facts, repo=REPO_ROOT))
+        # Does the guard keep the user's folders read-only? input_keys (launch.input_dir_keys in
+        # monitor.yaml) names them: the reads and the Kraken2 database. A key that still has the
+        # template's placeholder is left out: a run without Kraken2 keeps it for references.kraken_db,
+        # and every start would warn that /path/to/kraken2_db does not exist. Nothing is missed: a run
+        # that needs the folder gets its FAIL from _read_checks or _kraken2_checks.
+        input_keys = [key for key in input_keys if not _placeholder(_text(config, key))]
         if input_keys:
             checks += check_inputs_protected(config, input_keys, facts, REPO_ROOT)
         # Every rule runs in a conda environment: without a shared folder on record, the first run

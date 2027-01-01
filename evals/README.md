@@ -52,6 +52,7 @@ Keep the settings file (JSON) outside every repository:
 ```json
 {
   "repository": "<this repository>",
+  "branch": "<the branch to test, such as main>",
   "run_root": "<a folder outside it, with a short path>",
   "model": "<model>",
   "credentials": "<Claude Code's .credentials.json>",

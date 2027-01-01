@@ -8,9 +8,10 @@ What the preflight leaves to MetaFlux: every start-up check MetaFlux runs while 
 
 | Check | Tests | Fails when | Fix |
 |---|---|---|---|
-| protected roots, input folder | the guard keeps the database and read folders read-only (`machine.json`) | WARN: not listed yet | show the folders, add them after the user's yes (SKILL.md step 5) |
+| protected roots | the folders listed in `machine.json`, which the guard keeps read-only | WARN: none listed, or one that does not exist, holds this repository or cannot be used | SKILL.md steps 5 and 6 |
+| input folder, database folder | the read folder and the Kraken2 database of the run config are under a protected root. A run without Kraken2 has no `database folder` line, and the sylph files are not looked at | WARN: not protected yet, or the path does not exist | show the folders, add them after the user's yes (SKILL.md step 5) |
 | conda_prefix | a shared folder for the conda environments is recorded in `machine.json` | WARN: none recorded; the first run then builds every environment again (about 14 GB) | ask for the folder and record it after the user's yes (SKILL.md step 7) |
-| repository root | Claude Code runs inside the repository | WARN: another folder | start Claude Code in the repository |
+| repository root | Claude Code runs in the repository's top folder | WARN: another folder, or a subfolder, where the guard does not load | start Claude Code in the top folder |
 | snakemake | version 9 or newer (MetaFlux is tested with 9.23.1) | FAIL: missing or older | activate the launcher environment (`conda activate snakemake`, README) |
 | screen | `launch.py` runs the job in a detached screen session | FAIL: not installed | install screen |
 | TMPDIR | exists, 2 GB free (three reference downloads are unpacked there) | FAIL | point TMPDIR at a folder with space |
@@ -21,7 +22,7 @@ What the preflight leaves to MetaFlux: every start-up check MetaFlux runs while 
 
 | Check | Complete when | Fails when | Fix |
 |---|---|---|---|
-| Kraken2 index (`references.kraken_db`) | `hash.k2d`, `opts.k2d`, `taxo.k2d` and `*.kmer_distrib` are in the folder. MetaFlux itself reads `taxo.k2d` at start-up and stops if it is missing or damaged. Bracken takes the `database<L>mers.kmer_distrib` closest to the read length. | FAIL: not set, missing folder, a file missing | get-databases |
+| Kraken2 index (`references.kraken_db`) | `hash.k2d`, `opts.k2d`, `taxo.k2d` and `*.kmer_distrib` are in the folder. MetaFlux itself reads `taxo.k2d` at start-up and stops if it is missing or damaged. Bracken takes the `database<L>mers.kmer_distrib` closest to the read length. | FAIL: not set, missing folder, a file missing. WARN: one of these files is empty, as a cut-off download or a full disk leaves it | get-databases |
 | Kraken2 index and memory | with `shotgun.kraken.memory_mapping: true` (default) the index lives in the page cache, shared by every Kraken2 job; with `false` each job loads `hash.k2d` + 10 % | WARN: less memory than `hash.k2d` (Kraken2 then reads the index from disk; slow, not tested). FAIL: memory mapping off and memory below `hash.k2d` × 1.1 | keep memory mapping on; a bigger machine or a smaller index |
 | sylph databases (`references.sylph_databases`) | each entry's `path` exists and ends in `.syldb` or `.syl2db` | FAIL | correct the path, or download the database (get-databases) |
 | sylph-tax tables (`references.sylph_taxonomy_dir`) | the folder exists. MetaFlux checks at start-up that the table of each taxonomy is in it. | FAIL | `sylph-tax --no-config --taxonomy-dir <folder> download` |
