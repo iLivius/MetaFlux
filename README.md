@@ -169,12 +169,12 @@ databases and their lineage tables in
 
 Publications that use MetaFlux should cite the Zenodo record:
 
-> Antonielli, L. (2026). *MetaFlux: a unified short-read multi-marker amplicon and
+> Antonielli, L. (2027). *MetaFlux: a unified short-read multi-marker amplicon and
 > shotgun taxonomic profiling workflow.* Zenodo. https://doi.org/10.5281/zenodo.22876451
 
 That DOI always resolves to the newest release. To cite the exact version you ran, use
-its own DOI instead — v2.7.1 is
-[10.5281/zenodo.25520787](https://doi.org/10.5281/zenodo.25520787) — and give the version
+its own DOI instead — v2.7.2 is
+[10.5281/zenodo.25871295](https://doi.org/10.5281/zenodo.25871295) — and give the version
 number in the reference, because results can depend on it.
 [CITATION.cff](CITATION.cff) carries the same information in a form GitHub shows under
 "Cite this repository".
