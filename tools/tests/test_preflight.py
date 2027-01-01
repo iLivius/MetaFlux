@@ -367,6 +367,16 @@ def test_sylph_wrong_extension_and_missing_table_folder(tmp_path, memory):
     assert by_name(checks, "sylph-tax tables").status == FAIL
 
 
+def test_an_empty_sylph_database_is_a_fail(tmp_path, memory):
+    # What a cut-off download or a full disk leaves behind. sylph 1.0.0 stops on it: "not a valid sketch".
+    memory(64)
+    db = tmp_path / "gtdb-r232-c200-dbv1.syldb"
+    db.touch()
+    config = {"references": {"sylph_databases": [{"path": str(db), "taxonomy": "GTDB_r232"}]}}
+    check = by_name(preflight._sylph_checks(config), "sylph database 1")
+    assert check.status == FAIL and "empty" in check.message
+
+
 def test_no_sylph_database_is_a_fail():
     assert preflight._sylph_checks({"references": {"sylph_databases": []}})[0].status == FAIL
 
@@ -420,6 +430,27 @@ def test_the_report_says_whether_the_kraken2_database_is_protected(tmp_path, mon
     checks = json.loads(capsys.readouterr().out)["checks"]
     found = [check["status"] for check in checks if check["name"] == "database folder references.kraken_db"]
     assert found == ([status] if status else [])
+
+
+@pytest.mark.parametrize("folder, reads_status, guard_status", [
+    ("new", PASS, None),           # MetaFlux makes the folder: no warning that it does not exist
+    ("there", PASS, WARN),         # it exists, as in a resume, and the guard does not protect it
+    ("placeholder", FAIL, None),   # the template's /path/to/...: the folder was never set
+])
+def test_the_read_folder_of_a_bioproject_run(tmp_path, monkeypatch, capsys, folder, reads_status, guard_status):
+    (tmp_path / "machine.json").write_text(json.dumps({"protected_roots": []}))
+    monkeypatch.setenv("BIOFLUX_CONFIG_DIR", str(tmp_path))
+    reads = tmp_path / "reads"
+    if folder == "there":
+        reads.mkdir()
+    path = "/path/to/fastq_dir" if folder == "placeholder" else reads  # as in config/config.yaml
+    run_config = tmp_path / "run.yaml"
+    run_config.write_text(f"mode: shotgun\ninput:\n  bioproject: PRJNA000000\n  fastq_dir: {path}\n")
+    preflight.main(["--config", str(run_config), "--json"])
+    checks = json.loads(capsys.readouterr().out)["checks"]
+    assert [check["status"] for check in checks if check["name"].startswith("reads")] == [reads_status]
+    found = [check["status"] for check in checks if check["name"] == "input folder input.fastq_dir"]
+    assert found == ([guard_status] if guard_status else [])
 
 
 # -------------------------------------------------------------------- versions

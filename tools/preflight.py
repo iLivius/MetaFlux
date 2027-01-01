@@ -372,6 +372,10 @@ def _sylph_checks(config: dict) -> list[Check]:
             checks.append(Check(label, FAIL, f"{path} does not end in .syldb or .syl2db", fix="give a sylph database file"))
         elif not path.is_file():
             checks.append(Check(label, FAIL, f"{path} does not exist", fix="correct the path or download the database"))
+        elif path.stat().st_size == 0:
+            # sylph stops on such a file, but only after every sample has been trimmed and sketched.
+            checks.append(Check(label, FAIL, f"{path} is empty (0 bytes), so sylph cannot read it",
+                                fix="the download may have been cut off, or the disk was full: download the database again"))
         else:
             total_bytes += path.stat().st_size
             checks.append(Check(label, PASS, f"{path} ({path.stat().st_size / 1024**3:.1f} GB)"))
@@ -412,20 +416,27 @@ def workflow_checks(config: dict, args) -> list[Check]:
     return checks
 
 
+def _downloads_reads(config: dict) -> bool:
+    """Whether MetaFlux downloads the reads itself: a shotgun run with an NCBI BioProject."""
+    return _text(config, "mode") == "shotgun" and bool(_text(config, "input.bioproject"))
+
+
 def _read_checks(config: dict, mode: str, old_code: bool, checks: list[Check]) -> dict:
     """The read folder: present, named as MetaFlux expects, every R1 with its R2.
 
     Appends its Checks to checks and returns what it found (find_read_pairs), or an empty dict.
-    In shotgun BioProject mode MetaFlux downloads the reads itself, so there is nothing to look at."""
-    if mode == "shotgun" and _text(config, "input.bioproject"):
-        checks.append(Check("reads", PASS, f"downloaded by MetaFlux from NCBI BioProject {_text(config, 'input.bioproject')} "
-                                            "into input.fastq_dir (paired runs only; internet needed)"))
-        return {}
+    In a BioProject run MetaFlux downloads the reads into that folder itself, and makes the folder
+    when it is missing: the folder must be set, but there are no reads to look at yet."""
     value = _text(config, "input.fastq_dir")
     if not value or _placeholder(value):
-        checks.append(Check("reads (input.fastq_dir)", FAIL, "input.fastq_dir is not set", fix="set input.fastq_dir to the folder of FASTQ files"))
+        checks.append(Check("reads (input.fastq_dir)", FAIL, "input.fastq_dir is not set",
+                            fix="set input.fastq_dir to the folder of FASTQ files; for a BioProject, to the folder they are downloaded into"))
         return {}
     folder = _repo_path(value)
+    if _downloads_reads(config):
+        checks.append(Check("reads", PASS, f"downloaded by MetaFlux from NCBI BioProject {_text(config, 'input.bioproject')} "
+                                            f"into {folder} (paired runs only; internet needed)"))
+        return {}
     if not folder.is_dir():
         checks.append(Check("reads (input.fastq_dir)", FAIL, f"{folder} does not exist", fix="correct input.fastq_dir"))
         return {}
@@ -647,6 +658,10 @@ def main(argv=None) -> int:
         # and every start would warn that /path/to/kraken2_db does not exist. Nothing is missed: a run
         # that needs the folder gets its FAIL from _read_checks or _kraken2_checks.
         input_keys = [key for key in input_keys if not _placeholder(_text(config, key))]
+        # The read folder of a BioProject run need not exist before the first start, because MetaFlux
+        # makes it. Until then there is nothing to protect, and no path to correct.
+        if _downloads_reads(config) and not _repo_path(_text(config, "input.fastq_dir")).exists():
+            input_keys = [key for key in input_keys if key != "input.fastq_dir"]
         if input_keys:
             checks += check_inputs_protected(config, input_keys, facts, REPO_ROOT)
         # Every rule runs in a conda environment: without a shared folder on record, the first run

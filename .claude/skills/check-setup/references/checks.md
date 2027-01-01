@@ -9,7 +9,7 @@ What the preflight leaves to MetaFlux: every start-up check MetaFlux runs while 
 | Check | Tests | Fails when | Fix |
 |---|---|---|---|
 | protected roots | the folders listed in `machine.json`, which the guard keeps read-only | WARN: none listed, or one that does not exist, holds this repository or cannot be used | SKILL.md steps 5 and 6 |
-| input folder, database folder | the read folder and the Kraken2 database of the run config are under a protected root. A run without Kraken2 has no `database folder` line, and the sylph files are not looked at | WARN: not protected yet, or the path does not exist | show the folders, add them after the user's yes (SKILL.md step 5) |
+| input folder, database folder | the read folder and the Kraken2 database of the run config are under a protected root. A run without Kraken2 has no `database folder` line, a BioProject run has no `input folder` line until MetaFlux has made the read folder, and the sylph files are not looked at | WARN: not protected yet, or the path does not exist | show the folders, add them after the user's yes (SKILL.md step 5) |
 | conda_prefix | a shared folder for the conda environments is recorded in `machine.json` | WARN: none recorded; the first run then builds every environment again (about 14 GB) | ask for the folder and record it after the user's yes (SKILL.md step 7) |
 | repository root | Claude Code runs in the repository's top folder | WARN: another folder, or a subfolder, where the guard does not load | start Claude Code in the top folder |
 | snakemake | version 9 or newer (MetaFlux is tested with 9.23.1) | FAIL: missing or older | activate the launcher environment (`conda activate snakemake`, README) |
@@ -24,7 +24,7 @@ What the preflight leaves to MetaFlux: every start-up check MetaFlux runs while 
 |---|---|---|---|
 | Kraken2 index (`references.kraken_db`) | `hash.k2d`, `opts.k2d`, `taxo.k2d` and `*.kmer_distrib` are in the folder. MetaFlux itself reads `taxo.k2d` at start-up and stops if it is missing or damaged. Bracken takes the `database<L>mers.kmer_distrib` closest to the read length. | FAIL: not set, missing folder, a file missing. WARN: one of these files is empty, as a cut-off download or a full disk leaves it | get-databases |
 | Kraken2 index and memory | with `shotgun.kraken.memory_mapping: true` (default) the index lives in the page cache, shared by every Kraken2 job; with `false` each job loads `hash.k2d` + 10 % | WARN: less memory than `hash.k2d` (Kraken2 then reads the index from disk; slow, not tested). FAIL: memory mapping off and memory below `hash.k2d` × 1.1 | keep memory mapping on; a bigger machine or a smaller index |
-| sylph databases (`references.sylph_databases`) | each entry's `path` exists and ends in `.syldb` or `.syl2db` | FAIL | correct the path, or download the database (get-databases) |
+| sylph databases (`references.sylph_databases`) | each entry's `path` exists, is not empty and ends in `.syldb` or `.syl2db` | FAIL | correct the path, or download the database (get-databases) |
 | sylph-tax tables (`references.sylph_taxonomy_dir`) | the folder exists. MetaFlux checks at start-up that the table of each taxonomy is in it. | FAIL | `sylph-tax --no-config --taxonomy-dir <folder> download` |
 | sylph memory | the machine holds `resources.mem_mb.sylph_profile`, or 1.2 × the database files in MB + 4,096 MB (GTDB r232 c200 + fungi RefSeq: 34,601 MB) | FAIL | fewer databases, c 1000 builds (about 5 × less memory), a bigger machine |
 | amplicon references (`references.refdb_root`, default `refdb/` in the repository) | MetaFlux downloads what the marker and method need on the first run and builds the derived files itself | WARN: the folder does not exist yet | choose a shared folder (get-databases) or let the first run fill this one |
@@ -33,7 +33,7 @@ What the preflight leaves to MetaFlux: every start-up check MetaFlux runs while 
 
 | Check | Tests | Fails when | Fix |
 |---|---|---|---|
-| reads (`input.fastq_dir`) | the folder exists and holds `<sample>_R1.<ext>` (shotgun also `<sample>_1.<ext>`) | FAIL | link the files under these names in a new folder (Illumina names such as `S1_L001_R1_001.fastq.gz` do not match) |
+| reads (`input.fastq_dir`) | the folder exists and holds `<sample>_R1.<ext>` (shotgun also `<sample>_1.<ext>`). For a BioProject run only: the folder is set | FAIL | link the files under these names in a new folder (Illumina names such as `S1_L001_R1_001.fastq.gz` do not match) |
 | read naming | amplicon needs `_R1/_R2` | FAIL | links named `_R1/_R2` |
 | read extensions | one extension for all files: `fastq.gz`, `fq.gz`, `fastq` or `fq` (before v2.7.0 only `fastq.gz` or `fastq`) | FAIL | rename or link |
 | read pairs | every R1 has its R2, same extension. Before v2.7.0 a local shotgun sample without R2 gets an SRA download planned, and Snakemake deletes its R1 file first | FAIL | complete the pairs |
